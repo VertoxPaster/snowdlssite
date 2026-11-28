@@ -176,7 +176,7 @@ const CONFIG = {
     funpayUrl: "https://funpay.com/users/9984257/",
     useRedirect: false,
     redirectUrls: {
-      month:     "https://funpay.com/lots/offer?id=78533148",
+      month:     "https://funpay.com/lots/offer?id=82294601",
       "6months": "https://funpay.com/lots/offer?id=82294942",
       lifetime:  "https://funpay.com/lots/offer?id=82294178"
     },
