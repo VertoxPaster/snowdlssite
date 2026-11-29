@@ -23,7 +23,8 @@ import urllib.parse
 import urllib.error
 from urllib.parse import urlsplit, unquote
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
+import logging
+from logging.handlers import RotatingFileHandler
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE_URL = os.environ.get("SITE_URL", "").rstrip("/")
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"
@@ -470,7 +471,27 @@ def _bind_or_verify_hwid(user_id: int, hwid: str) -> bool:
 def note_launch(user_id: int) -> None:
     _db("UPDATE users SET launch_count=launch_count+1, last_launch_at=? WHERE id=?", (now_iso(), user_id))
 
+import logging
+from logging.handlers import RotatingFileHandler
 
+LOG_DIR = os.path.join(ROOT, "logs")
+os.makedirs(LOG_DIR, exist_ok=True)
+SERVER_LOG_PATH = os.path.join(LOG_DIR, "server.log")
+
+logger = logging.getLogger("snowclient.server")
+logger.setLevel(logging.DEBUG)
+logger.propagate = False
+
+if not logger.handlers:
+    _fmt = logging.Formatter("%(asctime)s.%(msecs)03d [%(levelname)s] [%(threadName)s] %(message)s", "%Y-%m-%d %H:%M:%S")
+    _sh = logging.StreamHandler(sys.stdout)
+    _sh.setLevel(logging.INFO)
+    _sh.setFormatter(_fmt)
+    _fh = RotatingFileHandler(SERVER_LOG_PATH, maxBytes=10 * 1024 * 1024, backupCount=5, encoding="utf-8")
+    _fh.setLevel(logging.DEBUG)
+    _fh.setFormatter(_fmt)
+    logger.addHandler(_sh)
+    logger.addHandler(_fh)
 def make_key_envelope(hwid: str, nonce_hex: str) -> tuple[str, str]:
     master_key = bytes.fromhex(os.environ["MOD_MASTER_KEY"])
     transport_key = bytes.fromhex(os.environ["DLL_TRANSPORT_KEY"])
@@ -484,40 +505,50 @@ def make_key_envelope(hwid: str, nonce_hex: str) -> tuple[str, str]:
 
     ciphertext = ct_and_tag[:-16]
     tag = ct_and_tag[-16:]
-    # 12 (IV) + 16 (Tag) + 32 (Ciphertext) = 60 bytes (matches jvm_ext.cpp)
     envelope = iv + tag + ciphertext
     envelope_b64 = base64.b64encode(envelope).decode("ascii")
 
     verifier_msg = f"verify:{hwid}:{nonce_hex}".encode("utf-8")
     session_verifier = hmac.new(master_key, verifier_msg, hashlib.sha256).hexdigest()
+    logger.debug(
+        "make_key_envelope ok: hwid=%s nonce=%s env_len=%d verifier=%s...",
+        hwid[:16], nonce_hex[:8], len(envelope), session_verifier[:12],
+    )
     return envelope_b64, session_verifier
-
 
 @route("POST", "/api/launcher/auth")
 @route("POST", "/api/login")
 def launcher_auth(h, body, user):
     if not isinstance(body, dict):
+        logger.warning("launcher_auth bad body from ip=%s", h.client_ip())
         return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
 
     ident = str(body.get("username") or body.get("email") or "").strip()
     password = str(body.get("password") or "")
     hwid = str(body.get("hwid") or "").strip()
     nonce = str(body.get("nonce") or "").strip().lower()
+    logger.info("launcher_auth req: ip=%s ident=%s hwid=%s nonce=%s", h.client_ip(), ident, hwid[:16], nonce[:8])
 
     if not ident or not password:
+        logger.warning("launcher_auth missing creds from ip=%s", h.client_ip())
         return h.json_out({"status": "error", "message": "Введите логин и пароль"}, 400)
     if not _is_valid_hwid(hwid):
+        logger.warning("launcher_auth invalid hwid: ident=%s hwid=%s", ident, hwid[:24])
         return h.json_out({"status": "error", "message": "Некорректный HWID устройства"}, 400)
     if not re.fullmatch(r"[0-9a-f]{32}", nonce):
+        logger.warning("launcher_auth invalid nonce: ident=%s nonce=%s", ident, nonce)
         return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
     if not _consume_nonce(nonce):
+        logger.warning("launcher_auth replay/expired nonce: ident=%s nonce=%s", ident, nonce[:8])
         return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
     if len(password) > MAX_PW or len(ident) > 254:
+        logger.warning("launcher_auth length overflow: ident=%s", ident[:32])
         return h.json_out({"status": "error", "message": "Неверный логин или пароль"}, 401)
 
     k_ip = "lnc_ip:" + h.client_ip()
     k_id = "lnc_id:" + ident.lower()
     if throttled(k_ip, 20, 900) or throttled(k_id, 8, 900):
+        logger.warning("launcher_auth throttled: ip=%s ident=%s", h.client_ip(), ident)
         return h.json_out({"status": "error", "message": "Слишком много попыток. Подождите 15 минут"}, 429)
 
     u = _db1(
@@ -528,19 +559,24 @@ def launcher_auth(h, body, user):
     if not u or not pw_ok:
         note_fail(k_ip)
         note_fail(k_id)
+        logger.warning("launcher_auth bad password/user: ip=%s ident=%s", h.client_ip(), ident)
         return h.json_out({"status": "error", "message": "Неверный логин или пароль"}, 401)
 
     if u["banned"]:
+        logger.warning("launcher_auth banned user: id=%s user=%s", u["id"], u["username"])
         return h.json_out({"status": "error", "message": "Аккаунт заблокирован"}, 403)
 
     if not has_active_subscription(u):
+        logger.warning("launcher_auth no active sub: id=%s user=%s", u["id"], u["username"])
         return h.json_out({"status": "error", "message": "Нет активной подписки. Оформите на сайте"}, 403)
 
     if throttled("launch_cd:%s" % u["id"], 3, 30):
+        logger.warning("launcher_auth launch cooldown: id=%s user=%s", u["id"], u["username"])
         return h.json_out({"status": "error", "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
     note_fail("launch_cd:%s" % u["id"])
 
     if not _bind_or_verify_hwid(u["id"], hwid):
+        logger.warning("launcher_auth hwid mismatch: id=%s user=%s hwid=%s", u["id"], u["username"], hwid[:16])
         _db(
             "INSERT INTO audit(ts,admin_id,admin_name,action,detail) VALUES(?,?,?,?,?)",
             (now_iso(), u["id"], u["username"], "hwid_mismatch", f"ip={h.client_ip()} hwid={hwid[:32]}"),
@@ -552,54 +588,72 @@ def launcher_auth(h, body, user):
 
     envelope_b64, session_verifier = make_key_envelope(hwid, nonce)
     note_launch(u["id"])
+    hashes = _client_hashes()
+    logger.info(
+        "launcher_auth ok: id=%s user=%s role=%s nonce=%s hashes_set=(stub=%s,pak=%s,dll=%s)",
+        u["id"], u["username"], u["role"], nonce[:8],
+        bool(hashes["stub_sha256"]), bool(hashes["pak_sha256"]), bool(hashes["dll_sha256"]),
+    )
     return h.json_out({
         "status": "ok",
         "username": u["username"],
         "role": u["role"],
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
-        **_client_hashes(),
+        **hashes,
     })
 
 
 @route("POST", "/api/launcher/web-session")
 def launcher_web_session(h, body, user):
     if not isinstance(body, dict):
+        logger.warning("launcher_web_session bad body from ip=%s", h.client_ip())
         return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
 
     k_ip = "lnc_ws:" + h.client_ip()
     if throttled(k_ip, 20, 900):
+        logger.warning("launcher_web_session throttled from ip=%s", h.client_ip())
         return h.json_out({"status": "error", "message": "Слишком много попыток. Подождите 15 минут"}, 429)
 
     token = str(body.get("token") or "").strip()
     hwid = str(body.get("hwid") or "").strip()
     nonce = str(body.get("nonce") or "").strip().lower()
+    logger.info("launcher_web_session req: ip=%s hwid=%s nonce=%s", h.client_ip(), hwid[:16], nonce[:8])
 
     u = user or get_user_by_token(token)
     if not u:
         note_fail(k_ip)
+        logger.warning("launcher_web_session invalid token from ip=%s", h.client_ip())
         return h.json_out({"status": "error", "message": "Сессия сайта недействительна"}, 401)
     if not _is_valid_hwid(hwid):
+        logger.warning("launcher_web_session invalid hwid: id=%s hwid=%s", u["id"], hwid[:24])
         return h.json_out({"status": "error", "message": "Некорректный HWID устройства"}, 400)
     if not re.fullmatch(r"[0-9a-f]{32}", nonce):
+        logger.warning("launcher_web_session invalid nonce: id=%s nonce=%s", u["id"], nonce)
         return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
     if not _consume_nonce(nonce):
+        logger.warning("launcher_web_session replay/expired nonce: id=%s nonce=%s", u["id"], nonce[:8])
         return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
     if u["banned"]:
+        logger.warning("launcher_web_session banned user: id=%s user=%s", u["id"], u["username"])
         return h.json_out({"status": "error", "message": "Аккаунт заблокирован"}, 403)
     if not has_active_subscription(u):
+        logger.warning("launcher_web_session no active sub: id=%s user=%s", u["id"], u["username"])
         return h.json_out({"status": "error", "message": "Нет активной подписки"}, 403)
 
     if u.get("_scope") == "loader":
         burned = _db1("DELETE FROM tokens WHERE token=? AND scope='loader' RETURNING token", (u["_token"],))
         if not burned:
+            logger.warning("launcher_web_session loader token already used: id=%s", u["id"])
             return h.json_out({"status": "error", "message": "Токен уже использован"}, 401)
 
     if throttled("launch_cd:%s" % u["id"], 3, 30):
+        logger.warning("launcher_web_session cooldown: id=%s", u["id"])
         return h.json_out({"status": "error", "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
     note_fail("launch_cd:%s" % u["id"])
 
     if not _bind_or_verify_hwid(u["id"], hwid):
+        logger.warning("launcher_web_session hwid mismatch: id=%s user=%s hwid=%s", u["id"], u["username"], hwid[:16])
         _db(
             "INSERT INTO audit(ts,admin_id,admin_name,action,detail) VALUES(?,?,?,?,?)",
             (now_iso(), u["id"], u["username"], "hwid_mismatch", f"ip={h.client_ip()} hwid={hwid[:32]}"),
@@ -608,13 +662,15 @@ def launcher_web_session(h, body, user):
 
     envelope_b64, session_verifier = make_key_envelope(hwid, nonce)
     note_launch(u["id"])
+    hashes = _client_hashes()
+    logger.info("launcher_web_session ok: id=%s user=%s role=%s nonce=%s", u["id"], u["username"], u["role"], nonce[:8])
     return h.json_out({
         "status": "ok",
         "username": u["username"],
         "role": u["role"],
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
-        **_client_hashes(),
+        **hashes,
     })
 
 
@@ -2281,17 +2337,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     return
         self.json_out({"message": "Не найдено"}, 404)
 
-    def _handle(self, method):
+   def _handle(self, method):
+        t0 = time.perf_counter()
         try:
             self._handle_inner(method)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
+        except (BrokenPipeError, ConnectionResetError) as e:
+            logger.debug("client disconnected: %s %s (%s)", method, self.path, e)
         except Exception:
-            traceback.print_exc()
+            logger.exception("unhandled exception on %s %s from %s", method, self.path, self.client_ip())
             try:
                 self.json_out({"message": "Внутренняя ошибка сервера"}, 500)
             except Exception:
                 pass
+        finally:
+            dt_ms = (time.perf_counter() - t0) * 1000.0
+            logger.debug("http done: %s %s ip=%s %.1fms", method, self.path.split("?")[0], self.client_ip(), dt_ms)
+
+    def log_message(self, fmt, *args):
+        logger.debug("http: " + (fmt % args if args else fmt))
 
     def _handle_inner(self, method):
         parts = urlsplit(self.path)
