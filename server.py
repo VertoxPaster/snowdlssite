@@ -2338,23 +2338,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.json_out({"message": "Не найдено"}, 404)
 
    def _handle(self, method):
-        t0 = time.perf_counter()
-        try:
-            self._handle_inner(method)
-        except (BrokenPipeError, ConnectionResetError) as e:
-            logger.debug("client disconnected: %s %s (%s)", method, self.path, e)
-        except Exception:
-            logger.exception("unhandled exception on %s %s from %s", method, self.path, self.client_ip())
-            try:
-                self.json_out({"message": "Внутренняя ошибка сервера"}, 500)
-            except Exception:
-                pass
-        finally:
-            dt_ms = (time.perf_counter() - t0) * 1000.0
-            logger.debug("http done: %s %s ip=%s %.1fms", method, self.path.split("?")[0], self.client_ip(), dt_ms)
+                t0 = time.perf_counter()
+                try:
+                        self._handle_inner(method)
+                except (BrokenPipeError, ConnectionResetError) as e:
+                        logger.debug("client disconnected: %s %s (%s)", method, self.path, e)
+                except Exception:
+                        logger.exception("unhandled exception on %s %s from %s", method, self.path, self.client_ip())
+                        try:
+                                self.json_out({"message": "Внутренняя ошибка сервера"}, 500)
+                        except Exception:
+                                pass
+                finally:
+                        dt_ms = (time.perf_counter() - t0) * 1000.0
+                        logger.debug("http done: %s %s ip=%s %.1fms", method, self.path.split("?")[0], self.client_ip(), dt_ms)
 
-    def log_message(self, fmt, *args):
-        logger.debug("http: " + (fmt % args if args else fmt))
+        def log_message(self, fmt, *args):
+                logger.debug("http: " + (fmt % args if args else fmt))
 
     def _handle_inner(self, method):
         parts = urlsplit(self.path)
