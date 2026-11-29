@@ -3,6 +3,8 @@ import calendar
 import hashlib
 import hmac
 import http.server
+import logging
+from logging.handlers import RotatingFileHandler
 import math
 import struct
 import json
@@ -23,8 +25,7 @@ import urllib.parse
 import urllib.error
 from urllib.parse import urlsplit, unquote
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-import logging
-from logging.handlers import RotatingFileHandler
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE_URL = os.environ.get("SITE_URL", "").rstrip("/")
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"
@@ -39,6 +40,28 @@ TERMS_VERSION = "2026-11-24"
 LOADER_ALLOWED = {
     ("GET", "/api/loader/download"),
 }
+
+LOG_DIR = os.path.join(ROOT, "logs")
+os.makedirs(LOG_DIR, exist_ok=True)
+SERVER_LOG_PATH = os.path.join(LOG_DIR, "server.log")
+
+logger = logging.getLogger("snowclient.server")
+logger.setLevel(logging.DEBUG)
+logger.propagate = False
+
+if not logger.handlers:
+    _fmt = logging.Formatter(
+        "%(asctime)s.%(msecs)03d [%(levelname)s] [%(threadName)s] %(message)s",
+        "%Y-%m-%d %H:%M:%S",
+    )
+    _sh = logging.StreamHandler(sys.stdout)
+    _sh.setLevel(logging.INFO)
+    _sh.setFormatter(_fmt)
+    _fh = RotatingFileHandler(SERVER_LOG_PATH, maxBytes=10 * 1024 * 1024, backupCount=5, encoding="utf-8")
+    _fh.setLevel(logging.DEBUG)
+    _fh.setFormatter(_fmt)
+    logger.addHandler(_sh)
+    logger.addHandler(_fh)
 
 _db_lock = threading.RLock()
 _pool = psycopg2.pool.ThreadedConnectionPool(1, 8, DATABASE_URL)
@@ -261,9 +284,11 @@ def user_json(u):
 
 def public_user_json(u):
     d = user_json(u)
-    for k in ("email", "balance", "totalDeposits", "totalPurchases", "hwid", "hwid_bound_at",
-              "ref_code", "ref_uses", "ref_earned", "has_subscription", "is_blocked", "isBlocked",
-              "launch_count", "last_launch_at"):
+    for k in (
+        "email", "balance", "totalDeposits", "totalPurchases", "hwid", "hwid_bound_at",
+        "ref_code", "ref_uses", "ref_earned", "has_subscription", "is_blocked", "isBlocked",
+        "launch_count", "last_launch_at",
+    ):
         d.pop(k, None)
     return d
 
@@ -361,8 +386,10 @@ def grant_product(user_id, product, source):
         _db(
             "INSERT INTO purchases(user_id,product_id,title,price,source,purchased_at,expires_at)"
             " VALUES(?,?,?,?,?,?,?)",
-            (user_id, int(product.get("id") or 0), product.get("title") or "Сброс HWID",
-             float(product.get("price") or 0), source, now_iso(), EXPIRED_TS),
+            (
+                user_id, int(product.get("id") or 0), product.get("title") or "Сброс HWID",
+                float(product.get("price") or 0), source, now_iso(), EXPIRED_TS,
+            ),
         )
         return
     title = (product or {}).get("title") or "Подписка SnowClient"
@@ -471,27 +498,7 @@ def _bind_or_verify_hwid(user_id: int, hwid: str) -> bool:
 def note_launch(user_id: int) -> None:
     _db("UPDATE users SET launch_count=launch_count+1, last_launch_at=? WHERE id=?", (now_iso(), user_id))
 
-import logging
-from logging.handlers import RotatingFileHandler
 
-LOG_DIR = os.path.join(ROOT, "logs")
-os.makedirs(LOG_DIR, exist_ok=True)
-SERVER_LOG_PATH = os.path.join(LOG_DIR, "server.log")
-
-logger = logging.getLogger("snowclient.server")
-logger.setLevel(logging.DEBUG)
-logger.propagate = False
-
-if not logger.handlers:
-    _fmt = logging.Formatter("%(asctime)s.%(msecs)03d [%(levelname)s] [%(threadName)s] %(message)s", "%Y-%m-%d %H:%M:%S")
-    _sh = logging.StreamHandler(sys.stdout)
-    _sh.setLevel(logging.INFO)
-    _sh.setFormatter(_fmt)
-    _fh = RotatingFileHandler(SERVER_LOG_PATH, maxBytes=10 * 1024 * 1024, backupCount=5, encoding="utf-8")
-    _fh.setLevel(logging.DEBUG)
-    _fh.setFormatter(_fmt)
-    logger.addHandler(_sh)
-    logger.addHandler(_fh)
 def make_key_envelope(hwid: str, nonce_hex: str) -> tuple[str, str]:
     master_key = bytes.fromhex(os.environ["MOD_MASTER_KEY"])
     transport_key = bytes.fromhex(os.environ["DLL_TRANSPORT_KEY"])
@@ -515,6 +522,7 @@ def make_key_envelope(hwid: str, nonce_hex: str) -> tuple[str, str]:
         hwid[:16], nonce_hex[:8], len(envelope), session_verifier[:12],
     )
     return envelope_b64, session_verifier
+
 
 @route("POST", "/api/launcher/auth")
 @route("POST", "/api/login")
@@ -781,8 +789,10 @@ def auth_register(h, body, user):
         return h.json_out({"message": "Пользователь с таким ником или email уже существует"}, 400)
     boot_u = os.environ.get("ADMIN_USERNAME", "").lower()
     boot_e = os.environ.get("ADMIN_EMAIL", "").lower()
-    is_boot = bool(boot_u and boot_e and username.lower() == boot_u and email == boot_e
-                   and not _db1("SELECT 1 FROM users WHERE role='admin'"))
+    is_boot = bool(
+        boot_u and boot_e and username.lower() == boot_u and email == boot_e
+        and not _db1("SELECT 1 FROM users WHERE role='admin'")
+    )
     role = "admin" if is_boot else "user"
     try:
         uid = _db1(
@@ -849,8 +859,7 @@ def loader_token(h, body, user):
     note_fail("ltok:%s" % user["id"])
     token = secrets.token_hex(32)
     _db("DELETE FROM tokens WHERE user_id=? AND scope='loader'", (user["id"],))
-    _db("INSERT INTO tokens(token,user_id,created_at,scope) VALUES(?,?,?,'loader')",
-        (_th(token), user["id"], now_iso()))
+    _db("INSERT INTO tokens(token,user_id,created_at,scope) VALUES(?,?,?,'loader')", (_th(token), user["id"], now_iso()))
     return h.json_out({"success": True, "token": token, "expires_in": LOADER_TTL})
 
 
@@ -1248,7 +1257,10 @@ def daily_claim(h, body, user):
         "type": "balance",
         "details": {"amount": amt},
     }
-    return h.json_out({"success": True, "data": dict(reward), "reward": dict(reward), "claimed": True, "balance": get_balance(user["id"])[0]})
+    return h.json_out({
+        "success": True, "data": dict(reward), "reward": dict(reward),
+        "claimed": True, "balance": get_balance(user["id"])[0],
+    })
 
 
 @route("POST", "/api/keys/activate")
@@ -1312,9 +1324,13 @@ def crypto_call(method, params=None, post=False):
         data = json.dumps(params or {}).encode()
     elif params:
         url += "?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, data=data, headers={
-        "Crypto-Pay-API-Token": CRYPTO_TOKEN, "Content-Type": "application/json",
-        "Accept": "application/json", "User-Agent": "Mozilla/5.0 (SnowClient/1.0)"})
+    req = urllib.request.Request(
+        url, data=data,
+        headers={
+            "Crypto-Pay-API-Token": CRYPTO_TOKEN, "Content-Type": "application/json",
+            "Accept": "application/json", "User-Agent": "Mozilla/5.0 (SnowClient/1.0)",
+        },
+    )
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
             j = json.loads(r.read().decode())
@@ -1342,8 +1358,10 @@ def promo_lookup(code, uid=None):
 
 
 def settle_payment(order_id):
-    row = _db1("UPDATE payments SET status='paid', paid_at=? WHERE order_id=? AND status='pending' RETURNING *",
-               (now_iso(), order_id))
+    row = _db1(
+        "UPDATE payments SET status='paid', paid_at=? WHERE order_id=? AND status='pending' RETURNING *",
+        (now_iso(), order_id),
+    )
     if not row:
         return False
     try:
@@ -1356,8 +1374,10 @@ def settle_payment(order_id):
     if row["promo"]:
         d = _db1("SELECT discount FROM promocodes WHERE code=?", (row["promo"],))
         _db("UPDATE promocodes SET uses=uses+1 WHERE code=?", (row["promo"],))
-        _db("INSERT INTO promo_uses(code,user_id,order_id,discount,amount,used_at) VALUES(?,?,?,?,?,?)",
-            (row["promo"], row["user_id"], order_id, int(d["discount"]) if d else 0, row["amount"], now_iso()))
+        _db(
+            "INSERT INTO promo_uses(code,user_id,order_id,discount,amount,used_at) VALUES(?,?,?,?,?,?)",
+            (row["promo"], row["user_id"], order_id, int(d["discount"]) if d else 0, row["amount"], now_iso()),
+        )
     return True
 
 
@@ -1405,10 +1425,11 @@ def payments_create(h, body, user):
         pay_url = inv.get("bot_invoice_url") or inv.get("web_app_invoice_url") or inv.get("pay_url")
     else:
         pay_url = inv.get("web_app_invoice_url") or inv.get("bot_invoice_url") or inv.get("pay_url")
-    _db("INSERT INTO payments(order_id,user_id,product_id,amount,promo,invoice_id,created_at) VALUES(?,?,?,?,?,?,?)",
-        (order_id, user["id"], int(prod["id"]), amount, promo_code, inv["invoice_id"], now_iso()))
-    return h.json_out({"success": True, "orderId": order_id, "amount": amount,
-                       "payUrl": pay_url})
+    _db(
+        "INSERT INTO payments(order_id,user_id,product_id,amount,promo,invoice_id,created_at) VALUES(?,?,?,?,?,?,?)",
+        (order_id, user["id"], int(prod["id"]), amount, promo_code, inv["invoice_id"], now_iso()),
+    )
+    return h.json_out({"success": True, "orderId": order_id, "amount": amount, "payUrl": pay_url})
 
 
 @route("POST", "/api/payments/webhook")
@@ -1576,7 +1597,11 @@ def admin_update(h, body, user):
         return h.json_out({"message": "Пользователь не найден"}, 404)
     if target["role"] == "admin" and target["id"] != user["id"]:
         return h.json_out({"message": "Другого админа менять нельзя"}, 403)
-    audit(user, "update_user", "user=%s fields=%s" % (uid, ",".join(k for k in body if k != "password" and k != "userId")) + (",password" if body.get("password") else ""))
+    audit(
+        user, "update_user",
+        "user=%s fields=%s" % (uid, ",".join(k for k in body if k != "password" and k != "userId"))
+        + (",password" if body.get("password") else ""),
+    )
     if body.get("reset_hwid"):
         reset_user_hwid(target["id"])
     if "role" in body:
@@ -1813,8 +1838,10 @@ def admin_user_delete(h, body, user):
 def admin_promos(h, body, user):
     if not require_admin(user):
         return h.json_out({"message": "Доступ только для админа"}, 403)
-    rows = _db("SELECT p.*, COALESCE((SELECT SUM(amount) FROM promo_uses WHERE code=p.code),0) AS revenue"
-               " FROM promocodes p ORDER BY created_at DESC")
+    rows = _db(
+        "SELECT p.*, COALESCE((SELECT SUM(amount) FROM promo_uses WHERE code=p.code),0) AS revenue"
+        " FROM promocodes p ORDER BY created_at DESC"
+    )
     return h.json_out({"success": True, "data": [dict(r) for r in rows]})
 
 
@@ -1838,8 +1865,10 @@ def admin_promo_create(h, body, user):
     exp = (time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() + days * 86400)) + ".000Z") if days else None
     if _db1("SELECT 1 FROM promocodes WHERE code=?", (code,)):
         return h.json_out({"message": "Такой промокод уже есть"}, 400)
-    _db("INSERT INTO promocodes(code,discount,max_uses,expires_at,created_at) VALUES(?,?,?,?,?)",
-        (code, disc, max_uses, exp, now_iso()))
+    _db(
+        "INSERT INTO promocodes(code,discount,max_uses,expires_at,created_at) VALUES(?,?,?,?,?)",
+        (code, disc, max_uses, exp, now_iso()),
+    )
     audit(user, "create_promo", "%s -%s%% max=%s days=%s" % (code, disc, max_uses, days))
     return h.json_out({"success": True, "code": code})
 
@@ -1864,8 +1893,11 @@ def admin_promo_update(h, body, user):
 def admin_promo_uses(h, body, user):
     if not require_admin(user):
         return h.json_out({"message": "Доступ только для админа"}, 403)
-    rows = _db("SELECT pu.*, u.username FROM promo_uses pu LEFT JOIN users u ON u.id=pu.user_id"
-               " WHERE pu.code=? ORDER BY pu.id DESC LIMIT 300", (str(body.get("code") or "").strip().upper(),))
+    rows = _db(
+        "SELECT pu.*, u.username FROM promo_uses pu LEFT JOIN users u ON u.id=pu.user_id"
+        " WHERE pu.code=? ORDER BY pu.id DESC LIMIT 300",
+        (str(body.get("code") or "").strip().upper(),),
+    )
     return h.json_out({"success": True, "data": [dict(r) for r in rows]})
 
 
@@ -1877,10 +1909,14 @@ def admin_stats(h, body, user):
     roles = {x["role"]: x["c"] for x in _db("SELECT role, COUNT(*) c FROM users GROUP BY role")}
     k = _db1("SELECT COUNT(*) total, COUNT(used_by) used FROM keys")
     p = _db1("SELECT COUNT(*) c FROM purchases")
-    week = _db1("SELECT COUNT(*) c FROM users WHERE created_at >= ?", (time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - 7 * 86400)),))
+    week = _db1(
+        "SELECT COUNT(*) c FROM users WHERE created_at >= ?",
+        (time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - 7 * 86400)),),
+    )
     return h.json_out({"success": True, "data": {
         "users": r["c"], "balance": float(r["b"]), "roles": roles,
-        "keys_total": k["total"], "keys_used": k["used"], "purchases": p["c"], "new_week": week["c"]}})
+        "keys_total": k["total"], "keys_used": k["used"], "purchases": p["c"], "new_week": week["c"],
+    }})
 
 
 @route("GET", "/api/admin/keys")
@@ -1995,17 +2031,26 @@ def migrate():
         " AND is_nullable = 'NO' AND column_name NOT IN ('key', 'product_id', 'created_at')"
     ):
         _run("ALTER TABLE keys ALTER COLUMN %s DROP NOT NULL" % r["column_name"], (), False)
-    _run("""CREATE TABLE IF NOT EXISTS payments(
+    _run(
+        """CREATE TABLE IF NOT EXISTS payments(
         order_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, product_id INTEGER NOT NULL,
         amount DOUBLE PRECISION NOT NULL, promo TEXT, invoice_id BIGINT,
-        status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL, paid_at TEXT)""", (), False)
-    _run("""CREATE TABLE IF NOT EXISTS promocodes(
+        status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL, paid_at TEXT)""",
+        (), False,
+    )
+    _run(
+        """CREATE TABLE IF NOT EXISTS promocodes(
         code TEXT PRIMARY KEY, discount INTEGER NOT NULL, max_uses INTEGER NOT NULL DEFAULT 0,
         uses INTEGER NOT NULL DEFAULT 0, expires_at TEXT, active INTEGER NOT NULL DEFAULT 1,
-        created_at TEXT NOT NULL)""", (), False)
-    _run("""CREATE TABLE IF NOT EXISTS promo_uses(
+        created_at TEXT NOT NULL)""",
+        (), False,
+    )
+    _run(
+        """CREATE TABLE IF NOT EXISTS promo_uses(
         id SERIAL PRIMARY KEY, code TEXT NOT NULL, user_id INTEGER NOT NULL, order_id TEXT,
-        discount INTEGER NOT NULL DEFAULT 0, amount DOUBLE PRECISION NOT NULL DEFAULT 0, used_at TEXT NOT NULL)""", (), False)
+        discount INTEGER NOT NULL DEFAULT 0, amount DOUBLE PRECISION NOT NULL DEFAULT 0, used_at TEXT NOT NULL)""",
+        (), False,
+    )
 
 
 def audit(admin, action, detail=""):
@@ -2043,8 +2088,10 @@ def check_backup(u, code):
     if hc not in hs:
         return False
     hs.remove(hc)
-    return bool(_db1("UPDATE users SET backup_codes=? WHERE id=? AND backup_codes=? RETURNING id",
-                     (",".join(hs), u["id"], u["backup_codes"])))
+    return bool(_db1(
+        "UPDATE users SET backup_codes=? WHERE id=? AND backup_codes=? RETURNING id",
+        (",".join(hs), u["id"], u["backup_codes"]),
+    ))
 
 
 def _mfa_guard(h, user):
@@ -2234,7 +2281,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.send_header("Pragma", "no-cache")
         if clean_path in ("/admin", "/admin/", "/admin.html"):
-            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            )
         elif not self.path.startswith("/api/"):
             self.send_header(
                 "Content-Security-Policy",
@@ -2337,7 +2387,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     return
         self.json_out({"message": "Не найдено"}, 404)
 
-def _handle(self, method):
+    def _handle(self, method):
         t0 = time.perf_counter()
         try:
             self._handle_inner(method)
