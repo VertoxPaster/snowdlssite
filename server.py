@@ -933,7 +933,7 @@ def profile_patch(h, body, user):
     for k, col in mapping.items():
         if k in body and body[k] is not None:
             val = str(body[k]).strip()
-            val = re.sub(r"[ -‪-‮⁦-⁩]", "", val)
+            val = re.sub(r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]", "", val)
             if len(val) > 500:
                 return h.json_out({"message": "Bio максимум 500 символов"}, 400)
             _db("UPDATE users SET %s=? WHERE id=?" % col, (val, user["id"]))
@@ -969,22 +969,17 @@ def save_upload(h, body, field):
     for part in body.split(boundary):
         if b"Content-Disposition" not in part:
             continue
-        header, _, data = part.partition(b"
-
-")
+        header, _, data = part.partition(b"\r\n\r\n")
         if not re.search(rb'name="%s"' % field.encode(), header):
             continue
-        data = data.rstrip(b"
-")
+        data = data.rstrip(b"\r\n")
         if not data:
             continue
         if len(data) > 2 * 1024 * 1024:
             return None
-        if data.startswith(b"PNG
-
-"):
+        if data.startswith(b"\x89PNG\r\n\x1a\n"):
             ext = ".png"
-        elif data.startswith(b"ÿØÿ"):
+        elif data.startswith(b"\xff\xd8\xff"):
             ext = ".jpg"
         elif data[:6] in (b"GIF87a", b"GIF89a"):
             ext = ".gif"
