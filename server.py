@@ -26,16 +26,15 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE_URL = os.environ.get("SITE_URL", "").rstrip("/")
-TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"  # 1 только если перед сервером стоит доверенный reverse-proxy
+TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"
 DATABASE_URL = os.environ["DATABASE_URL"]
 PORT = int(os.environ.get("PORT", "8080"))
 MAX_JSON = 64 * 1024
 MAX_UPLOAD = 3 * 1024 * 1024
 UPLOAD_PATHS = ("/api/profile/me/avatar", "/api/profile/me/cover")
 MIN_PW, MAX_PW = 8, 128
-LOADER_TTL = 300  # 5 минут, одноразовый токен
+LOADER_TTL = 300
 TERMS_VERSION = "2026-11-24"
-# Токен лоадера (scope='loader') может вызывать только скачивание лоадера и обмен сессии
 LOADER_ALLOWED = {
     ("GET", "/api/loader/download"),
 }
@@ -43,6 +42,37 @@ LOADER_ALLOWED = {
 _db_lock = threading.RLock()
 _pool = psycopg2.pool.ThreadedConnectionPool(1, 8, DATABASE_URL)
 _pool_sem = threading.BoundedSemaphore(8)
+
+_USED_NONCES = {}
+_NONCE_LOCK = threading.Lock()
+_NONCE_TTL = 180
+
+
+def _consume_nonce(nonce_hex: str) -> bool:
+    now = time.time()
+    with _NONCE_LOCK:
+        expired = [k for k, ts in _USED_NONCES.items() if now - ts > _NONCE_TTL]
+        for k in expired:
+            del _USED_NONCES[k]
+        if nonce_hex in _USED_NONCES:
+            return False
+        if len(_USED_NONCES) > 50000:
+            oldest = sorted(_USED_NONCES.items(), key=lambda x: x[1])[:10000]
+            for k, _ in oldest:
+                del _USED_NONCES[k]
+        _USED_NONCES[nonce_hex] = now
+        return True
+
+
+def _validate_crypto_env():
+    for env_name in ("MOD_MASTER_KEY", "DLL_TRANSPORT_KEY"):
+        val = os.environ.get(env_name, "").strip()
+        try:
+            raw = bytes.fromhex(val)
+        except ValueError:
+            raw = b""
+        if len(raw) != 32:
+            raise RuntimeError(f"{env_name} must be a 64-character hex string (32 bytes)")
 
 
 def _run(sql, params=(), want_rows=True):
@@ -166,14 +196,12 @@ _DUMMY = {}
 
 
 def _dummy_hash():
-    # одинаковое время ответа для существующего и несуществующего пользователя
     if "h" not in _DUMMY:
         _DUMMY["h"] = hash_password(secrets.token_hex(8))
     return _DUMMY["h"]
 
 
 def _th(token):
-    """В БД хранится только SHA-256 токена: утечка таблицы tokens не даёт войти в аккаунты."""
     return hashlib.sha256(token.encode()).hexdigest()
 
 
@@ -200,7 +228,7 @@ def has_active_subscription(u):
 
 
 def user_json(u):
-    name = u["username"]  # отображаемое имя всегда равно нику и не редактируется
+    name = u["username"]
     hwid_val = (u.get("hwid") or "").strip()
     return {
         "id": u["id"],
@@ -274,6 +302,10 @@ _products_cache = {"t": 0, "data": None}
 _cosmetics_cache = {"t": 0, "data": None}
 
 
+def fetch_cosmetics():
+    return _cosmetics_cache["data"] or []
+
+
 def fetch_products():
     return [
         {"id": 1, "slug": "month",    "title": "SnowClient — 30 Дней",   "price": 180, "duration": 30},
@@ -324,8 +356,6 @@ def reset_user_hwid(user_id):
 
 def grant_product(user_id, product, source):
     if is_hwid_reset(product):
-        # Сброс HWID — НЕ подписка: пишем в историю уже «истёкшую» запись (иначе expires_at=NULL
-        # означал бы Lifetime) и сбрасываем привязку к ПК.
         reset_user_hwid(user_id)
         _db(
             "INSERT INTO purchases(user_id,product_id,title,price,source,purchased_at,expires_at)"
@@ -339,8 +369,20 @@ def grant_product(user_id, product, source):
     duration = (product or {}).get("duration")
     expires = None
     if duration:
+        base_ts = time.time()
+        active_row = _db1(
+            "SELECT expires_at FROM purchases WHERE user_id=? AND expires_at > ? ORDER BY expires_at DESC LIMIT 1",
+            (user_id, now_iso()),
+        )
+        if active_row and active_row.get("expires_at"):
+            try:
+                cur_exp = calendar.timegm(time.strptime(active_row["expires_at"][:19], "%Y-%m-%dT%H:%M:%S"))
+                if cur_exp > base_ts:
+                    base_ts = cur_exp
+            except ValueError:
+                pass
         expires = time.strftime(
-            "%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() + int(duration) * 86400)
+            "%Y-%m-%dT%H:%M:%S", time.gmtime(base_ts + int(duration) * 86400)
         ) + ".000Z"
     _db(
         "INSERT INTO purchases(user_id,product_id,title,price,source,purchased_at,expires_at)"
@@ -396,27 +438,21 @@ def add_balance(uid, amount, deposit=True):
         _db("UPDATE users SET balance=balance+? WHERE id=?", (amount, uid))
 
 
-# ---------------------------------------------------------------- LAUNCHER API (HWID BINDING)
+# ---------------------------------------------------------------- LAUNCHER API (HWID BINDING + 60B ENVELOPE)
 
 def _client_hashes() -> dict:
     stub_h = os.environ.get("STUB_SHA256", "").strip().lower()
     pak_h = os.environ.get("PAK_SHA256", "").strip().lower()
     dll_h = os.environ.get("DLL_SHA256", "").strip().lower()
-    manifest_path = os.path.join(ROOT, "manifest.json")
-    if (not stub_h or not pak_h) and os.path.isfile(manifest_path):
-        try:
-            with open(manifest_path, "r", encoding="utf-8") as f:
-                m = json.load(f)
-            stub_h = stub_h or str(m.get("stubSha256") or "").strip().lower()
-            pak_h = pak_h or str(m.get("pakSha256") or "").strip().lower()
-            dll_h = dll_h or str(m.get("dllSha256") or "").strip().lower()
-        except Exception:
-            pass
     return {
         "stub_sha256": stub_h,
         "pak_sha256": pak_h,
         "dll_sha256": dll_h,
     }
+
+
+def _is_valid_hwid(hwid: str) -> bool:
+    return bool(re.fullmatch(r"[A-Za-z0-9_-]{8,128}", hwid))
 
 
 def _bind_or_verify_hwid(user_id: int, hwid: str) -> bool:
@@ -432,11 +468,10 @@ def _bind_or_verify_hwid(user_id: int, hwid: str) -> bool:
 
 
 def note_launch(user_id: int) -> None:
-    """+1 к счётчику запусков клиента (вызывается только после успешной проверки логина, подписки и HWID)."""
     _db("UPDATE users SET launch_count=launch_count+1, last_launch_at=? WHERE id=?", (now_iso(), user_id))
 
 
-def make_key_envelope(hwid: str, nonce_hex: str) -> str:
+def make_key_envelope(hwid: str, nonce_hex: str) -> tuple[str, str]:
     master_key = bytes.fromhex(os.environ["MOD_MASTER_KEY"])
     transport_key = bytes.fromhex(os.environ["DLL_TRANSPORT_KEY"])
 
@@ -449,11 +484,17 @@ def make_key_envelope(hwid: str, nonce_hex: str) -> str:
 
     ciphertext = ct_and_tag[:-16]
     tag = ct_and_tag[-16:]
+    # 12 (IV) + 16 (Tag) + 32 (Ciphertext) = 60 bytes (matches jvm_ext.cpp)
     envelope = iv + tag + ciphertext
-    return base64.b64encode(envelope).decode("ascii")
+    envelope_b64 = base64.b64encode(envelope).decode("ascii")
+
+    verifier_msg = f"verify:{hwid}:{nonce_hex}".encode("utf-8")
+    session_verifier = hmac.new(master_key, verifier_msg, hashlib.sha256).hexdigest()
+    return envelope_b64, session_verifier
 
 
 @route("POST", "/api/launcher/auth")
+@route("POST", "/api/login")
 def launcher_auth(h, body, user):
     if not isinstance(body, dict):
         return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
@@ -465,16 +506,18 @@ def launcher_auth(h, body, user):
 
     if not ident or not password:
         return h.json_out({"status": "error", "message": "Введите логин и пароль"}, 400)
-    if not hwid or len(hwid) < 4 or len(hwid) > 128:
+    if not _is_valid_hwid(hwid):
         return h.json_out({"status": "error", "message": "Некорректный HWID устройства"}, 400)
     if not re.fullmatch(r"[0-9a-f]{32}", nonce):
         return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
+    if not _consume_nonce(nonce):
+        return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
     if len(password) > MAX_PW or len(ident) > 254:
         return h.json_out({"status": "error", "message": "Неверный логин или пароль"}, 401)
 
     k_ip = "lnc_ip:" + h.client_ip()
     k_id = "lnc_id:" + ident.lower()
-    if throttled(k_ip, 25, 900) or throttled(k_id, 10, 900):
+    if throttled(k_ip, 20, 900) or throttled(k_id, 8, 900):
         return h.json_out({"status": "error", "message": "Слишком много попыток. Подождите 15 минут"}, 429)
 
     u = _db1(
@@ -493,18 +536,28 @@ def launcher_auth(h, body, user):
     if not has_active_subscription(u):
         return h.json_out({"status": "error", "message": "Нет активной подписки. Оформите на сайте"}, 403)
 
+    if throttled("launch_cd:%s" % u["id"], 3, 30):
+        return h.json_out({"status": "error", "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
+    note_fail("launch_cd:%s" % u["id"])
+
     if not _bind_or_verify_hwid(u["id"], hwid):
+        _db(
+            "INSERT INTO audit(ts,admin_id,admin_name,action,detail) VALUES(?,?,?,?,?)",
+            (now_iso(), u["id"], u["username"], "hwid_mismatch", f"ip={h.client_ip()} hwid={hwid[:32]}"),
+        )
         return h.json_out(
             {"status": "error", "message": "Аккаунт привязан к другому ПК (HWID mismatch)"},
             403,
         )
 
+    envelope_b64, session_verifier = make_key_envelope(hwid, nonce)
     note_launch(u["id"])
     return h.json_out({
         "status": "ok",
         "username": u["username"],
         "role": u["role"],
-        "key_envelope": make_key_envelope(hwid, nonce),
+        "key_envelope": envelope_b64,
+        "session_verifier": session_verifier,
         **_client_hashes(),
     })
 
@@ -514,37 +567,53 @@ def launcher_web_session(h, body, user):
     if not isinstance(body, dict):
         return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
 
+    k_ip = "lnc_ws:" + h.client_ip()
+    if throttled(k_ip, 20, 900):
+        return h.json_out({"status": "error", "message": "Слишком много попыток. Подождите 15 минут"}, 429)
+
     token = str(body.get("token") or "").strip()
     hwid = str(body.get("hwid") or "").strip()
     nonce = str(body.get("nonce") or "").strip().lower()
 
     u = user or get_user_by_token(token)
     if not u:
+        note_fail(k_ip)
         return h.json_out({"status": "error", "message": "Сессия сайта недействительна"}, 401)
-    if not hwid or len(hwid) < 4 or len(hwid) > 128:
+    if not _is_valid_hwid(hwid):
         return h.json_out({"status": "error", "message": "Некорректный HWID устройства"}, 400)
     if not re.fullmatch(r"[0-9a-f]{32}", nonce):
         return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
+    if not _consume_nonce(nonce):
+        return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
     if u["banned"]:
         return h.json_out({"status": "error", "message": "Аккаунт заблокирован"}, 403)
     if not has_active_subscription(u):
         return h.json_out({"status": "error", "message": "Нет активной подписки"}, 403)
 
-    # Одноразовый loader-токен сгорает сразу при обмене на игровую сессию
     if u.get("_scope") == "loader":
         burned = _db1("DELETE FROM tokens WHERE token=? AND scope='loader' RETURNING token", (u["_token"],))
         if not burned:
             return h.json_out({"status": "error", "message": "Токен уже использован"}, 401)
 
+    if throttled("launch_cd:%s" % u["id"], 3, 30):
+        return h.json_out({"status": "error", "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
+    note_fail("launch_cd:%s" % u["id"])
+
     if not _bind_or_verify_hwid(u["id"], hwid):
+        _db(
+            "INSERT INTO audit(ts,admin_id,admin_name,action,detail) VALUES(?,?,?,?,?)",
+            (now_iso(), u["id"], u["username"], "hwid_mismatch", f"ip={h.client_ip()} hwid={hwid[:32]}"),
+        )
         return h.json_out({"status": "error", "message": "Аккаунт привязан к другому ПК (HWID mismatch)"}, 403)
 
+    envelope_b64, session_verifier = make_key_envelope(hwid, nonce)
     note_launch(u["id"])
     return h.json_out({
         "status": "ok",
         "username": u["username"],
         "role": u["role"],
-        "key_envelope": make_key_envelope(hwid, nonce),
+        "key_envelope": envelope_b64,
+        "session_verifier": session_verifier,
         **_client_hashes(),
     })
 
@@ -654,7 +723,6 @@ def auth_register(h, body, user):
     note_fail("reg:" + h.client_ip())
     if _db1("SELECT id FROM users WHERE lower(username)=lower(?) OR lower(email)=lower(?)", (username, email)):
         return h.json_out({"message": "Пользователь с таким ником или email уже существует"}, 400)
-    # Первый админ: нужны и ник, и email из окружения (иначе его мог бы занять первый зашедший)
     boot_u = os.environ.get("ADMIN_USERNAME", "").lower()
     boot_e = os.environ.get("ADMIN_EMAIL", "").lower()
     is_boot = bool(boot_u and boot_e and username.lower() == boot_u and email == boot_e
@@ -718,7 +786,6 @@ def auth_logout(h, body, user):
 
 @route("POST", "/api/auth/loader-token")
 def loader_token(h, body, user):
-    """Отдельный короткоживущий токен для лоадера: сайтовый токен (30 дней) наружу не отдаём."""
     if not require(user) or user.get("_scope") != "web":
         return h.json_out({"message": "Не авторизован"}, 401)
     if throttled("ltok:%s" % user["id"], 20, 3600):
@@ -857,7 +924,6 @@ def profile_me(h, body, user):
 def profile_patch(h, body, user):
     if not require(user):
         return h.json_out({"message": "Не авторизован"}, 401)
-    # Отображаемое имя и ник менять нельзя (имя = ник)
     for k in ("display_name", "displayName", "display-name", "username"):
         if k in body:
             return h.json_out({"message": "Имя и ник изменить нельзя"}, 403)
@@ -867,21 +933,10 @@ def profile_patch(h, body, user):
     for k, col in mapping.items():
         if k in body and body[k] is not None:
             val = str(body[k]).strip()
-            if col == "username":
-                if not re.fullmatch(r"[A-Za-z0-9_]{3,20}", val):
-                    return h.json_out({"message": "Ник: 3-20 символов (латиница, цифры, _)"}, 400)
-                if _db1("SELECT id FROM users WHERE lower(username)=lower(?) AND id<>?", (val, user["id"])):
-                    return h.json_out({"message": "Ник занят"}, 400)
-            if col in ("display_name", "bio"):
-                val = re.sub(r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]", "", val)
-            if col == "display_name" and len(val) > 32:
-                return h.json_out({"message": "Display Name максимум 32 символа"}, 400)
-            if col == "bio" and len(val) > 500:
+            val = re.sub(r"[ -‪-‮⁦-⁩]", "", val)
+            if len(val) > 500:
                 return h.json_out({"message": "Bio максимум 500 символов"}, 400)
-            try:
-                _db("UPDATE users SET %s=? WHERE id=?" % col, (val, user["id"]))
-            except psycopg2.errors.UniqueViolation:
-                return h.json_out({"message": "Ник занят"}, 400)
+            _db("UPDATE users SET %s=? WHERE id=?" % col, (val, user["id"]))
     u = get_user_by_id(user["id"])
     return h.json_out({"success": True, "data": user_json(u), "user": user_json(u)})
 
@@ -914,24 +969,29 @@ def save_upload(h, body, field):
     for part in body.split(boundary):
         if b"Content-Disposition" not in part:
             continue
-        header, _, data = part.partition(b"\r\n\r\n")
+        header, _, data = part.partition(b"
+
+")
         if not re.search(rb'name="%s"' % field.encode(), header):
             continue
-        data = data.rstrip(b"\r\n")
+        data = data.rstrip(b"
+")
         if not data:
             continue
         if len(data) > 2 * 1024 * 1024:
             return None
-        if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        if data.startswith(b"PNG
+
+"):
             ext = ".png"
-        elif data.startswith(b"\xff\xd8\xff"):
+        elif data.startswith(b"ÿØÿ"):
             ext = ".jpg"
         elif data[:6] in (b"GIF87a", b"GIF89a"):
             ext = ".gif"
         elif data[:4] == b"RIFF" and data[8:12] == b"WEBP":
             ext = ".webp"
         else:
-            return None  # не картинка
+            return None
         rel = "/uploads/local/%s_%s%s" % (field, secrets.token_hex(8), ext)
         abs_path = os.path.join(ROOT, "uploads", "local")
         os.makedirs(abs_path, exist_ok=True)
@@ -1150,11 +1210,9 @@ def keys_activate(h, body, user):
         return h.json_out({"message": "Слишком много попыток. Подождите 15 минут"}, 429)
     if not key or len(key) > 64:
         return h.json_out({"message": "Ключ недействителен или уже использован"}, 400)
-    # ключ сброса HWID не сжигаем, если сбрасывать нечего
     peek = _db1("SELECT product_id FROM keys WHERE upper(key)=? AND used_by IS NULL", (key,))
     if peek and is_hwid_reset(find_product(peek["product_id"])) and not (user.get("hwid") or "").strip():
         return h.json_out({"message": "HWID не привязан — ключ сброса пока не нужен. Ключ не потрачен"}, 400)
-    # атомарно «забираем» ключ: два одновременных запроса не активируют его дважды
     row = _db1(
         "UPDATE keys SET used_by=?, used_at=? WHERE upper(key)=? AND used_by IS NULL RETURNING key, product_id",
         (user["id"], now_iso(), key),
@@ -1233,7 +1291,6 @@ def promo_lookup(code, uid=None):
 
 
 def settle_payment(order_id):
-    """Идемпотентно: подписка выдаётся ровно один раз, даже если статус опрашивают параллельно."""
     row = _db1("UPDATE payments SET status='paid', paid_at=? WHERE order_id=? AND status='pending' RETURNING *",
                (now_iso(), order_id))
     if not row:
@@ -1286,14 +1343,13 @@ def payments_create(h, body, user):
     if SITE_URL:
         params.update({"paid_btn_name": "callback", "paid_btn_url": SITE_URL + "/cabinet"})
     if "testnet" in CRYPTO_API:
-        params.pop("accepted_assets", None)  # в тестовой сети другой набор монет
+        params.pop("accepted_assets", None)
     try:
         inv = crypto_call("createInvoice", params, post=True)
     except Exception:
         traceback.print_exc()
         return h.json_out({"message": "Не удалось создать счёт, попробуйте позже или купите через FunPay"}, 502)
     method = str(body.get("method") or "cryptobot").strip().lower()
-    # конкретная монета — страница оплаты в браузере; «Crypto Bot» — ссылка в Telegram
     if method == "cryptobot":
         pay_url = inv.get("bot_invoice_url") or inv.get("web_app_invoice_url") or inv.get("pay_url")
     else:
@@ -1302,6 +1358,24 @@ def payments_create(h, body, user):
         (order_id, user["id"], int(prod["id"]), amount, promo_code, inv["invoice_id"], now_iso()))
     return h.json_out({"success": True, "orderId": order_id, "amount": amount,
                        "payUrl": pay_url})
+
+
+@route("POST", "/api/payments/webhook")
+def payments_webhook(h, body, user):
+    if not CRYPTO_TOKEN or not isinstance(body, dict):
+        return h.json_out({"ok": False}, 400)
+    sig = (h.headers.get("Crypto-Pay-API-Signature") or "").strip().lower()
+    secret = hashlib.sha256(CRYPTO_TOKEN.encode("utf-8")).digest()
+    raw_check = json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    expected = hmac.new(secret, raw_check, hashlib.sha256).hexdigest()
+    if not sig or not secrets.compare_digest(sig, expected):
+        return h.json_out({"ok": False}, 403)
+    if body.get("update_type") == "invoice_paid":
+        inv = body.get("payload") or {}
+        order_id = str(inv.get("payload") or "").strip()
+        if order_id:
+            settle_payment(order_id)
+    return h.json_out({"ok": True})
 
 
 @proute("GET", r"^/api/payments/([A-Za-z0-9-]{1,40})$")
@@ -1796,7 +1870,6 @@ def note_fail(key):
     with _fl:
         _fails.setdefault(key, []).append(time.time())
         if len(_fails) > 20000:
-            # выкидываем только пустые/старые записи; счётчики 2FA и свежие блокировки не трогаем
             cutoff = time.time() - 3600
             for k in [k for k, v in _fails.items() if not v or v[-1] < cutoff]:
                 del _fails[k]
@@ -1826,11 +1899,9 @@ def migrate():
     _run("ALTER TABLE tokens ADD COLUMN IF NOT EXISTS mfa_at DOUBLE PRECISION NOT NULL DEFAULT 0", (), False)
     _run("ALTER TABLE tokens ADD COLUMN IF NOT EXISTS scope TEXT NOT NULL DEFAULT 'web'", (), False)
     _run("CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)", (), False)
-    # однократно: старые токены лежали в БД открытым текстом — сбрасываем все сессии
     if not _db1("SELECT 1 FROM meta WHERE k='tokens_hashed'"):
         _run("DELETE FROM tokens", (), False)
         _run("INSERT INTO meta(k,v) VALUES('tokens_hashed','1')", (), False)
-    # раньше покупка «Сброс HWID» (expires_at=NULL) выдавала Lifetime — гасим такие записи
     _run("UPDATE purchases SET expires_at='1970-01-01T00:00:00.000Z' WHERE product_id=5 AND expires_at IS NULL", (), False)
     for ddl in (
         "CREATE INDEX IF NOT EXISTS tokens_user ON tokens(user_id)",
@@ -1840,7 +1911,7 @@ def migrate():
     ):
         try:
             _run(ddl, (), False)
-        except Exception as e:  # например, уже есть дубли ников — разберите вручную
+        except Exception as e:
             print("migrate warning:", ddl, "->", e, file=sys.stderr)
     _run(
         "CREATE TABLE IF NOT EXISTS audit(id SERIAL PRIMARY KEY, ts TEXT NOT NULL, admin_id INTEGER,"
@@ -2070,9 +2141,8 @@ def admin_kick(h, body, user):
 
 # ---------------------------------------------------------------- handler
 
-
 class Handler(http.server.SimpleHTTPRequestHandler):
-    timeout = 30  # защита от «медленных» соединений
+    timeout = 30
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT, **kwargs)
@@ -2090,9 +2160,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def client_ip(self):
         if TRUST_PROXY:
+            cf_ip = (self.headers.get("CF-Connecting-IP") or "").strip()
+            if cf_ip:
+                return cf_ip[:64]
             xff = (self.headers.get("X-Forwarded-For") or "").split(",")
-            if xff[-1].strip():
-                return xff[-1].strip()[:64]
+            if xff[0].strip():
+                return xff[0].strip()[:64]
         return self.client_address[0]
 
     def end_headers(self):
@@ -2108,6 +2181,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             "/cabinet", "/cabinet/", "/cabinet.html", "/cabinet.js",
         ) or self.path.startswith("/api/"):
             self.send_header("Cache-Control", "no-store")
+            self.send_header("Pragma", "no-cache")
         if clean_path in ("/admin", "/admin/", "/admin.html"):
             self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
         elif not self.path.startswith("/api/"):
@@ -2131,7 +2205,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return None
 
     def read_body(self, path=""):
-        """dict / bytes (только загрузка картинок) / None, если запрос некорректен или слишком большой."""
         raw_len = self.headers.get("Content-Length")
         if not raw_len:
             return {}
@@ -2160,16 +2233,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         "/cabinet.html", "/cabinet.js", "/client-auth.js", "/smoke-shader.js",
         "/terms.html", "/rules.html", "/privacy.html", "/documents.html",
         "/style.css", "/script.js", "/config.js",
-        "/favicon.ico", "/manifest.json", "/robots.txt",
+        "/favicon.ico", "/robots.txt",
     )
 
     BLOCKED_EXT = (".exe", ".py", ".pyc", ".env", ".sql", ".db", ".sqlite", ".pem", ".key", ".log", ".bak", ".txt", ".md")
     STATIC_DIRS = ("static", "uploads/local", "assets", "fonts")
 
     def _static_target(self, clean):
-        """Путь к файлу, который МОЖНО отдать, иначе None.
-        Защита: нет '..', нет скрытых файлов, нет выхода за разрешённые папки (realpath),
-        закрытые расширения (.exe отдаётся только через /api/loader/download)."""
         rel = unquote(clean)
         if "\x00" in rel or "\\" in rel or not rel.startswith("/"):
             return None
@@ -2222,7 +2292,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
         except Exception:
-            traceback.print_exc()  # подробности только в лог, клиенту — ничего лишнего
+            traceback.print_exc()
             try:
                 self.json_out({"message": "Внутренняя ошибка сервера"}, 500)
             except Exception:
@@ -2273,7 +2343,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self._handle("DELETE")
 
     def do_OPTIONS(self):
-        # сайт и API на одном origin — CORS не нужен
         self.send_response(204)
         self.send_header("Allow", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
         self.end_headers()
@@ -2293,6 +2362,7 @@ def _purge_loop():
 
 
 if __name__ == "__main__":
+    _validate_crypto_env()
     init_db()
     migrate()
     if os.environ.get("ADMIN_USERNAME") and not os.environ.get("ADMIN_EMAIL"):
