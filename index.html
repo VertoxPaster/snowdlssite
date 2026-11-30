@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SnowClient — Minecraft 1.21.11</title>
-  <meta name="description" content="SnowClient — клиент для Minecraft 1.21.11 с оптимизацией FPS, кастомным интерфейсом и быстрым запуском." />
+  <title>SnowClient — Minecraft 2026</title>
+  <meta name="description" content="SnowClient — клиент для Minecraft 1.21.11 с обходами GrimAC, Matrix и Vulcan, оптимизацией FPS и кастомным ClickGUI." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Caveat:wght@600;700&display=swap" rel="stylesheet" />
@@ -12,6 +12,7 @@
 </head>
 <body class="ready">
 
+<!-- ═════ BACKGROUND ═════ -->
 <div class="bg-base"></div>
 <canvas class="smoke-canvas" id="smokeCanvas" aria-hidden="true"></canvas>
 <canvas class="snow-canvas" id="snowCanvas" aria-hidden="true"></canvas>
@@ -19,12 +20,12 @@
 <div class="cursor-glow" id="cursorGlow"></div>
 <div class="scroll-progress" id="scrollProgress"></div>
 
-<!-- ═════ NAVBAR ═════ -->
+<!-- ═════ NAVBAR (ZENITH PILL) ═════ -->
 <nav class="navbar" id="navbar">
   <div class="nav-pill nav-pill-zenith">
+
     <ul class="nav-center" id="navCenter">
-      <li><a href="#features" data-i18n="nav0">Интерфейс</a></li>
-      <li><a href="#pricing" data-i18n="nav3">Тарифы</a></li>
+      <li><a href="#pricing"  data-i18n="nav3">Тарифы</a></li>
       <li><a href="/documents" data-i18n="nav1">Документы</a></li>
     </ul>
 
@@ -52,6 +53,7 @@
         </span>
       </button>
 
+
       <button class="hamburger" id="hamburger" type="button" onclick="toggleMobileMenu()" aria-label="Меню">
         <span></span><span></span><span></span>
       </button>
@@ -60,75 +62,79 @@
 </nav>
 
 <div class="mobile-menu" id="mobileMenu">
-  <a href="#features" onclick="closeMobileMenu()" data-mob-i18n="nav0">Интерфейс</a>
-  <a href="#pricing" onclick="closeMobileMenu()" data-mob-i18n="nav3">Тарифы</a>
+  <a href="#pricing"  onclick="closeMobileMenu()" data-mob-i18n="nav3">Тарифы</a>
   <a href="/documents" onclick="closeMobileMenu()" data-mob-i18n="nav1">Документы</a>
   <button class="mobile-auth" id="mobileAuth" type="button" onclick="closeMobileMenu(); onAuthClick()">
     <span id="mobileAuthLabel" data-i18n="navLogin">Войти</span>
   </button>
 </div>
 
-<!-- ═════ HERO (SPLIT ASYMMETRIC + LIVE TELEMETRY) ═════ -->
+<!-- ═════ HERO (ZENITH CENTERED STYLE) ═════ -->
+<!-- ФОН: hero-bg.jpg (картинка до первого разделителя) -->
 <div class="top-bg">
-  <section id="hero" class="hero hero-split">
-    <div class="hero-inner">
-      <div class="hero-left">
-        <div class="hero-fabric anim-up">Fabric 1.21.11</div>
+<section id="hero" style="padding:0;">
+  <div class="hero hero-zenith">
+    <div class="hero-z-container">
 
-        <h1 id="heroTitle" aria-label="SnowClient">
-          <span class="hero-title-line hero-title-static" data-split="SnowClient">SnowClient</span>
-        </h1>
+      <div class="hero-fabric anim-up">Fabric 1.21.11</div>
 
-        <p class="hero-desc anim-up-3" id="heroDesc">
-          Стабильный клиент для Minecraft 1.21.11 с быстрым запуском, продуманным меню модулей и актуальными обходами.
-        </p>
+      <h1 id="heroTitle" class="hero-z-h1" aria-label="SnowClient">
+        <span class="hero-title-line hero-title-static" data-split="SnowClient">SnowClient</span>
+      </h1>
 
-        <div class="hero-actions anim-up-4">
-          <a href="#pricing" class="btn btn-primary magnetic hero-z-btn" id="heroBtnPrices">Посмотреть цены</a>
-          <button type="button" class="btn btn-outline magnetic hero-z-btn hero-z-btn-ghost" id="heroBtnRegister" onclick="heroRegister()">Создать аккаунт</button>
+      <p class="hero-tagline anim-up-3" id="heroTagline" style="display:none;"></p>
+
+      <div class="hero-z-cta-row hero-z-cta-two anim-up-4">
+        <a href="#pricing" class="btn btn-primary magnetic hero-z-btn" id="heroBtnPrices">Посмотреть цены</a>
+        <button type="button" class="btn btn-outline magnetic hero-z-btn hero-z-btn-ghost" id="heroBtnRegister" onclick="heroRegister()">Создать аккаунт</button>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ═════ NETWORK ACTIVITY (ZENITH TELEMETRY BLOCK) ═════ -->
+<section id="telemetry" style="padding-top: 20px;">
+  <div class="container">
+    <div class="section-header reveal">
+      <div class="section-eyebrow">Статистика</div>
+      <h2 class="section-title">Активность сети</h2>
+      <p class="section-subtitle">Данные из нашей базы.</p>
+    </div>
+
+    <div class="z-stats-top reveal">
+      <div class="z-stat-card glass spot">
+        <div class="z-stat-ico">
+          <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill="currentColor" d="m3.756 14.75l.127.076l7.182 3.796a2.1 2.1 0 0 0 1.869 0l7.182-3.796l.127-.076c.219.18.292.21.444.452c.485.77.176 1.677-.571 2.124l-7.182 3.796l-.363.149c-.517.154-1.025.076-1.506-.149l-7.182-3.796c-.747-.447-1.055-1.354-.571-2.124c.151-.242.225-.272.444-.452m-.001-3.999l.128.077l7.182 3.796a2.1 2.1 0 0 0 1.869 0l7.182-3.796l.128-.077c.219.18.292.21.444.452c.484.77.175 1.676-.572 2.123l-7.182 3.797l-.363.149c-.517.154-1.025.076-1.506-.149l-7.182-3.797c-.747-.447-1.055-1.353-.572-2.123c.152-.242.225-.272.444-.452m8.437-8.095c.297.029.473.097.742.222l7.183 3.796c1.064.634 1.064 2.019 0 2.652l-7.183 3.797a2.1 2.1 0 0 1-1.869 0L3.883 9.326c-.203-.121-.326-.205-.475-.391c-.61-.762-.325-1.784.475-2.261l7.182-3.796c.362-.169.725-.261 1.127-.222"/></svg>
         </div>
-
-        <div class="z-stats-top hero-stats-inline anim-up-5" id="telemetry">
-          <div class="z-stat-card glass spot">
-            <div class="z-stat-ico">
-              <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill="currentColor" d="m3.756 14.75l.127.076l7.182 3.796a2.1 2.1 0 0 0 1.869 0l7.182-3.796l.127-.076c.219.18.292.21.444.452c.485.77.176 1.677-.571 2.124l-7.182 3.796l-.363.149c-.517.154-1.025.076-1.506-.149l-7.182-3.796c-.747-.447-1.055-1.354-.571-2.124c.151-.242.225-.272.444-.452m-.001-3.999l.128.077l7.182 3.796a2.1 2.1 0 0 0 1.869 0l7.182-3.796l.128-.077c.219.18.292.21.444.452c.484.77.175 1.676-.572 2.123l-7.182 3.797l-.363.149c-.517.154-1.025.076-1.506-.149l-7.182-3.797c-.747-.447-1.055-1.353-.572-2.123c.152-.242.225-.272.444-.452m8.437-8.095c.297.029.473.097.742.222l7.183 3.796c1.064.634 1.064 2.019 0 2.652l-7.183 3.797a2.1 2.1 0 0 1-1.869 0L3.883 9.326c-.203-.121-.326-.205-.475-.391c-.61-.762-.325-1.784.475-2.261l7.182-3.796c.362-.169.725-.261 1.127-.222"/></svg>
-            </div>
-            <div>
-              <div class="z-stat-lbl">Версия</div>
-              <div class="z-stat-num">1.21.11</div>
-            </div>
-          </div>
-
-          <div class="z-stat-card glass spot">
-            <div class="z-stat-ico">
-              <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill="currentColor" d="M12 4a4 4 0 0 1 4 4a4 4 0 0 1-4 4a4 4 0 0 1-4-4a4 4 0 0 1 4-4m0 10c4.42 0 8 1.79 8 4v2H4v-2c0-2.21 3.58-4 8-4"/></svg>
-            </div>
-            <div>
-              <div class="z-stat-lbl">Аккаунтов</div>
-              <div class="z-stat-num" id="zUsers">—</div>
-            </div>
-          </div>
-
-          <div class="z-stat-card glass spot">
-            <div class="z-stat-ico">
-              <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill="currentColor" d="M19.543 9.428a2.998 2.998 0 0 1 0 5.144l-10 6A2.998 2.998 0 0 1 5 18V6a3 3 0 0 1 4.543-2.572Z"/></svg>
-            </div>
-            <div>
-              <div class="z-stat-lbl">Запусков</div>
-              <div class="z-stat-num" id="zLaunches">—</div>
-            </div>
-          </div>
+        <div>
+          <div class="z-stat-lbl">Версия игры</div>
+          <div class="z-stat-num">1.21.11</div>
         </div>
       </div>
 
-      <div class="hero-right anim-right">
-        <div class="hero-stage glass spot">
-          <img src="static/laptop.png" alt="Интерфейс SnowClient" class="hero-stage-laptop" loading="eager" decoding="async" />
-          <img src="static/dragon.png" alt="" aria-hidden="true" class="hero-stage-dragon" loading="eager" decoding="async" />
+      <div class="z-stat-card glass spot">
+        <div class="z-stat-ico">
+          <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill="currentColor" d="M12 4a4 4 0 0 1 4 4a4 4 0 0 1-4 4a4 4 0 0 1-4-4a4 4 0 0 1 4-4m0 10c4.42 0 8 1.79 8 4v2H4v-2c0-2.21 3.58-4 8-4"/></svg>
+        </div>
+        <div>
+          <div class="z-stat-lbl">Аккаунтов</div>
+          <div class="z-stat-num" id="zUsers">—</div>
+        </div>
+      </div>
+
+      <div class="z-stat-card glass spot">
+        <div class="z-stat-ico">
+          <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill="currentColor" d="M19.543 9.428a2.998 2.998 0 0 1 0 5.144l-10 6A2.998 2.998 0 0 1 5 18V6a3 3 0 0 1 4.543-2.572Z"/></svg>
+        </div>
+        <div>
+          <div class="z-stat-lbl">Запусков клиента</div>
+          <div class="z-stat-num" id="zLaunches">—</div>
         </div>
       </div>
     </div>
-  </section>
+  </div>
+</section>
 </div>
 
 <div class="divider"></div>
@@ -172,6 +178,7 @@
 <!-- ═════ PRICING ═════ -->
 <section id="pricing">
   <div class="container">
+
     <div class="section-header reveal">
       <div class="section-eyebrow" data-i18n="eyebrowPricing">Тарифы</div>
       <h2 class="section-title" data-i18n="sectionPricing">Тарифы</h2>
@@ -182,6 +189,7 @@
       <div class="pricing-grid" id="pricingGrid"></div>
       <img class="pricing-tree" src="static/tree.png" alt="" aria-hidden="true" draggable="false" loading="lazy" />
     </div>
+
   </div>
 </section>
 
@@ -191,7 +199,6 @@
     <div class="footer-big">SnowClient</div>
     <nav class="footer-links" aria-label="Footer">
       <a href="#hero" class="active" id="ftHome" onclick="scrollTo({top:0,behavior:'smooth'});return false;">Главная</a>
-      <a href="#features" id="ftFeatures">Интерфейс</a>
       <a href="#pricing" id="ftPricing">Тарифы</a>
       <a href="/cabinet" id="ftCabinet">Кабинет</a>
       <a href="/documents" id="ftDocs">Документы</a>
@@ -199,16 +206,16 @@
     <div class="footer-dash"></div>
     <div class="footer-ref-bottom">
       <span id="ftCopy">© 2026 SnowClient</span>
-      <span class="footer-legal">
-        <a href="/documents#terms" id="ftTerms" data-i18n="footerTerms">Пользовательское соглашение</a>
-        <i></i>
-        <a href="/documents#privacy" id="ftPrivacy" data-i18n="footerPrivacy">Обработка персональных данных</a>
-      </span>
+<span class="footer-legal">
+  <a href="/documents#terms" id="ftTerms" data-i18n="footerTerms">Пользовательское соглашение</a>
+  <i></i>
+  <a href="/documents#privacy" id="ftPrivacy" data-i18n="footerPrivacy">Обработка персональных данных</a>
+</span>
       <span id="ftRights">Все права защищены</span>
     </div>
   </div>
 </footer>
-</div>
+</div><!-- /rest-bg -->
 
 <!-- ═════ PAYMENT MODAL ═════ -->
 <div class="modal-overlay" id="modalPayment" onclick="closeModalOutside(event,'modalPayment')">
@@ -266,9 +273,11 @@
   </div>
 </div>
 
-<!-- ═════ AUTH MODAL ═════ -->
+<!-- ═════ AUTH MODAL (ZENITH SPLIT + FULL COMPATIBILITY) ═════ -->
 <div class="modal-overlay auth-page" id="modalAuth">
   <div class="ap-wrap">
+
+    <!-- вкладки нужны для client-auth.js — на странице скрыты -->
     <div class="auth-tabs ap-hidden" id="authTabs" role="tablist">
       <span class="auth-tab-indicator" id="authIndicator"></span>
       <button class="auth-tab active" id="tabLogin" role="tab" type="button" onclick="switchAuthTab('login')">Вход</button>
@@ -280,6 +289,7 @@
     <p class="ap-hidden" id="authSub"></p>
 
     <form class="auth-form ap-form" id="authForm" onsubmit="submitAuth(event)" novalidate>
+
       <div class="ap-field field-register" id="fieldUsername">
         <label for="authUsername"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8m0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5"/></svg><span id="apLblUser">Имя пользователя</span></label>
         <input type="text" id="authUsername" autocomplete="username" maxlength="20" placeholder="Придумайте никнейм" />
@@ -305,8 +315,11 @@
         <span><span data-i18n="authAgreePre">Я принимаю</span> <a href="/documents#terms" target="_blank" rel="noopener" data-i18n="footerTerms">Условия использования</a></span>
       </label>
 
+      <!-- Cloudflare Turnstile -->
       <div class="ap-ts" id="tsBox"></div>
+
       <div class="auth-error" id="authError" role="alert"></div>
+
       <div class="ap-divider"><span id="apContinue">Продолжить</span></div>
 
       <button class="btn auth-submit ap-submit" id="authSubmit" type="submit">
@@ -319,7 +332,7 @@
   </div>
 </div>
 
-<!-- ═════ CABINET MODAL ═════ -->
+<!-- ═════ CABINET MODAL (БЕЗ БАЛАНСА) ═════ -->
 <div class="modal-overlay" id="modalCabinet" onclick="closeModalOutside(event,'modalCabinet')">
   <div class="modal glass cabinet-modal">
     <div class="modal-header">
@@ -329,6 +342,7 @@
       </button>
     </div>
     <div class="modal-body">
+
       <div class="cab-user">
         <div class="cab-avatar" id="cabAvatar">?</div>
         <div class="cab-user-info">
@@ -368,13 +382,14 @@
 <script src="client-auth.js"></script>
 <script src="icons.js"></script>
 <script>
+  // Синхронизация заголовка модалки при переключении вкладок Вход / Регистрация
   document.getElementById('tabLogin')?.addEventListener('click', () => {
     const t = document.getElementById('authZTitle');
-    if (t) t.textContent = 'С возвращением.';
+    if (t) t.textContent = 'С возвращением';
   });
   document.getElementById('tabRegister')?.addEventListener('click', () => {
     const t = document.getElementById('authZTitle');
-    if (t) t.textContent = 'Создайте аккаунт.';
+    if (t) t.textContent = 'Создать аккаунт';
   });
 </script>
 </body>

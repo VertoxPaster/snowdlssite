@@ -50,7 +50,6 @@
 <nav class="navbar scrolled" id="navbar">
   <div class="nav-pill nav-pill-zenith">
     <ul class="nav-center">
-      <li><a href="/#features">Интерфейс</a></li>
       <li><a href="/#pricing">Тарифы</a></li>
       <li><a href="/documents" style="color:#fff">Документы</a></li>
     </ul>
@@ -83,6 +82,7 @@
       </aside>
 
       <section class="doc-main">
+        <!-- ПОЛИТИКА КОНФИДЕНЦИАЛЬНОСТИ -->
         <article class="doc-pane active" id="doc-privacy">
           <div class="doc-head">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6z"/></svg>
@@ -107,6 +107,7 @@
             <p>Вы можете запросить доступ к своим данным, их исправление или удаление, написав в поддержку. Удаление аккаунта может сделать недоступной оплаченную подписку.</p></div>
         </article>
 
+        <!-- ПОЛЬЗОВАТЕЛЬСКОЕ СОГЛАШЕНИЕ -->
         <article class="doc-pane" id="doc-terms">
           <div class="doc-head">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
@@ -147,6 +148,7 @@
 })();
 </script>
 <script>
+/* Мелкий снег — тот же, что на главной */
 (function () {
   var canvas = document.getElementById('cabSnow'); if (!canvas) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { canvas.style.display = 'none'; return; }
