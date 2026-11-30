@@ -1,5 +1,5 @@
 /* ============================================================
-   SNOWCLIENT — MAIN SCRIPT  v6.1  (clean dark · auth · motion)
+   SNOWCLIENT — MAIN SCRIPT  v6.2  (split hero · showcase · auth)
    ============================================================ */
 
 'use strict';
@@ -8,9 +8,6 @@ let currentLang = localStorage.getItem('snow_lang') || CONFIG.defaultLanguage;
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TOUCH   = window.matchMedia('(hover: none)').matches;
 
-/* ════════════════════════════════════════
-   INIT    
-════════════════════════════════════════ */
 document.addEventListener('DOMContentLoaded', () => {
   applyColors();
   splitTitle();
@@ -69,9 +66,6 @@ function handleAuthQuery() {
   } catch {}
 }
 
-/* ════════════════════════════════════════
-   COLORS → CSS Variables
-════════════════════════════════════════ */
 function applyColors() {
   const c = CONFIG.colors;
   const s = document.documentElement.style;
@@ -90,9 +84,6 @@ function applyColors() {
   s.setProperty('--glow',          c.glow);
 }
 
-/* ════════════════════════════════════════
-   HERO TITLE — разбивка на буквы
-════════════════════════════════════════ */
 function splitTitle() {
   let idx = 0;
   document.querySelectorAll('[data-split]').forEach(el => {
@@ -104,9 +95,6 @@ function splitTitle() {
   });
 }
 
-/* ════════════════════════════════════════
-   CURSOR GLOW
-════════════════════════════════════════ */
 function setupCursorGlow() {
   const glow = document.getElementById('cursorGlow');
   if (!glow || TOUCH || REDUCED) {
@@ -128,9 +116,6 @@ function setupCursorGlow() {
   })();
 }
 
-/* ════════════════════════════════════════
-   SPOTLIGHT — подсветка карточек за курсором
-════════════════════════════════════════ */
 function setupSpotlight() {
   if (TOUCH) return;
   document.addEventListener('mousemove', e => {
@@ -142,9 +127,6 @@ function setupSpotlight() {
   }, { passive: true });
 }
 
-/* ════════════════════════════════════════
-   TILT — 3D-наклон видео за курсором
-════════════════════════════════════════ */
 function setupTilt() {
   if (TOUCH || REDUCED) return;
   document.querySelectorAll('.tilt').forEach(el => {
@@ -162,9 +144,6 @@ function setupTilt() {
   });
 }
 
-/* ════════════════════════════════════════
-   MAGNETIC BUTTONS
-════════════════════════════════════════ */
 function setupMagnetic() {
   if (TOUCH || REDUCED) return;
   document.querySelectorAll('.magnetic').forEach(btn => {
@@ -178,9 +157,6 @@ function setupMagnetic() {
   });
 }
 
-/* ════════════════════════════════════════
-   NAVBAR + SCROLL PROGRESS
-════════════════════════════════════════ */
 function setupNavScroll() {
   const nav = document.getElementById('navbar');
   const bar = document.getElementById('scrollProgress');
@@ -200,9 +176,6 @@ function setupNavScroll() {
   update();
 }
 
-/* ════════════════════════════════════════
-   SMOOTH SCROLL LINKS
-════════════════════════════════════════ */
 function setupSmoothLinks() {
   document.querySelectorAll('a[href^="#"]').forEach(a => {
     a.addEventListener('click', e => {
@@ -217,14 +190,10 @@ function setupSmoothLinks() {
   });
 }
 
-/* ════════════════════════════════════════
-   REVEAL ON SCROLL
-════════════════════════════════════════ */
 let revealObs = null;
 
 function setupReveal() {
   revealObs = new IntersectionObserver(entries => {
-    // каскад: элементы, появившиеся одним пакетом, выезжают по очереди
     const vis = entries
       .filter(e => e.isIntersecting)
       .sort((x, y) => (x.boundingClientRect.top - y.boundingClientRect.top) || (x.boundingClientRect.left - y.boundingClientRect.left));
@@ -236,10 +205,7 @@ function setupReveal() {
       el.classList.add('visible');
       revealObs.unobserve(el);
 
-      // после окончания появления убираем задержку, чтобы hover был быстрым
       setTimeout(() => el.classList.add('settled'), 1300 + delay);
-
-      // анимация счётчика цены
       el.querySelectorAll('[data-count]').forEach(countUp);
     });
   }, { threshold: 0.07, rootMargin: '0px 0px -20px 0px' });
@@ -268,9 +234,6 @@ function countUp(el) {
   })(t0);
 }
 
-/* ════════════════════════════════════════
-   LANGUAGE SYSTEM
-════════════════════════════════════════ */
 function buildLangDropdown() {
   const dropdown = document.getElementById('langDropdown');
   dropdown.innerHTML = CONFIG.languages.map(l => `
@@ -337,18 +300,7 @@ function setLanguage(lang) {
   if (quoteEl)   quoteEl.textContent   = CONFIG.heroQuote[lang]     ?? CONFIG.heroQuote.ru;
   if (hintEl)    hintEl.textContent    = CONFIG.video.placeholder[lang] ?? CONFIG.video.placeholder.ru;
 
-  const heroBtnBuy = document.getElementById('heroBtnBuy');
-  if (heroBtnBuy) heroBtnBuy.innerHTML = `
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-      <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/>
-      <line x1="3" y1="6" x2="21" y2="6"/>
-      <path d="M16 10a4 4 0 01-8 0"/>
-    </svg>
-    ${t.buyNowHero}
-  `;
   applyHeroShowcaseTexts(lang);
-  const heroBtnLearn = document.getElementById('heroBtnLearn');
-  if (heroBtnLearn) heroBtnLearn.textContent = t.learnMore;
 
   const footerTagline = document.getElementById('footerTagline');
   const footerCopy    = document.getElementById('footerCopy');
@@ -359,7 +311,6 @@ function setLanguage(lang) {
   if (vpt) vpt.textContent = CONFIG.video.placeholder[lang] ?? CONFIG.video.placeholder.ru;
 
   document.documentElement.lang = lang;
-
   closeLangDropdown();
 
   buildFeatures();
@@ -369,55 +320,20 @@ function setLanguage(lang) {
   if (isModalOpen('cabinet')) renderCabinet();
 }
 
-/* ════════════════════════════════════════
-   FEATURES
-════════════════════════════════════════ */
-const FEATURE_ICONS = [
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="3" y="3" width="18" height="18" rx="3"/>
-    <path d="M3 9h18M9 21V9"/>
-  </svg>`,
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/>
-  </svg>`,
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <polyline points="22,12 18,12 15,21 9,3 6,12 2,12"/>
-  </svg>`,
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <polyline points="23,4 23,10 17,10"/>
-    <path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/>
-  </svg>`,
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
-  </svg>`,
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-    <polyline points="9,12 11,14 15,10"/>
-  </svg>`
-];
-
 function buildFeatures() {
   const grid  = document.getElementById('featuresGrid');
-  if (!grid) return; // сетки карточек больше нет — секция «Интерфейс» статична
+  if (!grid) return;
   const items = CONFIG.features[currentLang] ?? CONFIG.features.ru;
-
   grid.innerHTML = items.map((f, i) => `
     <div class="feature-card spot reveal reveal-d${(i % 6) + 1}">
       <span class="feature-num">${String(i + 1).padStart(2, '0')}</span>
-      <div class="feature-icon-wrap">
-        ${FEATURE_ICONS[i] ?? FEATURE_ICONS[0]}
-      </div>
       <div class="feature-title">${f.title}</div>
       <div class="feature-desc">${f.desc}</div>
     </div>
   `).join('');
-
   observeRevealElements();
 }
 
-/* ════════════════════════════════════════
-   PRICING
-════════════════════════════════════════ */
 function buildPricing() {
   const grid  = document.getElementById('pricingGrid');
   const t     = CONFIG.i18n[currentLang];
@@ -467,12 +383,6 @@ function buildPricing() {
   observeRevealElements();
 }
 
-/* ════════════════════════════════════════
-   ПОКУПКА — логика из config.js → payment
-════════════════════════════════════════ */
-/* ════════════════════════════════════════
-   ПОКУПКА — МОДАЛЬНОЕ ОКНО ВЫБОРА ОПЛАТЫ
-════════════════════════════════════════ */
 let selectedPayPlanId   = 'month';
 let selectedPayMethodId = 'cryptobot';
 let payPromoDiscount    = 0;
@@ -640,7 +550,7 @@ function watchPayment(orderId) {
   try { localStorage.setItem('snw_order', orderId); } catch {}
   let tries = 0;
   const t = setInterval(async () => {
-    if (++tries > 180) { clearInterval(t); return; }          // ~12 минут
+    if (++tries > 180) { clearInterval(t); return; }
     try {
       const r = await api('/api/payments/' + orderId);
       if (r.paid) {
@@ -657,25 +567,14 @@ function watchPayment(orderId) {
   }, 4000);
 }
 
-/* ════════════════════════════════════════
-   VIDEO EMBED (только через config.js)
-════════════════════════════════════════ */
 function embedVideo(url) {
   const videoId = extractYouTubeId(url);
   if (!videoId) return;
-
   const src = `https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1&color=white`;
-  const iframe = `<iframe
-    src="${src}"
-    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-    allowfullscreen
-    loading="lazy"
-    title="SnowClient — Gameplay"
-  ></iframe>`;
-
-  const heroFrame    = document.getElementById('heroVideoFrame');
+  const iframe = `<iframe src="${src}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" title="SnowClient — Gameplay"></iframe>`;
+  const heroFrame = document.getElementById('heroVideoFrame');
   const sectionEmbed = document.getElementById('videoContainer');
-  if (heroFrame)    heroFrame.innerHTML    = iframe;
+  if (heroFrame) heroFrame.innerHTML = iframe;
   if (sectionEmbed) sectionEmbed.innerHTML = iframe;
 }
 
@@ -695,24 +594,16 @@ function extractYouTubeId(url) {
   return null;
 }
 
-/* ════════════════════════════════════════
-   CONTACTS
-════════════════════════════════════════ */
 function populateContact() {
   const { email, hours, discord, telegram } = CONFIG.contact;
-
   const emailCard = document.getElementById('supportEmailCard');
   if (emailCard) emailCard.href = `mailto:${email}`;
-
   const emailVal = document.getElementById('supportEmailVal');
   if (emailVal) emailVal.textContent = email;
-
   const hoursVal = document.getElementById('supportHoursVal');
   if (hoursVal) hoursVal.textContent = hours;
-
   const discordCard = document.getElementById('supportDiscordCard');
   if (discordCard) discordCard.href = discord;
-
   const tgCard = document.getElementById('supportTelegramCard');
   if (tgCard) tgCard.href = telegram;
 
@@ -720,16 +611,8 @@ function populateContact() {
   const scT = document.getElementById('scTelegram'); if (scT) scT.href = telegram;
   const scY = document.getElementById('scYoutube');
   if (scY && CONFIG.contact.youtube) { scY.href = CONFIG.contact.youtube; scY.style.display = ''; }
-
-  const footerDiscord  = document.getElementById('footerDiscord');
-  const footerTelegram = document.getElementById('footerTelegram');
-  if (footerDiscord)  footerDiscord.href  = discord;
-  if (footerTelegram) footerTelegram.href = telegram;
 }
 
-/* ════════════════════════════════════════
-   MOBILE MENU
-════════════════════════════════════════ */
 function toggleMobileMenu() {
   document.getElementById('mobileMenu').classList.toggle('open');
   document.getElementById('hamburger').classList.toggle('open');
@@ -739,9 +622,6 @@ function closeMobileMenu() {
   document.getElementById('hamburger').classList.remove('open');
 }
 
-/* ════════════════════════════════════════
-   MODALS
-════════════════════════════════════════ */
 const MODAL_IDS = {
   payment: 'modalPayment',
   auth:    'modalAuth',
@@ -788,10 +668,6 @@ function closeModalOutside(event, modalId) {
   document.body.style.overflow = '';
 }
 
-
-/* ════════════════════════════════════════
-   CARD TILT — 3D-наклон + магнитное притяжение карточек
-════════════════════════════════════════ */
 function setupCardTilt() {
   if (TOUCH || REDUCED) return;
   const SEL = '.feature-card, .pricing-card';
@@ -819,9 +695,6 @@ function setupCardTilt() {
   }
 }
 
-/* ════════════════════════════════════════
-   AUTH — интеграция с server.py
-════════════════════════════════════════ */
 const TOKEN_KEY = CONFIG.auth?.tokenKey || 'vortex_token';
 const CUR       = CONFIG.auth?.balanceCurrency || '₽';
 
@@ -837,7 +710,6 @@ const fmtMoney = n => (Number(n) || 0).toFixed(2) + ' ' + CUR;
 function getToken() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } }
 function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} }
 
-/* Универсальный запрос к API */
 async function api(path, { method = 'GET', body, token = getToken(), timeout = 8000 } = {}) {
   const headers = { 'Accept': 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -867,7 +739,6 @@ async function api(path, { method = 'GET', body, token = getToken(), timeout = 8
   }
 }
 
-/* ── Сессия ── */
 async function loadSession() {
   const token = getToken();
   if (!token) { renderAuthUI(); return; }
@@ -877,7 +748,7 @@ async function loadSession() {
     renderAuthUI();
     refreshBalance();
   } catch (e) {
-    if (e.status === 401) setToken(null);   // токен протух — чистим
+    if (e.status === 401) setToken(null);
     currentUser = null;
     renderAuthUI();
   }
@@ -901,8 +772,6 @@ function handleExpired() {
   closeModal('cabinet');
 }
 
-/* ── Кнопка в шапке ── */
-/* аватар по умолчанию: static/ava.png, если свой не загружен (или не открылся) */
 const DEFAULT_AVATAR = '/static/ava.png';
 function fillAvatar(el, avatar, uname) {
   if (!el) return;
@@ -946,32 +815,28 @@ function renderAuthUI() {
   }
 }
 
-
-/* ════════════════════════════════════════
-   HERO-КНОПКИ И СЕКЦИЯ «ИНТЕРФЕЙС» (тексты по языкам)
-════════════════════════════════════════ */
 const SHOWCASE_TEXTS = {
-  ru: { home:'Главная', pricing:'Тарифы', cabinet:'Кабинет', docs:'Документы', rights:'Все права защищены',
+  ru: { home:'Главная', features:'Интерфейс', pricing:'Тарифы', cabinet:'Кабинет', docs:'Документы', rights:'Все права защищены',
         prices:'Посмотреть цены', reg:'Создать аккаунт',
         eyebrow:'Подробнее об интерфейсе', title:'Настройки там, где они нужны.',
         sub:'Листайте модули, меняйте параметры и переключайтесь между режимами отображения в одном меню.',
         updates:'Обновления и превью' },
-  en: { home:'Home', pricing:'Pricing', cabinet:'Cabinet', docs:'Documents', rights:'All Rights Reserved',
+  en: { home:'Home', features:'Interface', pricing:'Pricing', cabinet:'Cabinet', docs:'Documents', rights:'All Rights Reserved',
         prices:'View pricing', reg:'Create account',
         eyebrow:'A closer look at the interface', title:'Settings where you need them.',
         sub:'Browse modules, change settings and switch between display options in one menu.',
         updates:'Updates and previews' },
-  uk: { home:'Головна', pricing:'Тарифи', cabinet:'Кабінет', docs:'Документи', rights:'Усі права захищені',
+  uk: { home:'Головна', features:'Інтерфейс', pricing:'Тарифи', cabinet:'Кабінет', docs:'Документи', rights:'Усі права захищені',
         prices:'Переглянути ціни', reg:'Створити акаунт',
         eyebrow:'Детальніше про інтерфейс', title:'Налаштування там, де вони потрібні.',
         sub:'Гортайте модулі, змінюйте параметри та перемикайтеся між режимами відображення в одному меню.',
         updates:'Оновлення та прев’ю' },
-  pl: { home:'Główna', pricing:'Cennik', cabinet:'Panel', docs:'Dokumenty', rights:'Wszelkie prawa zastrzeżone',
+  pl: { home:'Główna', features:'Interfejs', pricing:'Cennik', cabinet:'Panel', docs:'Dokumenty', rights:'Wszelkie prawa zastrzeżone',
         prices:'Zobacz ceny', reg:'Utwórz konto',
         eyebrow:'Bliższe spojrzenie na interfejs', title:'Ustawienia tam, gdzie ich potrzebujesz.',
         sub:'Przeglądaj moduły, zmieniaj ustawienia i przełączaj tryby wyświetlania w jednym menu.',
         updates:'Aktualizacje i podglądy' },
-  tr: { home:'Ana sayfa', pricing:'Fiyatlar', cabinet:'Panel', docs:'Belgeler', rights:'Tüm hakları saklıdır',
+  tr: { home:'Ana sayfa', features:'Arayüz', pricing:'Fiyatlar', cabinet:'Panel', docs:'Belgeler', rights:'Tüm hakları saklıdır',
         prices:'Fiyatları gör', reg:'Hesap oluştur',
         eyebrow:'Arayüze yakından bakış', title:'Ayarlar tam ihtiyacınız olan yerde.',
         sub:'Modüllere göz atın, ayarları değiştirin ve görünüm seçenekleri arasında tek menüden geçiş yapın.',
@@ -983,7 +848,7 @@ function applyHeroShowcaseTexts(lang) {
   set('heroBtnPrices', x.prices);   set('heroBtnRegister', x.reg);
   set('scEyebrow', x.eyebrow);      set('scTitle', x.title);
   set('scSub', x.sub);              set('scUpdates', x.updates);
-  set('ftHome', x.home); set('ftPricing', x.pricing); set('ftCabinet', x.cabinet); set('ftDocs', x.docs);
+  set('ftHome', x.home); set('ftFeatures', x.features); set('ftPricing', x.pricing); set('ftCabinet', x.cabinet); set('ftDocs', x.docs);
   set('ftRights', x.rights); set('ftCopy', '© ' + new Date().getFullYear() + ' SnowClient');
 }
 function heroRegister() {
@@ -991,9 +856,6 @@ function heroRegister() {
   openAuth('register');
 }
 
-/* ════════════════════════════════════════
-   СТРАНИЦА АВТОРИЗАЦИИ: тексты, Turnstile, навигация
-════════════════════════════════════════ */
 const AP_TEXTS = {
   ru: { eyebrowLogin:'Вход в SnowClient', eyebrowReg:'Присоединяйтесь к SnowClient',
         titleLogin:'С возвращением.', titleReg:'Создайте аккаунт.',
@@ -1094,7 +956,6 @@ function resetTurnstile() {
   updateSubmitState();
 }
 
-/* страница входа открывается по #login / #register и закрывается по кнопке «назад» и ссылкам меню */
 function handleAuthHash() {
   const m = location.hash.match(/^#(login|register)$/);
   if (m && !isModalOpen('auth')) openAuth(m[1]);
@@ -1116,7 +977,6 @@ function onAuthClick() {
   }
 }
 
-/* ── Модалка входа / регистрации ── */
 function openAuth(tab = 'login') {
   const alreadyOpen = isModalOpen('auth');
   openModal('auth');
@@ -1171,7 +1031,6 @@ function updateAuthTexts() {
   const key = document.getElementById('cabKeyInput');
   if (key) key.placeholder = tt('cabKeyPh');
 
-  // страница авторизации
   const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   setT('apEyebrow',  apt(reg ? 'eyebrowReg' : 'eyebrowLogin'));
   setT('authZTitle', apt(reg ? 'titleReg'   : 'titleLogin'));
@@ -1220,7 +1079,7 @@ async function submitAuth(e) {
   try {
     const payload = reg
       ? { username: uname, email: ident, password: pass, acceptTerms: true, turnstileToken: tsToken }
-      : { email: ident, password: pass, turnstileToken: tsToken };   // email принимает и email, и ник
+      : { email: ident, password: pass, turnstileToken: tsToken };
     const r = await api(reg ? '/api/auth/register' : '/api/auth/login', { method: 'POST', body: payload, token: null });
 
     const token = r.token || r.data?.token;
@@ -1247,13 +1106,12 @@ async function submitAuth(e) {
     }
   } catch (err) {
     showAuthError(err.message);
-    resetTurnstile();      // токен одноразовый — после ошибки нужна новая проверка
+    resetTurnstile();
   } finally {
     authBusy = false; submit.classList.remove('loading');
   }
 }
 
-/* ── Личный кабинет ── */
 function roleLabel(role) {
   return ({ admin: tt('roleAdmin'), moderator: tt('roleModerator'), beta_tester: tt('roleBeta') })[role] || tt('roleUser');
 }
@@ -1286,7 +1144,6 @@ async function openCabinet() {
   renderCabinet();
   loadPurchases();
   refreshBalance();
-  // подтягиваем свежий профиль (роль могла измениться)
   try {
     const r = await api('/api/auth/me');
     currentUser = r.data || r.user || currentUser;
@@ -1352,9 +1209,6 @@ async function logout() {
   showToast(tt('authLoggedOut'), 'info');
 }
 
-/* ════════════════════════════════════════
-   TOAST
-════════════════════════════════════════ */
 let toastTimer = null;
 
 function showToast(msg, type = 'success') {
@@ -1369,21 +1223,18 @@ function showToast(msg, type = 'success') {
   toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
 }
 
-/* ════════════════════════════════════════
-   SCROLL MOTION — параллакс героя, прячущаяся шапка
-════════════════════════════════════════ */
 function setupScrollMotion() {
   if (REDUCED) return;
   const nav   = document.getElementById('navbar');
   const left  = document.querySelector('.hero-left');
-  const float = document.querySelector('.hero-float');
+  const float = document.querySelector('.hero-right');
   let lastY = window.scrollY, ticking = false;
 
   const update = () => {
     const y = window.scrollY;
     const k = Math.min(y, 900);
-    if (left)  { left.style.transform  = `translate3d(0, ${(k * 0.14).toFixed(1)}px, 0)`; left.style.opacity = String(Math.max(0, 1 - k / 650)); }
-    if (float) { float.style.transform = `translate3d(0, ${(k * 0.28).toFixed(1)}px, 0)`; }
+    if (left)  { left.style.transform  = `translate3d(0, ${(k * 0.1).toFixed(1)}px, 0)`; left.style.opacity = String(Math.max(0.15, 1 - k / 850)); }
+    if (float) { float.style.transform = `translate3d(0, ${(k * 0.18).toFixed(1)}px, 0)`; }
     if (nav) {
       const down = y > lastY + 4, up = y < lastY - 4;
       if (y > 320 && down) nav.classList.add('nav-hide');
