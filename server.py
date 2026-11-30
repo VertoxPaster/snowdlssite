@@ -24,7 +24,10 @@ import urllib.request
 import urllib.parse
 import urllib.error
 from urllib.parse import urlsplit, unquote
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE_URL = os.environ.get("SITE_URL", "").rstrip("/")
@@ -68,8 +71,9 @@ _pool = psycopg2.pool.ThreadedConnectionPool(1, 8, DATABASE_URL)
 _pool_sem = threading.BoundedSemaphore(8)
 
 _USED_NONCES = {}
+_USED_PUBKEYS = {}
 _NONCE_LOCK = threading.Lock()
-_NONCE_TTL = 180
+_NONCE_TTL = 600
 
 
 def _consume_nonce(nonce_hex: str) -> bool:
@@ -88,15 +92,43 @@ def _consume_nonce(nonce_hex: str) -> bool:
         return True
 
 
+def _consume_ephemeral_pubkey(pub_hex: str) -> bool:
+    now = time.time()
+    with _NONCE_LOCK:
+        expired = [k for k, ts in _USED_PUBKEYS.items() if now - ts > _NONCE_TTL]
+        for k in expired:
+            del _USED_PUBKEYS[k]
+        if pub_hex in _USED_PUBKEYS:
+            return False
+        if len(_USED_PUBKEYS) > 50000:
+            oldest = sorted(_USED_PUBKEYS.items(), key=lambda x: x[1])[:10000]
+            for k, _ in oldest:
+                del _USED_PUBKEYS[k]
+        _USED_PUBKEYS[pub_hex] = now
+        return True
+
+
 def _validate_crypto_env():
-    for env_name in ("MOD_MASTER_KEY", "DLL_TRANSPORT_KEY"):
-        val = os.environ.get(env_name, "").strip()
-        try:
-            raw = bytes.fromhex(val)
-        except ValueError:
-            raw = b""
-        if len(raw) != 32:
-            raise RuntimeError(f"{env_name} must be a 64-character hex string (32 bytes)")
+    val = os.environ.get("MOD_MASTER_KEY", "").strip()
+    try:
+        raw = bytes.fromhex(val)
+    except ValueError:
+        raw = b""
+    if len(raw) != 32:
+        raise RuntimeError("MOD_MASTER_KEY must be a 64-character hex string (32 bytes)")
+
+
+def _get_jwt_secret() -> bytes:
+    env_secret = os.environ.get("JWT_SECRET", "").strip().encode("utf-8")
+    if len(env_secret) >= 32:
+        return env_secret
+    master = bytes.fromhex(os.environ["MOD_MASTER_KEY"].strip())
+    return HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=b"SnowClient:SessionJWT:Salt",
+        info=b"SnowClient:SessionJWT:v1",
+    ).derive(master)
 
 
 def _run(sql, params=(), want_rows=True):
@@ -466,7 +498,7 @@ def add_balance(uid, amount, deposit=True):
         _db("UPDATE users SET balance=balance+? WHERE id=?", (amount, uid))
 
 
-# ---------------------------------------------------------------- LAUNCHER API (HWID BINDING + 60B ENVELOPE)
+# ---------------------------------------------------------------- LAUNCHER API (HWID + ECDH P-256 + HKDF-SHA256)
 
 def _client_hashes() -> dict:
     stub_h = os.environ.get("STUB_SHA256", "").strip().lower()
@@ -499,29 +531,93 @@ def note_launch(user_id: int) -> None:
     _db("UPDATE users SET launch_count=launch_count+1, last_launch_at=? WHERE id=?", (now_iso(), user_id))
 
 
-def make_key_envelope(hwid: str, nonce_hex: str) -> tuple[str, str]:
-    master_key = bytes.fromhex(os.environ["MOD_MASTER_KEY"])
-    transport_key = bytes.fromhex(os.environ["DLL_TRANSPORT_KEY"])
+def issue_launcher_session_token(user_id: int, username: str, hwid: str, ttl_sec: int = 43200) -> str:
+    payload = {
+        "uid": int(user_id),
+        "sub": username,
+        "hwid": hwid,
+        "exp": int(time.time()) + ttl_sec,
+        "jti": secrets.token_hex(12),
+    }
+    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    sig = hmac.new(_get_jwt_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{b64}.{sig}"
 
-    msg = f"{hwid}:{nonce_hex}".encode("utf-8")
-    wrap_key = hmac.new(transport_key, msg, hashlib.sha256).digest()
 
+def verify_launcher_session_token(token: str) -> dict | None:
+    try:
+        parts = token.split(".")
+        if len(parts) != 2:
+            return None
+        b64, sig = parts
+        exp_sig = hmac.new(_get_jwt_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
+        if not secrets.compare_digest(sig, exp_sig):
+            return None
+        padded = b64 + "=" * (-len(b64) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+        if int(payload.get("exp", 0)) <= int(time.time()):
+            return None
+        return payload
+    except Exception:
+        return None
+
+
+def make_ecdh_envelope(hwid: str, client_pub_hex: str, auth_nonce: str | None = None) -> dict:
+    if not re.fullmatch(r"[0-9a-f]{128}", client_pub_hex):
+        raise ValueError("Invalid P-256 public key length or hex")
+    if not _consume_ephemeral_pubkey(client_pub_hex):
+        raise ValueError("Replay of ephemeral public key detected")
+
+    raw_xy = bytes.fromhex(client_pub_hex)
+    x = int.from_bytes(raw_xy[:32], "big")
+    y = int.from_bytes(raw_xy[32:], "big")
+    client_pub = ec.EllipticCurvePublicNumbers(x, y, ec.SECP256R1()).public_key()
+
+    server_priv = ec.generate_private_key(ec.SECP256R1())
+    server_nums = server_priv.public_key().public_numbers()
+    server_pub_xy = server_nums.x.to_bytes(32, "big") + server_nums.y.to_bytes(32, "big")
+
+    shared_secret = server_priv.exchange(ec.ECDH(), client_pub)
+    nonce = auth_nonce if (auth_nonce and re.fullmatch(r"[0-9a-f]{32}", auth_nonce)) else secrets.token_hex(16)
+    pipe_nonce = secrets.token_hex(16)
+    session_proof = secrets.token_hex(32)
+
+    hkdf = HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=nonce.encode("utf-8"),
+        info=f"SnowObsidian:ECDH-Wrap:{hwid}".encode("utf-8"),
+    )
+    wrap_key = hkdf.derive(shared_secret)
+
+    master_key = bytes.fromhex(os.environ["MOD_MASTER_KEY"].strip())
     iv = os.urandom(12)
-    aad = nonce_hex.encode("utf-8")
-    ct_and_tag = AESGCM(wrap_key).encrypt(iv, master_key, aad)
+    aad = f"{nonce}:{hwid}".encode("utf-8")
+    ct_tag = AESGCM(wrap_key).encrypt(iv, master_key, aad)
+    ct, tag = ct_tag[:32], ct_tag[32:]
 
-    ciphertext = ct_and_tag[:-16]
-    tag = ct_and_tag[-16:]
-    envelope = iv + tag + ciphertext
+    # 12B IV + 16B Tag + 32B CT + 64B ServerPubXY = 124 байта
+    envelope = iv + tag + ct + server_pub_xy
     envelope_b64 = base64.b64encode(envelope).decode("ascii")
 
-    verifier_msg = f"verify:{hwid}:{nonce_hex}".encode("utf-8")
-    session_verifier = hmac.new(master_key, verifier_msg, hashlib.sha256).hexdigest()
+    session_verifier = hmac.new(
+        master_key,
+        f"verify:{hwid}:{nonce}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
     logger.debug(
-        "make_key_envelope ok: hwid=%s nonce=%s env_len=%d verifier=%s...",
-        hwid[:16], nonce_hex[:8], len(envelope), session_verifier[:12],
+        "make_ecdh_envelope ok: hwid=%s nonce=%s env_len=%d verifier=%s...",
+        hwid[:16], nonce[:8], len(envelope), session_verifier[:12],
     )
-    return envelope_b64, session_verifier
+    return {
+        "auth_nonce": nonce,
+        "key_envelope": envelope_b64,
+        "session_verifier": session_verifier,
+        "pipe_nonce": pipe_nonce,
+        "session_proof": session_proof,
+    }
 
 
 @route("POST", "/api/launcher/auth")
@@ -529,35 +625,35 @@ def make_key_envelope(hwid: str, nonce_hex: str) -> tuple[str, str]:
 def launcher_auth(h, body, user):
     if not isinstance(body, dict):
         logger.warning("launcher_auth bad body from ip=%s", h.client_ip())
-        return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
+        return h.json_out({"status": "error", "ok": False, "message": "Некорректный формат запроса"}, 400)
 
     ident = str(body.get("username") or body.get("email") or "").strip()
     password = str(body.get("password") or "")
     hwid = str(body.get("hwid") or "").strip()
-    nonce = str(body.get("nonce") or "").strip().lower()
-    logger.info("launcher_auth req: ip=%s ident=%s hwid=%s nonce=%s", h.client_ip(), ident, hwid[:16], nonce[:8])
+    nonce = str(body.get("nonce") or body.get("auth_nonce") or "").strip().lower()
+    client_pub = str(body.get("client_pub_key") or "").strip().lower()
+    logger.info("launcher_auth req: ip=%s ident=%s hwid=%s has_ecdh=%s", h.client_ip(), ident, hwid[:16], bool(client_pub))
 
     if not ident or not password:
         logger.warning("launcher_auth missing creds from ip=%s", h.client_ip())
-        return h.json_out({"status": "error", "message": "Введите логин и пароль"}, 400)
+        return h.json_out({"status": "error", "ok": False, "message": "Введите логин и пароль"}, 400)
     if not _is_valid_hwid(hwid):
         logger.warning("launcher_auth invalid hwid: ident=%s hwid=%s", ident, hwid[:24])
-        return h.json_out({"status": "error", "message": "Некорректный HWID устройства"}, 400)
-    if not re.fullmatch(r"[0-9a-f]{32}", nonce):
-        logger.warning("launcher_auth invalid nonce: ident=%s nonce=%s", ident, nonce)
-        return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
-    if not _consume_nonce(nonce):
-        logger.warning("launcher_auth replay/expired nonce: ident=%s nonce=%s", ident, nonce[:8])
-        return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
+        return h.json_out({"status": "error", "ok": False, "message": "Некорректный HWID устройства"}, 400)
+    if nonce:
+        if not re.fullmatch(r"[0-9a-f]{32}", nonce):
+            return h.json_out({"status": "error", "ok": False, "message": "Некорректный nonce сессии"}, 400)
+        if not _consume_nonce(nonce):
+            return h.json_out({"status": "error", "ok": False, "message": "Сессия устарела, повторите вход"}, 401)
     if len(password) > MAX_PW or len(ident) > 254:
         logger.warning("launcher_auth length overflow: ident=%s", ident[:32])
-        return h.json_out({"status": "error", "message": "Неверный логин или пароль"}, 401)
+        return h.json_out({"status": "error", "ok": False, "message": "Неверный логин или пароль"}, 401)
 
     k_ip = "lnc_ip:" + h.client_ip()
     k_id = "lnc_id:" + ident.lower()
     if throttled(k_ip, 20, 900) or throttled(k_id, 8, 900):
         logger.warning("launcher_auth throttled: ip=%s ident=%s", h.client_ip(), ident)
-        return h.json_out({"status": "error", "message": "Слишком много попыток. Подождите 15 минут"}, 429)
+        return h.json_out({"status": "error", "ok": False, "message": "Слишком много попыток. Подождите 15 минут"}, 429)
 
     u = _db1(
         "SELECT * FROM users WHERE lower(username)=lower(?) OR lower(email)=lower(?)",
@@ -568,19 +664,19 @@ def launcher_auth(h, body, user):
         note_fail(k_ip)
         note_fail(k_id)
         logger.warning("launcher_auth bad password/user: ip=%s ident=%s", h.client_ip(), ident)
-        return h.json_out({"status": "error", "message": "Неверный логин или пароль"}, 401)
+        return h.json_out({"status": "error", "ok": False, "message": "Неверный логин или пароль"}, 401)
 
     if u["banned"]:
         logger.warning("launcher_auth banned user: id=%s user=%s", u["id"], u["username"])
-        return h.json_out({"status": "error", "message": "Аккаунт заблокирован"}, 403)
+        return h.json_out({"status": "error", "ok": False, "message": "Аккаунт заблокирован"}, 403)
 
     if not has_active_subscription(u):
         logger.warning("launcher_auth no active sub: id=%s user=%s", u["id"], u["username"])
-        return h.json_out({"status": "error", "message": "Нет активной подписки. Оформите на сайте"}, 403)
+        return h.json_out({"status": "error", "ok": False, "message": "Нет активной подписки. Оформите на сайте"}, 403)
 
     if throttled("launch_cd:%s" % u["id"], 3, 30):
         logger.warning("launcher_auth launch cooldown: id=%s user=%s", u["id"], u["username"])
-        return h.json_out({"status": "error", "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
+        return h.json_out({"status": "error", "ok": False, "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
     note_fail("launch_cd:%s" % u["id"])
 
     if not _bind_or_verify_hwid(u["id"], hwid):
@@ -590,25 +686,34 @@ def launcher_auth(h, body, user):
             (now_iso(), u["id"], u["username"], "hwid_mismatch", f"ip={h.client_ip()} hwid={hwid[:32]}"),
         )
         return h.json_out(
-            {"status": "error", "message": "Аккаунт привязан к другому ПК (HWID mismatch)"},
+            {"status": "error", "ok": False, "message": "Аккаунт привязан к другому ПК (HWID mismatch)"},
             403,
         )
 
-    envelope_b64, session_verifier = make_key_envelope(hwid, nonce)
+    ecdh_data = {}
+    if client_pub:
+        try:
+            ecdh_data = make_ecdh_envelope(hwid, client_pub, nonce or None)
+        except Exception as exc:
+            logger.warning("launcher_auth ecdh failed: id=%s err=%s", u["id"], exc)
+            return h.json_out({"status": "error", "ok": False, "message": f"Ошибка ECDH: {exc}"}, 400)
+
+    session_token = issue_launcher_session_token(u["id"], u["username"], hwid)
     note_launch(u["id"])
-    hashes = _client_hashes()
+    hashes_dict = _client_hashes()
     logger.info(
-        "launcher_auth ok: id=%s user=%s role=%s nonce=%s hashes_set=(stub=%s,pak=%s,dll=%s)",
-        u["id"], u["username"], u["role"], nonce[:8],
-        bool(hashes["stub_sha256"]), bool(hashes["pak_sha256"]), bool(hashes["dll_sha256"]),
+        "launcher_auth ok: id=%s user=%s role=%s ecdh=%s hashes_set=(stub=%s,pak=%s,dll=%s)",
+        u["id"], u["username"], u["role"], bool(client_pub),
+        bool(hashes_dict["stub_sha256"]), bool(hashes_dict["pak_sha256"]), bool(hashes_dict["dll_sha256"]),
     )
     return h.json_out({
         "status": "ok",
+        "ok": True,
         "username": u["username"],
         "role": u["role"],
-        "key_envelope": envelope_b64,
-        "session_verifier": session_verifier,
-        **hashes,
+        "session_token": session_token,
+        **ecdh_data,
+        **hashes_dict,
     })
 
 
@@ -616,48 +721,48 @@ def launcher_auth(h, body, user):
 def launcher_web_session(h, body, user):
     if not isinstance(body, dict):
         logger.warning("launcher_web_session bad body from ip=%s", h.client_ip())
-        return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
+        return h.json_out({"status": "error", "ok": False, "message": "Некорректный формат запроса"}, 400)
 
     k_ip = "lnc_ws:" + h.client_ip()
     if throttled(k_ip, 20, 900):
         logger.warning("launcher_web_session throttled from ip=%s", h.client_ip())
-        return h.json_out({"status": "error", "message": "Слишком много попыток. Подождите 15 минут"}, 429)
+        return h.json_out({"status": "error", "ok": False, "message": "Слишком много попыток. Подождите 15 минут"}, 429)
 
     token = str(body.get("token") or "").strip()
     hwid = str(body.get("hwid") or "").strip()
-    nonce = str(body.get("nonce") or "").strip().lower()
-    logger.info("launcher_web_session req: ip=%s hwid=%s nonce=%s", h.client_ip(), hwid[:16], nonce[:8])
+    nonce = str(body.get("nonce") or body.get("auth_nonce") or "").strip().lower()
+    client_pub = str(body.get("client_pub_key") or "").strip().lower()
+    logger.info("launcher_web_session req: ip=%s hwid=%s has_ecdh=%s", h.client_ip(), hwid[:16], bool(client_pub))
 
     u = user or get_user_by_token(token)
     if not u:
         note_fail(k_ip)
         logger.warning("launcher_web_session invalid token from ip=%s", h.client_ip())
-        return h.json_out({"status": "error", "message": "Сессия сайта недействительна"}, 401)
+        return h.json_out({"status": "error", "ok": False, "message": "Сессия сайта недействительна"}, 401)
     if not _is_valid_hwid(hwid):
         logger.warning("launcher_web_session invalid hwid: id=%s hwid=%s", u["id"], hwid[:24])
-        return h.json_out({"status": "error", "message": "Некорректный HWID устройства"}, 400)
-    if not re.fullmatch(r"[0-9a-f]{32}", nonce):
-        logger.warning("launcher_web_session invalid nonce: id=%s nonce=%s", u["id"], nonce)
-        return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
-    if not _consume_nonce(nonce):
-        logger.warning("launcher_web_session replay/expired nonce: id=%s nonce=%s", u["id"], nonce[:8])
-        return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
+        return h.json_out({"status": "error", "ok": False, "message": "Некорректный HWID устройства"}, 400)
+    if nonce:
+        if not re.fullmatch(r"[0-9a-f]{32}", nonce):
+            return h.json_out({"status": "error", "ok": False, "message": "Некорректный nonce сессии"}, 400)
+        if not _consume_nonce(nonce):
+            return h.json_out({"status": "error", "ok": False, "message": "Сессия устарела, повторите вход"}, 401)
     if u["banned"]:
         logger.warning("launcher_web_session banned user: id=%s user=%s", u["id"], u["username"])
-        return h.json_out({"status": "error", "message": "Аккаунт заблокирован"}, 403)
+        return h.json_out({"status": "error", "ok": False, "message": "Аккаунт заблокирован"}, 403)
     if not has_active_subscription(u):
         logger.warning("launcher_web_session no active sub: id=%s user=%s", u["id"], u["username"])
-        return h.json_out({"status": "error", "message": "Нет активной подписки"}, 403)
+        return h.json_out({"status": "error", "ok": False, "message": "Нет активной подписки"}, 403)
 
     if u.get("_scope") == "loader":
         burned = _db1("DELETE FROM tokens WHERE token=? AND scope='loader' RETURNING token", (u["_token"],))
         if not burned:
             logger.warning("launcher_web_session loader token already used: id=%s", u["id"])
-            return h.json_out({"status": "error", "message": "Токен уже использован"}, 401)
+            return h.json_out({"status": "error", "ok": False, "message": "Токен уже использован"}, 401)
 
     if throttled("launch_cd:%s" % u["id"], 3, 30):
         logger.warning("launcher_web_session cooldown: id=%s", u["id"])
-        return h.json_out({"status": "error", "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
+        return h.json_out({"status": "error", "ok": False, "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
     note_fail("launch_cd:%s" % u["id"])
 
     if not _bind_or_verify_hwid(u["id"], hwid):
@@ -666,20 +771,75 @@ def launcher_web_session(h, body, user):
             "INSERT INTO audit(ts,admin_id,admin_name,action,detail) VALUES(?,?,?,?,?)",
             (now_iso(), u["id"], u["username"], "hwid_mismatch", f"ip={h.client_ip()} hwid={hwid[:32]}"),
         )
-        return h.json_out({"status": "error", "message": "Аккаунт привязан к другому ПК (HWID mismatch)"}, 403)
+        return h.json_out({"status": "error", "ok": False, "message": "Аккаунт привязан к другому ПК (HWID mismatch)"}, 403)
 
-    envelope_b64, session_verifier = make_key_envelope(hwid, nonce)
+    ecdh_data = {}
+    if client_pub:
+        try:
+            ecdh_data = make_ecdh_envelope(hwid, client_pub, nonce or None)
+        except Exception as exc:
+            logger.warning("launcher_web_session ecdh failed: id=%s err=%s", u["id"], exc)
+            return h.json_out({"status": "error", "ok": False, "message": f"Ошибка ECDH: {exc}"}, 400)
+
+    session_token = issue_launcher_session_token(u["id"], u["username"], hwid)
     note_launch(u["id"])
-    hashes = _client_hashes()
-    logger.info("launcher_web_session ok: id=%s user=%s role=%s nonce=%s", u["id"], u["username"], u["role"], nonce[:8])
+    hashes_dict = _client_hashes()
+    logger.info("launcher_web_session ok: id=%s user=%s role=%s ecdh=%s", u["id"], u["username"], u["role"], bool(client_pub))
     return h.json_out({
         "status": "ok",
+        "ok": True,
         "username": u["username"],
         "role": u["role"],
-        "key_envelope": envelope_b64,
-        "session_verifier": session_verifier,
-        **hashes,
+        "session_token": session_token,
+        **ecdh_data,
+        **hashes_dict,
     })
+
+
+@route("POST", "/api/launcher/session-key")
+def launcher_session_key(h, body, user):
+    if not isinstance(body, dict):
+        return h.json_out({"status": "error", "ok": False, "message": "Некорректный формат запроса"}, 400)
+
+    tok = verify_launcher_session_token(h.bearer_token() or "")
+    if not tok:
+        return h.json_out({"status": "error", "ok": False, "message": "Недействительная сессия"}, 401)
+
+    hwid = str(body.get("hwid") or "").strip()
+    client_pub = str(body.get("client_pub_key") or "").strip().lower()
+    if not hwid or not secrets.compare_digest(hwid, str(tok.get("hwid") or "")):
+        return h.json_out({"status": "error", "ok": False, "message": "HWID сессии не совпадает"}, 403)
+
+    u = get_user_by_id(int(tok["uid"]))
+    if not u or u["banned"] or not has_active_subscription(u) or not _bind_or_verify_hwid(u["id"], hwid):
+        return h.json_out({"status": "error", "ok": False, "message": "Доступ запрещён"}, 403)
+
+    try:
+        ecdh_data = make_ecdh_envelope(hwid, client_pub)
+        return h.json_out({"status": "ok", "ok": True, **ecdh_data})
+    except Exception as exc:
+        logger.warning("launcher_session_key ecdh failed: id=%s err=%s", u["id"], exc)
+        return h.json_out({"status": "error", "ok": False, "message": f"Ошибка ECDH: {exc}"}, 400)
+
+
+@route("POST", "/api/launcher/heartbeat")
+def launcher_heartbeat(h, body, user):
+    if not isinstance(body, dict):
+        return h.json_out({"status": "error", "ok": False, "message": "Bad request"}, 400)
+
+    tok = verify_launcher_session_token(h.bearer_token() or "")
+    if not tok:
+        return h.json_out({"status": "error", "ok": False, "message": "Unauthorized"}, 401)
+
+    hwid = str(body.get("hwid") or "").strip()
+    if not hwid or not secrets.compare_digest(hwid, str(tok.get("hwid") or "")):
+        return h.json_out({"status": "error", "ok": False, "message": "HWID mismatch"}, 403)
+
+    u = get_user_by_id(int(tok["uid"]))
+    if not u or u["banned"] or not has_active_subscription(u) or not _bind_or_verify_hwid(u["id"], hwid):
+        return h.json_out({"status": "error", "ok": False, "message": "Session revoked"}, 403)
+
+    return h.json_out({"status": "ok", "ok": True})
 
 
 _pub_stats = {"t": 0, "data": None}
@@ -1938,8 +2098,6 @@ def admin_keys_list(h, body, user):
             }
         )
     return h.json_out({"success": True, "data": out, "count": len(out)})
-
-
 # ---------------------------------------------------------------- security / 2FA
 
 _fails = {}
