@@ -1,0 +1,175 @@
+/* ============================================================
+   SNOWCLIENT — home.css
+   Новая композиция главной. Подключается ПОСЛЕ style.css.
+   Шрифты: Unbounded (заголовки) + Manrope (текст).
+   ============================================================ */
+
+:root{
+  --font:'Manrope','Segoe UI',system-ui,sans-serif;
+  --display:'Unbounded','Manrope',system-ui,sans-serif;
+  --ice:#9fd0ff;
+  --ice-soft:rgba(159,208,255,.12);
+  --line:rgba(255,255,255,.1);
+  --hx-max:1240px;
+}
+body{font-family:var(--font)}
+.hx-wrap{max-width:var(--hx-max);margin:0 auto;padding:0 32px;position:relative;z-index:2}
+
+/* ───────── HERO ───────── */
+#hero.hx{padding:132px 0 56px;min-height:0}
+.hx .hero-fabric{margin-bottom:10px;color:var(--ice);letter-spacing:.02em;text-transform:none;font-size:.95rem;font-weight:700}
+
+/* вордмарк во всю ширину */
+.hx-word{
+  font-family:var(--display);font-weight:800;
+  font-size:clamp(2.6rem,11.2vw,10.6rem);
+  line-height:.95;letter-spacing:-.055em;
+  margin:0 0 34px -.04em;text-align:left;
+  color:#f4f7fb;white-space:nowrap}
+.hx-word .hero-title-line{padding:.04em .06em .1em 0}
+
+.hx-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:56px;align-items:end}
+.hx-copy{max-width:520px;padding-bottom:6px}
+.hx-lead{font-size:1.12rem;line-height:1.7;color:#cfd6e2;margin:0 0 30px;max-width:46ch}
+.hx-cta{display:flex;gap:12px;flex-wrap:wrap}
+.hx .hero-z-btn{padding:14px 28px!important}
+
+/* превью меню */
+.gui{
+  --a:.62;
+  background:rgba(14,16,22,var(--a))!important;
+  border:1px solid rgba(255,255,255,.12)!important;
+  border-radius:16px!important;
+  backdrop-filter:blur(22px) saturate(130%);-webkit-backdrop-filter:blur(22px) saturate(130%);
+  padding:8px 8px 14px;
+  transition:border-radius .35s var(--spring),background .2s,border-color .3s;
+  box-shadow:0 30px 70px -30px rgba(0,0,0,.8)!important}
+.gui:hover{transform:none!important}
+.gui-head{display:flex;align-items:baseline;justify-content:space-between;padding:12px 14px 10px;font-family:var(--display);font-size:.9rem;font-weight:600;color:#f1f5fb}
+.gui-head small{font-family:var(--font);font-size:.74rem;font-weight:500;color:#7f8897}
+.gui-row{
+  display:flex;align-items:center;justify-content:space-between;width:100%;
+  padding:12px 14px;border:0;border-radius:10px;background:transparent;
+  color:#d6dce8;font:600 .92rem var(--font);cursor:pointer;text-align:left;
+  transition:background .2s,color .2s}
+.gui-row:hover{background:rgba(255,255,255,.05)}
+.gui-row[aria-checked="true"]{color:#fff}
+.gui-sw{position:relative;width:38px;height:22px;border-radius:99px;background:rgba(255,255,255,.14);flex:none;transition:background .25s}
+.gui-sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .3s var(--spring)}
+.gui-row[aria-checked="true"] .gui-sw{background:var(--ice)}
+.gui-row[aria-checked="true"] .gui-sw::after{transform:translateX(16px);background:#0a1220}
+.gui-field{display:grid;grid-template-columns:1fr auto;gap:8px 12px;padding:12px 14px 4px;font-size:.84rem;color:#9aa3b3;align-items:center}
+.gui-field output{color:#e9eef7;font-weight:700;font-variant-numeric:tabular-nums}
+.gui-field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--ice);height:20px;cursor:pointer}
+.gui-field-styles{grid-template-columns:1fr}
+.gui-styles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:3px;border-radius:10px;background:rgba(255,255,255,.05)}
+.gui-style{border:0;border-radius:8px;padding:9px 4px;background:transparent;color:#9aa3b3;font:600 .8rem var(--font);cursor:pointer;transition:background .2s,color .2s}
+.gui-style.active{background:#eef3fb;color:#0a1220}
+.gui-style:focus-visible,.gui-row:focus-visible,.gui input:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+/* три стиля окна */
+.gui[data-style="2"]{border-radius:30px!important}
+.gui[data-style="2"] .gui-row{border-radius:99px}
+.gui[data-style="3"]{border-radius:3px!important;backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,11,14,.94)!important}
+.gui[data-style="3"] .gui-row,.gui[data-style="3"] .gui-styles,.gui[data-style="3"] .gui-style{border-radius:2px}
+
+/* лента статистики */
+.hx-stats{padding:0 0 44px!important}
+.hx-stats-in{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
+.stat{margin:0;padding:22px 24px 0 0}
+.stat + .stat{padding-left:28px;border-left:1px solid var(--line)}
+.stat dt{font-size:.82rem;color:#8c95a6;margin-bottom:6px}
+.stat dd{margin:0;font-family:var(--display);font-weight:600;font-size:clamp(1.4rem,2.6vw,2rem);letter-spacing:-.03em;color:#f4f7fb;font-variant-numeric:tabular-nums}
+
+/* ───────── ВИТРИНА ───────── */
+.sw{padding:96px 0 40px!important;overflow:hidden}
+.sw-in{max-width:var(--hx-max);margin:0 auto;padding:0 32px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:64px;align-items:center}
+.sw-shot{margin:0;position:relative}
+.sw-laptop{display:block;width:100%;height:auto;position:relative;z-index:1;filter:drop-shadow(0 40px 60px rgba(0,0,0,.55))}
+.sw-dragon{position:absolute;left:-7%;top:-16%;width:34%;height:auto;z-index:2;pointer-events:none;filter:drop-shadow(0 24px 34px rgba(0,0,0,.5))}
+.sw-shot figcaption{margin-top:14px;font-size:.84rem;color:#7f8897}
+.sw-text{display:flex;flex-direction:column;align-items:flex-start;text-align:left}
+.sw-title{font-family:var(--display);font-weight:600;font-size:clamp(1.9rem,3.4vw,2.9rem);letter-spacing:-.045em;line-height:1.1;color:#eef2f9;margin:0 0 20px}
+.sw-sub{font-size:1.02rem;line-height:1.7;color:#9aa3b3;max-width:42ch;margin:0 0 30px}
+.sw .showcase-updates{margin-bottom:12px}
+.sw .showcase-social{justify-content:flex-start}
+
+/* ───────── ВОЗМОЖНОСТИ: линии, без карточек ───────── */
+.fx{padding:64px 0 88px!important}
+.section-title{font-family:var(--display);font-weight:600;letter-spacing:-.045em}
+.fx .section-header{margin-bottom:36px}
+.fx .section-subtitle{max-width:52ch}
+#featuresGrid.features-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 48px}
+#featuresGrid .feature-card,
+#featuresGrid .feature-card:nth-child(n){
+  grid-column:auto!important;min-height:0;
+  background:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;
+  padding:26px 0 34px;display:grid;grid-template-columns:28px 1fr;gap:4px 16px;align-content:start}
+#featuresGrid .feature-card.visible:hover{transform:none!important;border-top-color:var(--ice)!important;background-size:0 0!important}
+#featuresGrid .feature-num{display:none}
+#featuresGrid .feature-icon-wrap{grid-row:span 2;width:28px;height:28px;margin:2px 0 0;background:none;border:0;border-radius:0;color:var(--ice)}
+#featuresGrid .feature-icon-wrap svg{width:24px;height:24px;color:var(--ice);stroke-width:1.6}
+#featuresGrid .feature-card:hover .feature-icon-wrap{transform:none}
+#featuresGrid .feature-title{font-family:var(--display);font-weight:600;font-size:1.02rem;letter-spacing:-.02em;color:#f1f5fb;margin:0}
+#featuresGrid .feature-desc{font-size:.92rem;line-height:1.65;color:#98a1b1;max-width:36ch}
+
+/* ───────── ТАРИФЫ: строки ───────── */
+.px{padding:72px 0 96px!important}
+.px .hx-wrap{position:relative}
+.pricing-layout{display:block;position:relative}
+#pricingGrid.pricing-grid{display:block;position:relative;z-index:2;border-bottom:1px solid var(--line)}
+#pricingGrid .pricing-card{
+  display:grid!important;
+  grid-template-columns:minmax(130px,.8fr) minmax(150px,.9fr) minmax(0,2fr) 190px;
+  grid-template-areas:"dur price feats btn" "dur period feats btn";
+  align-items:center;column-gap:28px;row-gap:0;
+  padding:30px 22px;position:relative;
+  background:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;
+  background-image:none!important}
+#pricingGrid .pricing-card.visible:hover,
+#pricingGrid .pricing-card:hover{transform:none!important;background:rgba(255,255,255,.035)!important;border-top-color:rgba(255,255,255,.22)!important}
+#pricingGrid .pricing-card.popular{background:var(--ice-soft)!important;border-top:1px solid var(--ice)!important}
+#pricingGrid .pricing-card.popular:hover{background:rgba(159,208,255,.18)!important}
+#pricingGrid .pricing-duration{grid-area:dur;margin:0;text-transform:none;letter-spacing:-.02em;font-family:var(--display);font-weight:600;font-size:1.15rem;color:#f1f5fb}
+#pricingGrid .pricing-price{grid-area:price;margin:0;font-family:var(--display);font-weight:700;font-size:clamp(1.9rem,3.2vw,2.7rem);letter-spacing:-.05em;align-items:baseline;color:#fff}
+#pricingGrid .pricing-price .currency{font-size:1.1rem;margin-top:0;color:#9aa3b3}
+#pricingGrid .pricing-period{grid-area:period;margin:2px 0 0;font-size:.8rem;color:#7f8897}
+#pricingGrid .pricing-features{grid-area:feats;margin:0;flex-direction:row;flex-wrap:wrap;gap:8px 22px}
+#pricingGrid .pricing-features li{font-size:.9rem;color:#b3bbc9}
+#pricingGrid .pricing-card:hover .pricing-features li{transform:none}
+#pricingGrid .pricing-card > .btn{grid-area:btn;width:100%!important;height:46px}
+#pricingGrid .pricing-badge{position:absolute!important;top:-1px;left:22px;right:auto;transform:translateY(-50%);background:var(--ice);color:#07111f;font-weight:800;padding:4px 12px}
+#pricingGrid .btn-outline:hover{color:#0a0a0b}
+.pricing-tree{position:absolute;z-index:0;right:-70px;top:-190px;width:300px;height:auto;margin:0;opacity:.5;pointer-events:none;filter:drop-shadow(0 22px 36px rgba(0,0,0,.5))}
+
+/* ───────── ADAPTIVE ───────── */
+@media(max-width:1100px){
+  .hx-grid{grid-template-columns:1fr;gap:36px}
+  .hx-copy{max-width:none}
+  .gui{max-width:440px}
+  .sw-in{grid-template-columns:1fr;gap:40px}
+  .sw-dragon{left:-3%;top:-12%;width:28%}
+  #featuresGrid.features-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pricing-tree{display:none}
+}
+@media(max-width:820px){
+  #pricingGrid .pricing-card{
+    grid-template-columns:1fr auto;
+    grid-template-areas:"dur price" "period price" "feats feats" "btn btn";
+    row-gap:10px;padding:26px 6px}
+  #pricingGrid .pricing-card > .btn{margin-top:6px}
+  #pricingGrid .pricing-price{justify-self:end}
+}
+@media(max-width:640px){
+  .hx-wrap,.sw-in{padding:0 18px}
+  #hero.hx{padding-top:108px}
+  .hx-word{margin-bottom:24px}
+  .hx-stats-in{grid-template-columns:1fr}
+  .stat + .stat{padding-left:0;border-left:0;border-top:1px solid var(--line);margin-top:18px}
+  #featuresGrid.features-grid{grid-template-columns:1fr}
+  .sw{padding-top:64px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .gui,.gui-sw::after{transition:none}
+}

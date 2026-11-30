@@ -7,8 +7,9 @@
   <meta name="description" content="SnowClient — клиент для Minecraft 1.21.11 с обходами GrimAC, Matrix и Vulcan, оптимизацией FPS и кастомным ClickGUI." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Caveat:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800;900&family=Caveat:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="home.css" />
 </head>
 <body class="ready">
 
@@ -69,69 +70,75 @@
   </button>
 </div>
 
-<!-- ═════ HERO (ZENITH CENTERED STYLE) ═════ -->
-<!-- ФОН: hero-bg.jpg (картинка до первого разделителя) -->
+<!-- ═════ HERO: вордмарк на всю ширину + превью меню клиента ═════ -->
 <div class="top-bg">
-<section id="hero" style="padding:0;">
-  <div class="hero hero-zenith">
-    <div class="hero-z-container">
+<section id="hero" class="hx">
+  <div class="hx-wrap">
 
-      <div class="hero-fabric anim-up">Fabric 1.21.11</div>
+    <div class="hero-fabric anim-up">Fabric 1.21.11</div>
 
-      <h1 id="heroTitle" class="hero-z-h1" aria-label="SnowClient">
-        <span class="hero-title-line hero-title-static" data-split="SnowClient">SnowClient</span>
-      </h1>
+    <h1 id="heroTitle" class="hx-word" aria-label="SnowClient">
+      <span class="hero-title-line hero-title-static" data-split="SnowClient">SnowClient</span>
+    </h1>
 
-      <p class="hero-tagline anim-up-3" id="heroTagline" style="display:none;"></p>
+    <div class="hx-grid">
+      <div class="hx-copy">
+        <p class="hx-lead anim-up-3" id="heroQuote"></p>
+        <p id="heroTagline" hidden></p>
 
-      <div class="hero-z-cta-row hero-z-cta-two anim-up-4">
-        <a href="#pricing" class="btn btn-primary magnetic hero-z-btn" id="heroBtnPrices">Посмотреть цены</a>
-        <button type="button" class="btn btn-outline magnetic hero-z-btn hero-z-btn-ghost" id="heroBtnRegister" onclick="heroRegister()">Создать аккаунт</button>
+        <div class="hx-cta anim-up-4">
+          <a href="#pricing" class="btn btn-primary hero-z-btn" id="heroBtnPrices">Посмотреть цены</a>
+          <button type="button" class="btn btn-outline hero-z-btn hero-z-btn-ghost" id="heroBtnRegister" onclick="heroRegister()">Создать аккаунт</button>
+        </div>
       </div>
 
+      <!-- живое превью меню: тумблеры, ползунок и три стиля окна работают -->
+      <aside class="gui anim-up-4" id="guiDemo" data-style="1" aria-label="Превью меню клиента">
+        <div class="gui-head">
+          <span>Визуалы</span>
+          <small>превью меню</small>
+        </div>
+        <button type="button" class="gui-row" role="switch" aria-checked="true"><span>TargetESP</span><i class="gui-sw"></i></button>
+        <button type="button" class="gui-row" role="switch" aria-checked="true"><span>ChinaHat</span><i class="gui-sw"></i></button>
+        <button type="button" class="gui-row" role="switch" aria-checked="false"><span>JumpCircles</span><i class="gui-sw"></i></button>
+        <button type="button" class="gui-row" role="switch" aria-checked="true"><span>Трейлы</span><i class="gui-sw"></i></button>
+
+        <div class="gui-field">
+          <label for="guiAlpha">Прозрачность окна</label>
+          <output id="guiAlphaVal" for="guiAlpha">62%</output>
+          <input type="range" id="guiAlpha" min="20" max="95" value="62" />
+        </div>
+
+        <div class="gui-field gui-field-styles">
+          <span id="guiStyleLbl">Стиль окна</span>
+          <div class="gui-styles" role="group" aria-labelledby="guiStyleLbl">
+            <button type="button" class="gui-style active" data-s="1" aria-pressed="true">Мягкий</button>
+            <button type="button" class="gui-style" data-s="2" aria-pressed="false">Круглый</button>
+            <button type="button" class="gui-style" data-s="3" aria-pressed="false">Плоский</button>
+          </div>
+        </div>
+      </aside>
     </div>
+
   </div>
 </section>
 
-<!-- ═════ NETWORK ACTIVITY (ZENITH TELEMETRY BLOCK) ═════ -->
-<section id="telemetry" style="padding-top: 20px;">
-  <div class="container">
-    <div class="section-header reveal">
-      <div class="section-eyebrow">Статистика</div>
-      <h2 class="section-title">Активность сети</h2>
-      <p class="section-subtitle">Данные из нашей базы.</p>
-    </div>
-
-    <div class="z-stats-top reveal">
-      <div class="z-stat-card glass spot">
-        <div class="z-stat-ico">
-          <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill="currentColor" d="m3.756 14.75l.127.076l7.182 3.796a2.1 2.1 0 0 0 1.869 0l7.182-3.796l.127-.076c.219.18.292.21.444.452c.485.77.176 1.677-.571 2.124l-7.182 3.796l-.363.149c-.517.154-1.025.076-1.506-.149l-7.182-3.796c-.747-.447-1.055-1.354-.571-2.124c.151-.242.225-.272.444-.452m-.001-3.999l.128.077l7.182 3.796a2.1 2.1 0 0 0 1.869 0l7.182-3.796l.128-.077c.219.18.292.21.444.452c.484.77.175 1.676-.572 2.123l-7.182 3.797l-.363.149c-.517.154-1.025.076-1.506-.149l-7.182-3.797c-.747-.447-1.055-1.353-.572-2.123c.152-.242.225-.272.444-.452m8.437-8.095c.297.029.473.097.742.222l7.183 3.796c1.064.634 1.064 2.019 0 2.652l-7.183 3.797a2.1 2.1 0 0 1-1.869 0L3.883 9.326c-.203-.121-.326-.205-.475-.391c-.61-.762-.325-1.784.475-2.261l7.182-3.796c.362-.169.725-.261 1.127-.222"/></svg>
-        </div>
-        <div>
-          <div class="z-stat-lbl">Версия игры</div>
-          <div class="z-stat-num">1.21.11</div>
-        </div>
-      </div>
-
-      <div class="z-stat-card glass spot">
-        <div class="z-stat-ico">
-          <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill="currentColor" d="M12 4a4 4 0 0 1 4 4a4 4 0 0 1-4 4a4 4 0 0 1-4-4a4 4 0 0 1 4-4m0 10c4.42 0 8 1.79 8 4v2H4v-2c0-2.21 3.58-4 8-4"/></svg>
-        </div>
-        <div>
-          <div class="z-stat-lbl">Аккаунтов</div>
-          <div class="z-stat-num" id="zUsers">—</div>
-        </div>
-      </div>
-
-      <div class="z-stat-card glass spot">
-        <div class="z-stat-ico">
-          <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill="currentColor" d="M19.543 9.428a2.998 2.998 0 0 1 0 5.144l-10 6A2.998 2.998 0 0 1 5 18V6a3 3 0 0 1 4.543-2.572Z"/></svg>
-        </div>
-        <div>
-          <div class="z-stat-lbl">Запусков клиента</div>
-          <div class="z-stat-num" id="zLaunches">—</div>
-        </div>
-      </div>
+<!-- лента статистики из базы -->
+<section id="telemetry" class="hx-stats">
+  <div class="hx-wrap">
+    <div class="hx-stats-in">
+      <dl class="stat">
+        <dt>Версия игры</dt>
+        <dd>1.21.11</dd>
+      </dl>
+      <dl class="stat">
+        <dt>Аккаунтов</dt>
+        <dd id="zUsers">—</dd>
+      </dl>
+      <dl class="stat">
+        <dt>Запусков клиента</dt>
+        <dd id="zLaunches">—</dd>
+      </dl>
     </div>
   </div>
 </section>
@@ -141,19 +148,18 @@
 
 <div class="rest-bg" id="restBg">
 
-<!-- ═════ INTERFACE SHOWCASE ═════ -->
-<section id="features" class="showcase">
-  <div class="showcase-inner">
-    <div class="showcase-dragon reveal">
-      <img src="static/dragon.png" alt="" loading="lazy" decoding="async" />
-    </div>
-    <div class="showcase-text reveal">
-      <div class="showcase-eyebrow">
-        <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M20.71 4.63l-1.34-1.34a1 1 0 0 0-1.41 0L9 12.25 11.75 15l8.96-8.96a1 1 0 0 0 0-1.41M7 14a3 3 0 0 0-3 3c0 1.31-1.16 2-2 2c.92 1.22 2.5 2 4 2a4 4 0 0 0 4-4a3 3 0 0 0-3-3"/></svg>
-        <span id="scEyebrow">Подробнее об интерфейсе</span>
-      </div>
-      <h2 class="showcase-title" id="scTitle">Настройки там, где они нужны.</h2>
-      <p class="showcase-sub" id="scSub">Листайте модули, меняйте параметры и переключайтесь между режимами отображения в одном меню.</p>
+<!-- ═════ ВИТРИНА: скрин слева, текст справа ═════ -->
+<section id="features" class="sw">
+  <div class="sw-in">
+    <figure class="sw-shot reveal">
+      <img class="sw-dragon" src="static/dragon.png" alt="" loading="lazy" decoding="async" />
+      <img class="sw-laptop" src="static/laptop.png" alt="SnowClient" loading="lazy" decoding="async" />
+      <figcaption id="scEyebrow">Подробнее об интерфейсе</figcaption>
+    </figure>
+
+    <div class="sw-text reveal reveal-d2">
+      <h2 class="sw-title" id="scTitle">Настройки там, где они нужны.</h2>
+      <p class="sw-sub" id="scSub">Листайте модули, меняйте параметры и переключайтесь между режимами отображения в одном меню.</p>
       <div class="showcase-updates" id="scUpdates">Обновления и превью</div>
       <div class="showcase-social">
         <a id="scDiscord" href="#" target="_blank" rel="noopener" aria-label="Discord">
@@ -167,20 +173,26 @@
         </a>
       </div>
     </div>
-    <div class="showcase-laptop reveal reveal-d2">
-      <img src="static/laptop.png" alt="SnowClient" loading="lazy" decoding="async" />
+  </div>
+</section>
+
+<!-- ═════ ВОЗМОЖНОСТИ: список с линиями вместо карточек (рендерит script.js) ═════ -->
+<section id="why" class="fx">
+  <div class="hx-wrap">
+    <div class="section-header reveal">
+      <h2 class="section-title" data-i18n="sectionFeatures">Почему SnowClient</h2>
+      <p class="section-subtitle" data-i18n="featuresSubtitle">Всё, что вы гарантированно получите после покупки нашего клиента.</p>
     </div>
+    <div class="features-grid" id="featuresGrid"></div>
   </div>
 </section>
 
 <div class="divider"></div>
 
-<!-- ═════ PRICING ═════ -->
-<section id="pricing">
-  <div class="container">
-
+<!-- ═════ ТАРИФЫ: строки вместо карточек (рендерит script.js) ═════ -->
+<section id="pricing" class="px">
+  <div class="hx-wrap">
     <div class="section-header reveal">
-      <div class="section-eyebrow" data-i18n="eyebrowPricing">Тарифы</div>
       <h2 class="section-title" data-i18n="sectionPricing">Тарифы</h2>
       <p class="section-subtitle" data-i18n="pricingSubtitle">Выбери подходящий план. Во всех планах доступен полный функционал.</p>
     </div>
@@ -189,7 +201,6 @@
       <div class="pricing-grid" id="pricingGrid"></div>
       <img class="pricing-tree" src="static/tree.png" alt="" aria-hidden="true" draggable="false" loading="lazy" />
     </div>
-
   </div>
 </section>
 
@@ -216,6 +227,7 @@
   </div>
 </footer>
 </div><!-- /rest-bg -->
+
 
 <!-- ═════ PAYMENT MODAL ═════ -->
 <div class="modal-overlay" id="modalPayment" onclick="closeModalOutside(event,'modalPayment')">
@@ -391,6 +403,23 @@
     const t = document.getElementById('authZTitle');
     if (t) t.textContent = 'Создать аккаунт';
   });
+</script>
+<script>
+(function(){
+  var g=document.getElementById('guiDemo'); if(!g) return;
+  g.querySelectorAll('.gui-row').forEach(function(r){
+    r.addEventListener('click',function(){r.setAttribute('aria-checked',r.getAttribute('aria-checked')==='true'?'false':'true');});
+  });
+  var al=document.getElementById('guiAlpha'), av=document.getElementById('guiAlphaVal');
+  function upd(){g.style.setProperty('--a',al.value/100);av.textContent=al.value+'%';}
+  al.addEventListener('input',upd); upd();
+  g.querySelectorAll('.gui-style').forEach(function(b){
+    b.addEventListener('click',function(){
+      g.setAttribute('data-style',b.dataset.s);
+      g.querySelectorAll('.gui-style').forEach(function(x){var on=x===b;x.classList.toggle('active',on);x.setAttribute('aria-pressed',on);});
+    });
+  });
+})();
 </script>
 </body>
 </html>
