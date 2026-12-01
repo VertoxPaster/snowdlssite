@@ -8,7 +8,6 @@ from logging.handlers import RotatingFileHandler
 import math
 import struct
 import json
-import mimetypes
 import os
 import re
 import secrets
@@ -24,7 +23,10 @@ import urllib.request
 import urllib.parse
 import urllib.error
 from urllib.parse import urlsplit, unquote
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE_URL = os.environ.get("SITE_URL", "").rstrip("/")
@@ -89,14 +91,13 @@ def _consume_nonce(nonce_hex: str) -> bool:
 
 
 def _validate_crypto_env():
-    for env_name in ("MOD_MASTER_KEY", "DLL_TRANSPORT_KEY"):
-        val = os.environ.get(env_name, "").strip()
-        try:
-            raw = bytes.fromhex(val)
-        except ValueError:
-            raw = b""
-        if len(raw) != 32:
-            raise RuntimeError(f"{env_name} must be a 64-character hex string (32 bytes)")
+    val = os.environ.get("MOD_MASTER_KEY", "").strip()
+    try:
+        raw = bytes.fromhex(val)
+    except ValueError:
+        raw = b""
+    if len(raw) != 32:
+        raise RuntimeError("MOD_MASTER_KEY must be a 64-character hex string (32 bytes)")
 
 
 def _run(sql, params=(), want_rows=True):
@@ -466,7 +467,7 @@ def add_balance(uid, amount, deposit=True):
         _db("UPDATE users SET balance=balance+? WHERE id=?", (amount, uid))
 
 
-# ---------------------------------------------------------------- LAUNCHER API (HWID BINDING + 60B ENVELOPE)
+# ---------------------------------------------------------------- LAUNCHER API (HWID BINDING + ECDH 125B ENVELOPE)
 
 def _client_manifest() -> dict:
     return {
@@ -508,20 +509,48 @@ def note_launch(user_id: int) -> None:
     _db("UPDATE users SET launch_count=launch_count+1, last_launch_at=? WHERE id=?", (now_iso(), user_id))
 
 
-def make_key_envelope(hwid: str, nonce_hex: str) -> tuple[str, str]:
-    master_key = bytes.fromhex(os.environ["MOD_MASTER_KEY"])
-    transport_key = bytes.fromhex(os.environ["DLL_TRANSPORT_KEY"])
+def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[str, str]:
+    master_key = bytes.fromhex(os.environ["MOD_MASTER_KEY"].strip())
 
-    msg = f"{hwid}:{nonce_hex}".encode("utf-8")
-    wrap_key = hmac.new(transport_key, msg, hashlib.sha256).digest()
+    # 1. Декодируем одноразовый публичный ключ клиента P-256 (65 байт: 0x04 || X || Y)
+    try:
+        client_pub_bytes = base64.b64decode(client_pub_b64, validate=True)
+    except Exception as exc:
+        raise ValueError("Invalid client_pub base64") from exc
 
+    if len(client_pub_bytes) != 65 or client_pub_bytes[0] != 0x04:
+        raise ValueError("Invalid client P-256 public key length/header")
+
+    client_pub_key = ec.EllipticCurvePublicKey.from_encoded_point(
+        ec.SECP256R1(), client_pub_bytes
+    )
+
+    # 2. Генерируем эфемерную пару ключей сервера на кривой P-256
+    server_priv_key = ec.generate_private_key(ec.SECP256R1())
+    server_pub_bytes = server_priv_key.public_key().public_bytes(
+        serialization.Encoding.X962,
+        serialization.PublicFormat.UncompressedPoint,
+    )  # 65 байт
+
+    # 3. Вычисляем общий секрет ECDH и выводим wrap_key через HKDF-SHA256
+    shared_secret = server_priv_key.exchange(ec.ECDH(), client_pub_key)
+    wrap_key = HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=nonce_hex.encode("utf-8"),
+        info=hwid.encode("utf-8"),
+    ).derive(shared_secret)
+
+    # 4. Шифруем MOD_MASTER_KEY через AES-256-GCM (AAD = nonce_hex)
     iv = os.urandom(12)
     aad = nonce_hex.encode("utf-8")
     ct_and_tag = AESGCM(wrap_key).encrypt(iv, master_key, aad)
 
-    ciphertext = ct_and_tag[:-16]
-    tag = ct_and_tag[-16:]
-    envelope = iv + tag + ciphertext
+    ciphertext = ct_and_tag[:-16]  # 32 байта
+    tag = ct_and_tag[-16:]         # 16 байт
+
+    # 5. Итоговый конверт: 12B IV + 16B Tag + 32B CT + 65B ServerPub = 125 байт
+    envelope = iv + tag + ciphertext + server_pub_bytes
     envelope_b64 = base64.b64encode(envelope).decode("ascii")
 
     verifier_msg = f"verify:{hwid}:{nonce_hex}".encode("utf-8")
@@ -544,6 +573,7 @@ def launcher_auth(h, body, user):
     password = str(body.get("password") or "")
     hwid = str(body.get("hwid") or "").strip()
     nonce = str(body.get("nonce") or "").strip().lower()
+    client_pub = str(body.get("client_pub") or body.get("clientPub") or "").strip()
     logger.info("launcher_auth req: ip=%s ident=%s hwid=%s nonce=%s", h.client_ip(), ident, hwid[:16], nonce[:8])
 
     if not ident or not password:
@@ -555,6 +585,9 @@ def launcher_auth(h, body, user):
     if not re.fullmatch(r"[0-9a-f]{32}", nonce):
         logger.warning("launcher_auth invalid nonce: ident=%s nonce=%s", ident, nonce)
         return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
+    if not client_pub or len(client_pub) > 256:
+        logger.warning("launcher_auth missing client_pub: ident=%s", ident)
+        return h.json_out({"status": "error", "message": "Отсутствует ключ сессии (обновите лаунчер)"}, 400)
     if not _consume_nonce(nonce):
         logger.warning("launcher_auth replay/expired nonce: ident=%s nonce=%s", ident, nonce[:8])
         return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
@@ -603,7 +636,12 @@ def launcher_auth(h, body, user):
             403,
         )
 
-    envelope_b64, session_verifier = make_key_envelope(hwid, nonce)
+    try:
+        envelope_b64, session_verifier = make_key_envelope(hwid, nonce, client_pub)
+    except ValueError as e:
+        logger.warning("launcher_auth bad client_pub: id=%s err=%s", u["id"], e)
+        return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
+
     note_launch(u["id"])
     manifest = _client_manifest()
     logger.info(
@@ -635,6 +673,7 @@ def launcher_web_session(h, body, user):
     token = str(body.get("token") or "").strip()
     hwid = str(body.get("hwid") or "").strip()
     nonce = str(body.get("nonce") or "").strip().lower()
+    client_pub = str(body.get("client_pub") or body.get("clientPub") or "").strip()
     logger.info("launcher_web_session req: ip=%s hwid=%s nonce=%s", h.client_ip(), hwid[:16], nonce[:8])
 
     u = user or get_user_by_token(token)
@@ -648,6 +687,9 @@ def launcher_web_session(h, body, user):
     if not re.fullmatch(r"[0-9a-f]{32}", nonce):
         logger.warning("launcher_web_session invalid nonce: id=%s nonce=%s", u["id"], nonce)
         return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
+    if not client_pub or len(client_pub) > 256:
+        logger.warning("launcher_web_session missing client_pub: id=%s", u["id"])
+        return h.json_out({"status": "error", "message": "Отсутствует ключ сессии (обновите лаунчер)"}, 400)
     if not _consume_nonce(nonce):
         logger.warning("launcher_web_session replay/expired nonce: id=%s nonce=%s", u["id"], nonce[:8])
         return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
@@ -677,7 +719,12 @@ def launcher_web_session(h, body, user):
         )
         return h.json_out({"status": "error", "message": "Аккаунт привязан к другому ПК (HWID mismatch)"}, 403)
 
-    envelope_b64, session_verifier = make_key_envelope(hwid, nonce)
+    try:
+        envelope_b64, session_verifier = make_key_envelope(hwid, nonce, client_pub)
+    except ValueError as e:
+        logger.warning("launcher_web_session bad client_pub: id=%s err=%s", u["id"], e)
+        return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
+
     note_launch(u["id"])
     manifest = _client_manifest()
     logger.info("launcher_web_session ok: id=%s user=%s role=%s nonce=%s", u["id"], u["username"], u["role"], nonce[:8])
