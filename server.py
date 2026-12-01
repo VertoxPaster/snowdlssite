@@ -468,14 +468,23 @@ def add_balance(uid, amount, deposit=True):
 
 # ---------------------------------------------------------------- LAUNCHER API (HWID BINDING + 60B ENVELOPE)
 
-def _client_hashes() -> dict:
-    stub_h = os.environ.get("STUB_SHA256", "").strip().lower()
-    pak_h = os.environ.get("PAK_SHA256", "").strip().lower()
-    dll_h = os.environ.get("DLL_SHA256", "").strip().lower()
+def _client_manifest() -> dict:
     return {
-        "stub_sha256": stub_h,
-        "pak_sha256": pak_h,
-        "dll_sha256": dll_h,
+        "stub_sha256": os.environ.get("STUB_SHA256", "").strip().lower(),
+        "pak_sha256": os.environ.get("PAK_SHA256", "").strip().lower(),
+        "dll_sha256": os.environ.get("DLL_SHA256", "").strip().lower(),
+        "urls": {
+            "archive": os.environ.get("ARCHIVE_URL", "").strip(),
+            "stub": os.environ.get("STUB_URL", "").strip(),
+            "pak": os.environ.get("PAK_URL", "").strip(),
+            "guard": os.environ.get("GUARD_URL", "").strip(),
+            "java": os.environ.get("JAVA_URL", "").strip(),
+            "java_fallback": os.environ.get("JAVA_FALLBACK_URL", "").strip(),
+            "update": os.environ.get("UPDATE_URL", "").strip(),
+            "discord": os.environ.get("DISCORD_URL", "").strip(),
+            "telegram": os.environ.get("TELEGRAM_URL", "").strip(),
+            "support": os.environ.get("SUPPORT_URL", "").strip(),
+        },
     }
 
 
@@ -596,11 +605,11 @@ def launcher_auth(h, body, user):
 
     envelope_b64, session_verifier = make_key_envelope(hwid, nonce)
     note_launch(u["id"])
-    hashes = _client_hashes()
+    manifest = _client_manifest()
     logger.info(
         "launcher_auth ok: id=%s user=%s role=%s nonce=%s hashes_set=(stub=%s,pak=%s,dll=%s)",
         u["id"], u["username"], u["role"], nonce[:8],
-        bool(hashes["stub_sha256"]), bool(hashes["pak_sha256"]), bool(hashes["dll_sha256"]),
+        bool(manifest["stub_sha256"]), bool(manifest["pak_sha256"]), bool(manifest["dll_sha256"]),
     )
     return h.json_out({
         "status": "ok",
@@ -608,7 +617,7 @@ def launcher_auth(h, body, user):
         "role": u["role"],
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
-        **hashes,
+        **manifest,
     })
 
 
@@ -670,7 +679,7 @@ def launcher_web_session(h, body, user):
 
     envelope_b64, session_verifier = make_key_envelope(hwid, nonce)
     note_launch(u["id"])
-    hashes = _client_hashes()
+    manifest = _client_manifest()
     logger.info("launcher_web_session ok: id=%s user=%s role=%s nonce=%s", u["id"], u["username"], u["role"], nonce[:8])
     return h.json_out({
         "status": "ok",
@@ -678,7 +687,7 @@ def launcher_web_session(h, body, user):
         "role": u["role"],
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
-        **hashes,
+        **manifest,
     })
 
 
