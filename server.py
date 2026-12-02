@@ -568,23 +568,15 @@ def add_balance(uid, amount, deposit=True):
 
 
 def _client_manifest(pak_token: str = "") -> dict:
-    base_pak_url = os.environ.get("PAK_URL", "").strip()
-    if pak_token:
-        rel_url = f"/api/launcher/pak?token={pak_token}"
-        pak_url = f"{SITE_URL}{rel_url}" if SITE_URL else rel_url
-        pak_sha = ""
-    else:
-        pak_url = base_pak_url
-        pak_sha = os.environ.get("PAK_SHA256", "").strip().lower()
-
+    _ = pak_token
     return {
         "stub_sha256": os.environ.get("STUB_SHA256", "").strip().lower(),
-        "pak_sha256": pak_sha,
+        "pak_sha256": os.environ.get("PAK_SHA256", "").strip().lower(),
         "dll_sha256": os.environ.get("DLL_SHA256", "").strip().lower(),
         "urls": {
             "archive": os.environ.get("ARCHIVE_URL", "").strip(),
             "stub": os.environ.get("STUB_URL", "").strip(),
-            "pak": pak_url,
+            "pak": os.environ.get("PAK_URL", "").strip(),
             "guard": os.environ.get("GUARD_URL", "").strip(),
             "java": os.environ.get("JAVA_URL", "").strip(),
             "java_fallback": os.environ.get("JAVA_FALLBACK_URL", "").strip(),
@@ -594,7 +586,6 @@ def _client_manifest(pak_token: str = "") -> dict:
             "support": os.environ.get("SUPPORT_URL", "").strip(),
         },
     }
-
 
 def _is_valid_hwid(hwid: str) -> bool:
     return bool(re.fullmatch(r"[A-Za-z0-9_-]{8,128}", hwid))
