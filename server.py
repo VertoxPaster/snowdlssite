@@ -567,16 +567,32 @@ def add_balance(uid, amount, deposit=True):
         _db("UPDATE users SET balance=balance+? WHERE id=?", (amount, uid))
 
 
-def _client_manifest(pak_token: str = "") -> dict:
-    _ = pak_token
+def _resolve_base_url(h=None) -> str:
+    if SITE_URL:
+        return SITE_URL
+    if h is not None:
+        host = (h.headers.get("X-Forwarded-Host") or h.headers.get("Host") or "").strip()
+        proto = (h.headers.get("X-Forwarded-Proto") or "https").strip()
+        if host:
+            return f"{proto}://{host}".rstrip("/")
+    return f"http://127.0.0.1:{PORT}"
+
+
+def _client_manifest(pak_token: str = "", base_url: str = "") -> dict:
+    resolved_base = (base_url or SITE_URL or f"http://127.0.0.1:{PORT}").rstrip("/")
+    pak_url = (
+        f"{resolved_base}/api/launcher/pak?token={pak_token}"
+        if pak_token
+        else os.environ.get("PAK_URL", "").strip()
+    )
     return {
         "stub_sha256": os.environ.get("STUB_SHA256", "").strip().lower(),
-        "pak_sha256": os.environ.get("PAK_SHA256", "").strip().lower(),
+        "pak_sha256": "" if pak_token else os.environ.get("PAK_SHA256", "").strip().lower(),
         "dll_sha256": os.environ.get("DLL_SHA256", "").strip().lower(),
         "urls": {
             "archive": os.environ.get("ARCHIVE_URL", "").strip(),
             "stub": os.environ.get("STUB_URL", "").strip(),
-            "pak": os.environ.get("PAK_URL", "").strip(),
+            "pak": pak_url,
             "guard": os.environ.get("GUARD_URL", "").strip(),
             "java": os.environ.get("JAVA_URL", "").strip(),
             "java_fallback": os.environ.get("JAVA_FALLBACK_URL", "").strip(),
@@ -659,15 +675,20 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
 def launcher_session_pak(h, body, user):
     qs = urllib.parse.parse_qs(urlsplit(h.path).query)
     pak_token = (qs.get("token") or [""])[0].strip()
+    logger.info("launcher_session_pak req: ip=%s token=%s...", h.client_ip(), pak_token[:12])
+
     if not re.fullmatch(r"[0-9a-f]{64}", pak_token):
+        logger.warning("launcher_session_pak bad token format: ip=%s", h.client_ip())
         return h.json_out({"status": "error", "message": "Некорректный токен пакета"}, 400)
 
     sess = _pop_session_pak(pak_token)
     if not sess:
+        logger.warning("launcher_session_pak expired/used token: ip=%s token=%s...", h.client_ip(), pak_token[:12])
         return h.json_out({"status": "error", "message": "Токен пакета истёк или уже использован"}, 401)
 
     base_pak_path = os.environ.get("BASE_PAK_PATH", os.path.join(ROOT, "static", "mixin-cache.bin")).strip()
     if not os.path.isfile(base_pak_path):
+        logger.error("launcher_session_pak base pak missing: path=%s", base_pak_path)
         return h.json_out({"status": "error", "message": "Базовый контейнер не найден на сервере"}, 404)
 
     storage_key = bytes.fromhex(os.environ["MOD_MASTER_KEY"].strip())
@@ -677,6 +698,10 @@ def launcher_session_pak(h, body, user):
         logger.exception("Failed to rekey SNOWENC2 pak: %s", e)
         return h.json_out({"status": "error", "message": "Ошибка сборки сессионного контейнера"}, 500)
 
+    logger.info(
+        "launcher_session_pak ok: ip=%s token=%s... bytes=%d",
+        h.client_ip(), pak_token[:12], len(rekeyed_blob),
+    )
     h.send_response(200)
     h.send_header("Content-Type", "application/octet-stream")
     h.send_header("Content-Length", str(len(rekeyed_blob)))
@@ -755,8 +780,11 @@ def launcher_auth(h, body, user):
     _store_session_pak(pak_token, session_vault_key, hwid)
 
     note_launch(u["id"])
-    manifest = _client_manifest(pak_token)
-    logger.info("launcher_auth ok: id=%s user=%s role=%s nonce=%s", u["id"], u["username"], u["role"], nonce[:8])
+    manifest = _client_manifest(pak_token, _resolve_base_url(h))
+    logger.info(
+        "launcher_auth ok: id=%s user=%s role=%s nonce=%s pak_url=%s",
+        u["id"], u["username"], u["role"], nonce[:8], manifest["urls"]["pak"],
+    )
     return h.json_out({
         "status": "ok",
         "username": u["username"],
@@ -825,8 +853,11 @@ def launcher_web_session(h, body, user):
     _store_session_pak(pak_token, session_vault_key, hwid)
 
     note_launch(u["id"])
-    manifest = _client_manifest(pak_token)
-    logger.info("launcher_web_session ok: id=%s user=%s role=%s nonce=%s", u["id"], u["username"], u["role"], nonce[:8])
+    manifest = _client_manifest(pak_token, _resolve_base_url(h))
+    logger.info(
+        "launcher_web_session ok: id=%s user=%s role=%s nonce=%s pak_url=%s",
+        u["id"], u["username"], u["role"], nonce[:8], manifest["urls"]["pak"],
+    )
     return h.json_out({
         "status": "ok",
         "username": u["username"],
