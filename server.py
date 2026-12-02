@@ -75,8 +75,6 @@ _USED_NONCES = {}
 _NONCE_LOCK = threading.Lock()
 _NONCE_TTL = 180
 
-_SESSION_PAKS = {}
-_SESSION_PAKS_LOCK = threading.Lock()
 _SESSION_PAK_TTL = 600
 
 _BASE_PAK_CACHE_LOCK = threading.Lock()
@@ -85,24 +83,25 @@ _BASE_PAK_MEM_CACHE = {"key": None, "data": None}
 
 def _store_session_pak(pak_token: str, session_key: bytes, hwid: str) -> None:
     now = time.time()
-    with _SESSION_PAKS_LOCK:
-        expired = [k for k, v in _SESSION_PAKS.items() if now - v["ts"] > _SESSION_PAK_TTL]
-        for k in expired:
-            del _SESSION_PAKS[k]
-        _SESSION_PAKS[pak_token] = {
-            "key": session_key,
-            "hwid": hwid,
-            "ts": now,
-        }
+    _db("DELETE FROM session_paks WHERE created_at < ?", (now - _SESSION_PAK_TTL,))
+    _db(
+        "INSERT INTO session_paks(token, session_key, hwid, created_at) VALUES(?, ?, ?, ?)"
+        " ON CONFLICT (token) DO UPDATE SET session_key=EXCLUDED.session_key, hwid=EXCLUDED.hwid, created_at=EXCLUDED.created_at",
+        (pak_token, session_key.hex(), hwid, now),
+    )
 
 
 def _pop_session_pak(pak_token: str) -> dict | None:
     now = time.time()
-    with _SESSION_PAKS_LOCK:
-        item = _SESSION_PAKS.pop(pak_token, None)
-        if not item or (now - item["ts"] > _SESSION_PAK_TTL):
-            return None
-        return item
+    row = _db1("SELECT session_key, hwid, created_at FROM session_paks WHERE token=?", (pak_token,))
+    if not row or (now - float(row["created_at"]) > _SESSION_PAK_TTL):
+        _db("DELETE FROM session_paks WHERE token=?", (pak_token,))
+        return None
+    return {
+        "key": bytes.fromhex(row["session_key"]),
+        "hwid": row["hwid"],
+        "ts": float(row["created_at"]),
+    }
 
 
 def _get_base_pak_bytes() -> bytes:
@@ -2290,6 +2289,12 @@ def migrate_db():
         ALTER TABLE users ADD COLUMN IF NOT EXISTS last_launch_at TEXT DEFAULT '';
         ALTER TABLE tokens ADD COLUMN IF NOT EXISTS mfa_at DOUBLE PRECISION NOT NULL DEFAULT 0;
         ALTER TABLE tokens ADD COLUMN IF NOT EXISTS scope TEXT NOT NULL DEFAULT 'web';
+        CREATE TABLE IF NOT EXISTS session_paks(
+            token TEXT PRIMARY KEY,
+            session_key TEXT NOT NULL,
+            hwid TEXT NOT NULL,
+            created_at DOUBLE PRECISION NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS audit(
             id SERIAL PRIMARY KEY,
             ts TEXT NOT NULL,
