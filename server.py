@@ -2251,6 +2251,209 @@ def admin_mfa_verify(h, body, user):
     return h.json_out({"success": True})
 
 
+# ───────── совместимость с admin.js: 2FA (с резервными кодами), товары, покупки и т.д. ─────────
+def _bk_hash(code):
+    return hashlib.sha256(re.sub(r"[\s-]", "", str(code or "")).lower().encode()).hexdigest()
+
+
+def _bk_load(u):
+    try:
+        v = json.loads(u.get("totp_backup") or "[]")
+        return v if isinstance(v, list) else []
+    except (ValueError, TypeError):
+        return []
+
+
+def _mfa_code_ok(u, code, consume=True):
+    """TOTP или резервный код. Резервный код одноразовый."""
+    sec = u["totp_secret"] or ""
+    if sec and totp_verify(sec, code):
+        return True
+    raw = re.sub(r"[\s-]", "", str(code or ""))
+    if re.fullmatch(r"[0-9a-fA-F]{10}", raw):
+        hs = _bk_load(u)
+        hc = _bk_hash(raw)
+        for x in hs:
+            if secrets.compare_digest(x, hc):
+                if consume:
+                    hs.remove(x)
+                    _db("UPDATE users SET totp_backup=? WHERE id=?", (json.dumps(hs), u["id"]))
+                return True
+    return False
+
+
+def _need_admin_role(h, user):
+    if not is_admin_role(user):
+        h.json_out({"message": "Доступ только для админа"}, 403)
+        return False
+    return True
+
+
+@route("GET", "/api/admin/2fa/status")
+def admin_2fa_status(h, body, user):
+    if not _need_admin_role(h, user):
+        return
+    return h.json_out({
+        "success": True,
+        "enabled": bool(user["totp_enabled"]),
+        "verified": require_admin(user),
+        "backup_left": len(_bk_load(user)),
+    })
+
+
+@route("POST", "/api/admin/2fa/setup")
+def admin_2fa_setup(h, body, user):
+    if not _need_admin_role(h, user):
+        return
+    if user["totp_enabled"]:
+        return h.json_out({"message": "2FA уже включена"}, 400)
+    sec = base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+    _db("UPDATE users SET totp_secret=? WHERE id=?", (sec, user["id"]))
+    label = urllib.parse.quote("SnowClient:" + user["username"])
+    uri = "otpauth://totp/%s?secret=%s&issuer=SnowClient" % (label, sec)
+    return h.json_out({"success": True, "secret": sec, "uri": uri})
+
+
+@route("POST", "/api/admin/2fa/enable")
+def admin_2fa_enable(h, body, user):
+    if not _need_admin_role(h, user):
+        return
+    if user["totp_enabled"]:
+        return h.json_out({"message": "2FA уже включена"}, 400)
+    k = "mfa:%s" % user["id"]
+    if throttled(k, 5, 300):
+        return h.json_out({"message": "Слишком много неверных кодов. Подождите 5 минут"}, 429)
+    sec = user["totp_secret"] or ""
+    if not sec or not totp_verify(sec, body.get("code")):
+        note_fail(k)
+        return h.json_out({"message": "Неверный 6-значный код"}, 400)
+    plain = [secrets.token_hex(5) for _ in range(8)]
+    _db(
+        "UPDATE users SET totp_enabled=1, totp_backup=? WHERE id=?",
+        (json.dumps([_bk_hash(c) for c in plain]), user["id"]),
+    )
+    _db("UPDATE tokens SET mfa_at=? WHERE token=?", (time.time(), user["_token"]))
+    audit(user, "mfa_enabled")
+    return h.json_out({"success": True, "backup_codes": plain})
+
+
+@route("POST", "/api/admin/2fa/verify")
+def admin_2fa_verify(h, body, user):
+    if not _need_admin_role(h, user):
+        return
+    if not user["totp_enabled"]:
+        return h.json_out({"message": "2FA не включена"}, 400)
+    k = "mfa:%s" % user["id"]
+    if throttled(k, 5, 300):
+        return h.json_out({"message": "Слишком много неверных кодов. Подождите 5 минут"}, 429)
+    if not _mfa_code_ok(user, body.get("code")):
+        note_fail(k)
+        return h.json_out({"message": "Неверный код"}, 400)
+    _db("UPDATE tokens SET mfa_at=? WHERE token=?", (time.time(), user["_token"]))
+    audit(user, "mfa_verified")
+    return h.json_out({"success": True})
+
+
+@route("POST", "/api/admin/2fa/disable")
+def admin_2fa_disable(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    k = "mfaoff:%s" % user["id"]
+    if throttled(k, 5, 300):
+        return h.json_out({"message": "Слишком много попыток. Подождите 5 минут"}, 429)
+    pw = str(body.get("password") or "")
+    if not check_password(pw, user["pass_hash"]) or not _mfa_code_ok(user, body.get("code")):
+        note_fail(k)
+        return h.json_out({"message": "Неверный пароль или код"}, 400)
+    _db("UPDATE users SET totp_enabled=0, totp_secret='', totp_backup='[]' WHERE id=?", (user["id"],))
+    audit(user, "mfa_disabled")
+    return h.json_out({"success": True})
+
+
+@route("GET", "/api/admin/products")
+def admin_products(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    return h.json_out({"success": True, "data": fetch_products()})
+
+
+@route("GET", "/api/admin/purchases")
+def admin_purchases(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    rows = _db(
+        "SELECT p.id, p.user_id, u.username, p.product_id, p.title, p.price, p.source,"
+        " p.purchased_at, p.expires_at FROM purchases p LEFT JOIN users u ON u.id=p.user_id"
+        " ORDER BY p.id DESC LIMIT 5000"
+    )
+    return h.json_out({"success": True, "data": [dict(r) for r in rows]})
+
+
+@route("POST", "/api/admin/promos/update")
+def admin_promos_update(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    code = str(body.get("code") or "").strip().upper()
+    action = str(body.get("action") or "")
+    row = _db1("SELECT active FROM promocodes WHERE code=?", (code,))
+    if not row:
+        return h.json_out({"message": "Промокод не найден"}, 404)
+    if action == "toggle":
+        new = 0 if row["active"] else 1
+        _db("UPDATE promocodes SET active=? WHERE code=?", (new, code))
+        audit(user, "promo_active", "code=%s active=%s" % (code, new))
+        return h.json_out({"success": True, "active": new})
+    if action == "delete":
+        _db("DELETE FROM promocodes WHERE code=?", (code,))
+        audit(user, "delete_promo", code)
+        return h.json_out({"success": True})
+    return h.json_out({"message": "Неизвестное действие"}, 400)
+
+
+@route("POST", "/api/admin/promos/uses")
+def admin_promos_uses(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    code = str(body.get("code") or "").strip().upper()
+    rows = _db(
+        "SELECT pu.user_id, u.username, pu.discount, pu.amount, pu.used_at FROM promo_uses pu"
+        " LEFT JOIN users u ON u.id=pu.user_id WHERE pu.code=? ORDER BY pu.used_at DESC LIMIT 500",
+        (code,),
+    )
+    return h.json_out({"success": True, "data": [dict(r) for r in rows]})
+
+
+@route("POST", "/api/admin/users/logout")
+def admin_users_logout(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    try:
+        uid = int(body.get("userId"))
+    except (TypeError, ValueError):
+        return h.json_out({"message": "Некорректный userId"}, 400)
+    target = get_user_by_id(uid)
+    if not target:
+        return h.json_out({"message": "Пользователь не найден"}, 404)
+    if target["role"] == "admin" and target["id"] != user["id"]:
+        return h.json_out({"message": "Нельзя трогать другого админа"}, 403)
+    _db("DELETE FROM tokens WHERE user_id=?", (uid,))
+    audit(user, "kick_sessions", "user=%s" % uid)
+    return h.json_out({"success": True})
+
+
+@route("POST", "/api/admin/cosmetics/delete")
+def admin_cosmetics_delete(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    try:
+        uid, cid = int(body.get("userId")), int(body.get("cosmeticId"))
+    except (TypeError, ValueError):
+        return h.json_out({"message": "Некорректные данные"}, 400)
+    _db("DELETE FROM inventory WHERE user_id=? AND cosmetic_id=?", (uid, cid))
+    audit(user, "remove_cosmetic", "user=%s cosmetic=%s" % (uid, cid))
+    return h.json_out({"success": True})
+
+
 @route("GET", "/api/admin/audit")
 def admin_audit(h, body, user):
     if not require_admin(user):
@@ -2282,6 +2485,7 @@ def migrate_db():
         ALTER TABLE users ADD COLUMN IF NOT EXISTS last_daily DOUBLE PRECISION NOT NULL DEFAULT 0;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT DEFAULT '';
         ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_backup TEXT DEFAULT '[]';
         ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TEXT;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_version TEXT;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS hwid TEXT DEFAULT '';
