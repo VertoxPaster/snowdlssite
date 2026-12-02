@@ -29,6 +29,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+UPLOADS_LOCAL = os.environ.get("UPLOADS_DIR") or os.path.join(ROOT, "uploads", "local")
 SITE_URL = os.environ.get("SITE_URL", "").rstrip("/")
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"
 DATABASE_URL = os.environ["DATABASE_URL"]
@@ -1235,7 +1236,7 @@ def profile_patch(h, body, user):
 
 def _rm_upload(rel):
     if rel and rel.startswith("/uploads/local/"):
-        p = os.path.join(ROOT, "uploads", "local", os.path.basename(rel))
+        p = os.path.join(UPLOADS_LOCAL, os.path.basename(rel))
         try:
             os.remove(p)
         except OSError:
@@ -1280,7 +1281,7 @@ def save_upload(h, body, field):
         else:
             return None
         rel = "/uploads/local/%s_%s%s" % (field, secrets.token_hex(8), ext)
-        abs_path = os.path.join(ROOT, "uploads", "local")
+        abs_path = UPLOADS_LOCAL
         os.makedirs(abs_path, exist_ok=True)
         with open(os.path.join(abs_path, os.path.basename(rel)), "wb") as f:
             f.write(data)
@@ -2356,7 +2357,16 @@ MIME = {
     ".xml": "application/xml; charset=utf-8",
 }
 
-SPA_PAGES = ("/", "/login", "/register", "/cabinet", "/admin", "/terms", "/privacy")
+SPA_PAGES = ("/", "/login", "/register")
+PAGE_FILES = {
+    "/cabinet": "cabinet.html",
+    "/admin": "admin.html",
+    "/documents": "documents.html",
+}
+PAGE_REDIRECTS = {
+    "/terms": "/documents#terms",
+    "/privacy": "/documents#privacy",
+}
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -2502,13 +2512,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.json_out({"message": "Not found: %s %s" % (method, path)}, 404)
 
     def _static(self, path):
-        if path in SPA_PAGES or re.fullmatch(r"/profile/[^/]+", path):
+        if len(path) > 1 and path.endswith("/"):
+            path = path.rstrip("/")
+        if path in PAGE_REDIRECTS:
+            self.send_response(302)
+            self.send_header("Location", PAGE_REDIRECTS[path])
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if path in PAGE_FILES:
+            rel = PAGE_FILES[path]
+        elif path in SPA_PAGES or re.fullmatch(r"/profile/[^/]+", path):
             rel = "index.html"
         else:
             rel = unquote(path).lstrip("/")
         if rel.startswith("uploads/local/"):
-            full = os.path.realpath(os.path.join(ROOT, rel))
-            base_dir = os.path.realpath(os.path.join(ROOT, "uploads", "local"))
+            full = os.path.realpath(os.path.join(UPLOADS_LOCAL, os.path.basename(rel)))
+            base_dir = os.path.realpath(UPLOADS_LOCAL)
         else:
             full = os.path.realpath(os.path.join(ROOT, rel))
             base_dir = os.path.realpath(ROOT)
