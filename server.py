@@ -43,6 +43,8 @@ LOADER_ALLOWED = {
     ("GET", "/api/loader/download"),
 }
 
+DEFAULT_PAK_URL = "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/mixin-cache.bin"
+
 LOG_DIR = os.path.join(ROOT, "logs")
 os.makedirs(LOG_DIR, exist_ok=True)
 SERVER_LOG_PATH = os.path.join(LOG_DIR, "server.log")
@@ -57,7 +59,7 @@ if not logger.handlers:
         "%Y-%m-%d %H:%M:%S",
     )
     _sh = logging.StreamHandler(sys.stdout)
-    _sh.setLevel(logging.INFO)
+    _sh.setLevel(logging.DEBUG)
     _sh.setFormatter(_fmt)
     _fh = RotatingFileHandler(SERVER_LOG_PATH, maxBytes=10 * 1024 * 1024, backupCount=5, encoding="utf-8")
     _fh.setLevel(logging.DEBUG)
@@ -76,6 +78,9 @@ _NONCE_TTL = 180
 _SESSION_PAKS = {}
 _SESSION_PAKS_LOCK = threading.Lock()
 _SESSION_PAK_TTL = 600
+
+_BASE_PAK_CACHE_LOCK = threading.Lock()
+_BASE_PAK_MEM_CACHE = {"key": None, "data": None}
 
 
 def _store_session_pak(pak_token: str, session_key: bytes, hwid: str) -> None:
@@ -99,9 +104,6 @@ def _pop_session_pak(pak_token: str) -> dict | None:
             return None
         return item
 
-DEFAULT_PAK_URL = "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/mixin-cache.bin"
-_BASE_PAK_CACHE_LOCK = threading.Lock()
-
 
 def _get_base_pak_bytes() -> bytes:
     local_path = os.environ.get("BASE_PAK_PATH", "").strip()
@@ -112,42 +114,38 @@ def _get_base_pak_bytes() -> bytes:
     pak_url = os.environ.get("PAK_URL", "").strip() or DEFAULT_PAK_URL
     expected_sha = os.environ.get("PAK_SHA256", "").strip().lower()
     cache_key = expected_sha if expected_sha else hashlib.sha256(pak_url.encode("utf-8")).hexdigest()[:16]
-    cache_path = os.path.join("/tmp", f"snow_base_pak_{cache_key}.bin")
 
     with _BASE_PAK_CACHE_LOCK:
-        if os.path.isfile(cache_path) and os.path.getsize(cache_path) > 0:
-            with open(cache_path, "rb") as f:
-                data = f.read()
-            if not expected_sha or hashlib.sha256(data).hexdigest() == expected_sha:
-                return data
-            try:
-                os.remove(cache_path)
-            except OSError:
-                pass
+        if _BASE_PAK_MEM_CACHE["key"] == cache_key and _BASE_PAK_MEM_CACHE["data"]:
+            return _BASE_PAK_MEM_CACHE["data"]
 
         logger.info("Downloading base pak from remote: url=%s", pak_url)
-        req = urllib.request.Request(pak_url, headers={"User-Agent": "SnowClient-Server/2.0"})
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        headers = {"User-Agent": "Mozilla/5.0 SnowClient-Server/2.0"}
+        gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
+        if gh_token and "github.com" in pak_url:
+            headers["Authorization"] = f"Bearer {gh_token}"
+
+        req = urllib.request.Request(pak_url, headers=headers)
+        with urllib.request.urlopen(req, timeout=90) as resp:
             data = resp.read()
 
         if len(data) < 12 or data[:8] != b"SNOWENC2":
-            raise ValueError("Downloaded file is not a valid SNOWENC2 container")
+            raise ValueError(
+                f"Downloaded file is not SNOWENC2 (size={len(data)}, head={data[:24]!r}) — check if GitHub repo is public"
+            )
 
         if expected_sha:
             actual_sha = hashlib.sha256(data).hexdigest()
             if actual_sha != expected_sha:
                 raise ValueError(f"Base pak SHA256 mismatch: expected {expected_sha}, got {actual_sha}")
 
-        tmp_path = f"{cache_path}.{secrets.token_hex(4)}.tmp"
-        with open(tmp_path, "wb") as f:
-            f.write(data)
-        os.replace(tmp_path, cache_path)
-        logger.info("Cached base pak in %s (%d bytes)", cache_path, len(data))
+        _BASE_PAK_MEM_CACHE["key"] = cache_key
+        _BASE_PAK_MEM_CACHE["data"] = data
+        logger.info("Cached base pak in memory (%d bytes)", len(data))
         return data
-def _build_session_rekeyed_pak(raw: bytes, storage_key: bytes, session_key: bytes) -> bytes:
-    with open(base_pak_path, "rb") as f:
-        raw = f.read()
 
+
+def _build_session_rekeyed_pak(raw: bytes, storage_key: bytes, session_key: bytes) -> bytes:
     if len(raw) < 12 or raw[:8] != b"SNOWENC2":
         raise ValueError("Invalid SNOWENC2 container header")
 
@@ -627,7 +625,7 @@ def _client_manifest(pak_token: str = "", base_url: str = "") -> dict:
     pak_url = (
         f"{resolved_base}/api/launcher/pak?token={pak_token}"
         if pak_token
-        else os.environ.get("PAK_URL", "").strip()
+        else (os.environ.get("PAK_URL", "").strip() or DEFAULT_PAK_URL)
     )
     return {
         "stub_sha256": os.environ.get("STUB_SHA256", "").strip().lower(),
@@ -726,18 +724,23 @@ def launcher_session_pak(h, body, user):
         logger.warning("launcher_session_pak bad token format: ip=%s", h.client_ip())
         return h.json_out({"status": "error", "message": "Некорректный токен пакета"}, 400)
 
+    try:
+        storage_key = bytes.fromhex(os.environ["MOD_MASTER_KEY"].strip())
+        base_raw = _get_base_pak_bytes()
+    except Exception as e:
+        logger.exception("Failed to prepare base pak before token pop: %s", e)
+        return h.json_out({"status": "error", "message": f"Ошибка подготовки базового пака: {e}"}, 500)
+
     sess = _pop_session_pak(pak_token)
     if not sess:
         logger.warning("launcher_session_pak expired/used token: ip=%s token=%s...", h.client_ip(), pak_token[:12])
         return h.json_out({"status": "error", "message": "Токен пакета истёк или уже использован"}, 401)
 
-    storage_key = bytes.fromhex(os.environ["MOD_MASTER_KEY"].strip())
     try:
-        base_raw = _get_base_pak_bytes()
         rekeyed_blob = _build_session_rekeyed_pak(base_raw, storage_key, sess["key"])
     except Exception as e:
-        logger.exception("Failed to download or rekey SNOWENC2 pak: %s", e)
-        return h.json_out({"status": "error", "message": "Ошибка сборки сессионного контейнера"}, 500)
+        logger.exception("Failed to rekey SNOWENC2 pak: %s", e)
+        return h.json_out({"status": "error", "message": f"Ошибка сборки сессионного контейнера: {e}"}, 500)
 
     logger.info(
         "launcher_session_pak ok: ip=%s token=%s... bytes=%d",
