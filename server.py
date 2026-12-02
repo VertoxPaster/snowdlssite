@@ -99,8 +99,52 @@ def _pop_session_pak(pak_token: str) -> dict | None:
             return None
         return item
 
+DEFAULT_PAK_URL = "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/mixin-cache.bin"
+_BASE_PAK_CACHE_LOCK = threading.Lock()
 
-def _build_session_rekeyed_pak(base_pak_path: str, storage_key: bytes, session_key: bytes) -> bytes:
+
+def _get_base_pak_bytes() -> bytes:
+    local_path = os.environ.get("BASE_PAK_PATH", "").strip()
+    if local_path and os.path.isfile(local_path):
+        with open(local_path, "rb") as f:
+            return f.read()
+
+    pak_url = os.environ.get("PAK_URL", "").strip() or DEFAULT_PAK_URL
+    expected_sha = os.environ.get("PAK_SHA256", "").strip().lower()
+    cache_key = expected_sha if expected_sha else hashlib.sha256(pak_url.encode("utf-8")).hexdigest()[:16]
+    cache_path = os.path.join("/tmp", f"snow_base_pak_{cache_key}.bin")
+
+    with _BASE_PAK_CACHE_LOCK:
+        if os.path.isfile(cache_path) and os.path.getsize(cache_path) > 0:
+            with open(cache_path, "rb") as f:
+                data = f.read()
+            if not expected_sha or hashlib.sha256(data).hexdigest() == expected_sha:
+                return data
+            try:
+                os.remove(cache_path)
+            except OSError:
+                pass
+
+        logger.info("Downloading base pak from remote: url=%s", pak_url)
+        req = urllib.request.Request(pak_url, headers={"User-Agent": "SnowClient-Server/2.0"})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            data = resp.read()
+
+        if len(data) < 12 or data[:8] != b"SNOWENC2":
+            raise ValueError("Downloaded file is not a valid SNOWENC2 container")
+
+        if expected_sha:
+            actual_sha = hashlib.sha256(data).hexdigest()
+            if actual_sha != expected_sha:
+                raise ValueError(f"Base pak SHA256 mismatch: expected {expected_sha}, got {actual_sha}")
+
+        tmp_path = f"{cache_path}.{secrets.token_hex(4)}.tmp"
+        with open(tmp_path, "wb") as f:
+            f.write(data)
+        os.replace(tmp_path, cache_path)
+        logger.info("Cached base pak in %s (%d bytes)", cache_path, len(data))
+        return data
+def _build_session_rekeyed_pak(raw: bytes, storage_key: bytes, session_key: bytes) -> bytes:
     with open(base_pak_path, "rb") as f:
         raw = f.read()
 
@@ -687,16 +731,12 @@ def launcher_session_pak(h, body, user):
         logger.warning("launcher_session_pak expired/used token: ip=%s token=%s...", h.client_ip(), pak_token[:12])
         return h.json_out({"status": "error", "message": "Токен пакета истёк или уже использован"}, 401)
 
-    base_pak_path = os.environ.get("BASE_PAK_PATH", os.path.join(ROOT, "static", "mixin-cache.bin")).strip()
-    if not os.path.isfile(base_pak_path):
-        logger.error("launcher_session_pak base pak missing: path=%s", base_pak_path)
-        return h.json_out({"status": "error", "message": "Базовый контейнер не найден на сервере"}, 404)
-
     storage_key = bytes.fromhex(os.environ["MOD_MASTER_KEY"].strip())
     try:
-        rekeyed_blob = _build_session_rekeyed_pak(base_pak_path, storage_key, sess["key"])
+        base_raw = _get_base_pak_bytes()
+        rekeyed_blob = _build_session_rekeyed_pak(base_raw, storage_key, sess["key"])
     except Exception as e:
-        logger.exception("Failed to rekey SNOWENC2 pak: %s", e)
+        logger.exception("Failed to download or rekey SNOWENC2 pak: %s", e)
         return h.json_out({"status": "error", "message": "Ошибка сборки сессионного контейнера"}, 500)
 
     logger.info(
