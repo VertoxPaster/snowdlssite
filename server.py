@@ -73,6 +73,103 @@ _USED_NONCES = {}
 _NONCE_LOCK = threading.Lock()
 _NONCE_TTL = 180
 
+# Одноразовые сессионные ключи для перешифрования __routes__ под каждого пользователя
+_SESSION_PAKS = {}
+_SESSION_PAKS_LOCK = threading.Lock()
+_SESSION_PAK_TTL = 600
+
+
+def _store_session_pak(pak_token: str, session_key: bytes, hwid: str) -> None:
+    now = time.time()
+    with _SESSION_PAKS_LOCK:
+        expired = [k for k, v in _SESSION_PAKS.items() if now - v["ts"] > _SESSION_PAK_TTL]
+        for k in expired:
+            del _SESSION_PAKS[k]
+        _SESSION_PAKS[pak_token] = {
+            "key": session_key,
+            "hwid": hwid,
+            "ts": now,
+        }
+
+
+def _pop_session_pak(pak_token: str) -> dict | None:
+    now = time.time()
+    with _SESSION_PAKS_LOCK:
+        item = _SESSION_PAKS.pop(pak_token, None)
+        if not item or (now - item["ts"] > _SESSION_PAK_TTL):
+            return None
+        return item
+
+
+def _build_session_rekeyed_pak(base_pak_path: str, storage_key: bytes, session_key: bytes) -> bytes:
+    """
+    Читает базовый SNOWENC2 контейнер с сервера, расшифровывает только блок __routes__
+    (где лежат индивидуальные ключи каждого класса/ресурса) и перешифровывает его
+    уникальным session_key текущего пользователя.
+    """
+    with open(base_pak_path, "rb") as f:
+        raw = f.read()
+
+    if len(raw) < 12 or raw[:8] != b"SNOWENC2":
+        raise ValueError("Invalid SNOWENC2 container header")
+
+    count = struct.unpack("<I", raw[8:12])[0]
+    pos = 12
+    aes_storage = AESGCM(storage_key)
+    aes_session = AESGCM(session_key)
+
+    out = bytearray()
+    out += b"SNOWENC2"
+    out += struct.pack("<I", count)
+
+    for _ in range(count):
+        if pos + 2 > len(raw):
+            raise ValueError("Truncated SNOWENC2 name length")
+        name_len = struct.unpack("<H", raw[pos : pos + 2])[0]
+        pos += 2
+
+        name_b = raw[pos : pos + name_len]
+        pos += name_len
+
+        entry_type = raw[pos]
+        pos += 1
+
+        iv = raw[pos : pos + 12]
+        pos += 12
+
+        tag = raw[pos : pos + 16]
+        pos += 16
+
+        ct_len = struct.unpack("<I", raw[pos : pos + 4])[0]
+        pos += 4
+
+        ct = raw[pos : pos + ct_len]
+        pos += ct_len
+
+        if entry_type == 2 and name_b == b"__routes__":
+            plain_routes = aes_storage.decrypt(iv, ct + tag, name_b)
+            new_iv = os.urandom(12)
+            new_ct_tag = aes_session.encrypt(new_iv, plain_routes, name_b)
+            new_ct, new_tag = new_ct_tag[:-16], new_ct_tag[-16:]
+
+            out += struct.pack("<H", name_len)
+            out += name_b
+            out += struct.pack("<B", entry_type)
+            out += new_iv
+            out += new_tag
+            out += struct.pack("<I", len(new_ct))
+            out += new_ct
+        else:
+            out += struct.pack("<H", name_len)
+            out += name_b
+            out += struct.pack("<B", entry_type)
+            out += iv
+            out += tag
+            out += struct.pack("<I", ct_len)
+            out += ct
+
+    return bytes(out)
+
 
 def _consume_nonce(nonce_hex: str) -> bool:
     now = time.time()
@@ -467,17 +564,28 @@ def add_balance(uid, amount, deposit=True):
         _db("UPDATE users SET balance=balance+? WHERE id=?", (amount, uid))
 
 
-# ---------------------------------------------------------------- LAUNCHER API (HWID BINDING + ECDH 125B ENVELOPE)
+# ---------------------------------------------------------------- LAUNCHER API (HWID BINDING + ECDH 125B ENVELOPE + PER-SESSION KEY)
 
-def _client_manifest() -> dict:
+def _client_manifest(pak_token: str = "") -> dict:
+    base_pak_url = os.environ.get("PAK_URL", "").strip()
+    if pak_token and SITE_URL:
+        pak_url = f"{SITE_URL}/api/launcher/pak?token={pak_token}"
+        pak_sha = ""  # Хеш уникален для каждой перешифрованной сессии; целостность проверяет AES-GCM Tag
+    elif pak_token:
+        pak_url = f"/api/launcher/pak?token={pak_token}"
+        pak_sha = ""
+    else:
+        pak_url = base_pak_url
+        pak_sha = os.environ.get("PAK_SHA256", "").strip().lower()
+
     return {
         "stub_sha256": os.environ.get("STUB_SHA256", "").strip().lower(),
-        "pak_sha256": os.environ.get("PAK_SHA256", "").strip().lower(),
+        "pak_sha256": pak_sha,
         "dll_sha256": os.environ.get("DLL_SHA256", "").strip().lower(),
         "urls": {
             "archive": os.environ.get("ARCHIVE_URL", "").strip(),
             "stub": os.environ.get("STUB_URL", "").strip(),
-            "pak": os.environ.get("PAK_URL", "").strip(),
+            "pak": pak_url,
             "guard": os.environ.get("GUARD_URL", "").strip(),
             "java": os.environ.get("JAVA_URL", "").strip(),
             "java_fallback": os.environ.get("JAVA_FALLBACK_URL", "").strip(),
@@ -509,10 +617,10 @@ def note_launch(user_id: int) -> None:
     _db("UPDATE users SET launch_count=launch_count+1, last_launch_at=? WHERE id=?", (now_iso(), user_id))
 
 
-def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[str, str]:
-    master_key = bytes.fromhex(os.environ["MOD_MASTER_KEY"].strip())
+def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[str, str, bytes]:
+    # Генерируем УНИКАЛЬНЫЙ одноразовый 32-байтный ключ конкретно для этого запуска и этого пользователя
+    session_vault_key = os.urandom(32)
 
-    # 1. Декодируем одноразовый публичный ключ клиента P-256 (65 байт: 0x04 || X || Y)
     try:
         client_pub_bytes = base64.b64decode(client_pub_b64, validate=True)
     except Exception as exc:
@@ -525,14 +633,12 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
         ec.SECP256R1(), client_pub_bytes
     )
 
-    # 2. Генерируем эфемерную пару ключей сервера на кривой P-256
     server_priv_key = ec.generate_private_key(ec.SECP256R1())
     server_pub_bytes = server_priv_key.public_key().public_bytes(
         serialization.Encoding.X962,
         serialization.PublicFormat.UncompressedPoint,
     )  # 65 байт
 
-    # 3. Вычисляем общий секрет ECDH и выводим wrap_key через HKDF-SHA256
     shared_secret = server_priv_key.exchange(ec.ECDH(), client_pub_key)
     wrap_key = HKDF(
         algorithm=hashes.SHA256(),
@@ -541,25 +647,54 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
         info=hwid.encode("utf-8"),
     ).derive(shared_secret)
 
-    # 4. Шифруем MOD_MASTER_KEY через AES-256-GCM (AAD = nonce_hex)
+    # Шифруем уникальный session_vault_key через AES-256-GCM (AAD = nonce_hex)
     iv = os.urandom(12)
     aad = nonce_hex.encode("utf-8")
-    ct_and_tag = AESGCM(wrap_key).encrypt(iv, master_key, aad)
+    ct_and_tag = AESGCM(wrap_key).encrypt(iv, session_vault_key, aad)
 
     ciphertext = ct_and_tag[:-16]  # 32 байта
     tag = ct_and_tag[-16:]         # 16 байт
 
-    # 5. Итоговый конверт: 12B IV + 16B Tag + 32B CT + 65B ServerPub = 125 байт
+    # Итоговый конверт: 12B IV + 16B Tag + 32B CT + 65B ServerPub = 125 байт
     envelope = iv + tag + ciphertext + server_pub_bytes
     envelope_b64 = base64.b64encode(envelope).decode("ascii")
 
     verifier_msg = f"verify:{hwid}:{nonce_hex}".encode("utf-8")
-    session_verifier = hmac.new(master_key, verifier_msg, hashlib.sha256).hexdigest()
+    session_verifier = hmac.new(session_vault_key, verifier_msg, hashlib.sha256).hexdigest()
     logger.debug(
-        "make_key_envelope ok: hwid=%s nonce=%s env_len=%d verifier=%s...",
+        "make_key_envelope ok (per-session key): hwid=%s nonce=%s env_len=%d verifier=%s...",
         hwid[:16], nonce_hex[:8], len(envelope), session_verifier[:12],
     )
-    return envelope_b64, session_verifier
+    return envelope_b64, session_verifier, session_vault_key
+
+
+@route("GET", "/api/launcher/pak")
+def launcher_session_pak(h, body, user):
+    qs = urllib.parse.parse_qs(urlsplit(h.path).query)
+    pak_token = (qs.get("token") or [""])[0].strip()
+    if not re.fullmatch(r"[0-9a-f]{64}", pak_token):
+        return h.json_out({"status": "error", "message": "Некорректный токен пакета"}, 400)
+
+    sess = _pop_session_pak(pak_token)
+    if not sess:
+        return h.json_out({"status": "error", "message": "Токен пакета истёк или уже использован"}, 401)
+
+    base_pak_path = os.environ.get("BASE_PAK_PATH", os.path.join(ROOT, "static", "mixin-cache.bin")).strip()
+    if not os.path.isfile(base_pak_path):
+        return h.json_out({"status": "error", "message": "Базовый контейнер не найден на сервере"}, 404)
+
+    storage_key = bytes.fromhex(os.environ["MOD_MASTER_KEY"].strip())
+    try:
+        rekeyed_blob = _build_session_rekeyed_pak(base_pak_path, storage_key, sess["key"])
+    except Exception as e:
+        logger.exception("Failed to rekey SNOWENC2 pak: %s", e)
+        return h.json_out({"status": "error", "message": "Ошибка сборки сессионного контейнера"}, 500)
+
+    h.send_response(200)
+    h.send_header("Content-Type", "application/octet-stream")
+    h.send_header("Content-Length", str(len(rekeyed_blob)))
+    h.end_headers()
+    h.wfile.write(rekeyed_blob)
 
 
 @route("POST", "/api/launcher/auth")
@@ -637,17 +772,19 @@ def launcher_auth(h, body, user):
         )
 
     try:
-        envelope_b64, session_verifier = make_key_envelope(hwid, nonce, client_pub)
+        envelope_b64, session_verifier, session_vault_key = make_key_envelope(hwid, nonce, client_pub)
     except ValueError as e:
         logger.warning("launcher_auth bad client_pub: id=%s err=%s", u["id"], e)
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
+    pak_token = secrets.token_hex(32)
+    _store_session_pak(pak_token, session_vault_key, hwid)
+
     note_launch(u["id"])
-    manifest = _client_manifest()
+    manifest = _client_manifest(pak_token)
     logger.info(
-        "launcher_auth ok: id=%s user=%s role=%s nonce=%s hashes_set=(stub=%s,pak=%s,dll=%s)",
+        "launcher_auth ok: id=%s user=%s role=%s nonce=%s",
         u["id"], u["username"], u["role"], nonce[:8],
-        bool(manifest["stub_sha256"]), bool(manifest["pak_sha256"]), bool(manifest["dll_sha256"]),
     )
     return h.json_out({
         "status": "ok",
@@ -720,13 +857,16 @@ def launcher_web_session(h, body, user):
         return h.json_out({"status": "error", "message": "Аккаунт привязан к другому ПК (HWID mismatch)"}, 403)
 
     try:
-        envelope_b64, session_verifier = make_key_envelope(hwid, nonce, client_pub)
+        envelope_b64, session_verifier, session_vault_key = make_key_envelope(hwid, nonce, client_pub)
     except ValueError as e:
         logger.warning("launcher_web_session bad client_pub: id=%s err=%s", u["id"], e)
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
+    pak_token = secrets.token_hex(32)
+    _store_session_pak(pak_token, session_vault_key, hwid)
+
     note_launch(u["id"])
-    manifest = _client_manifest()
+    manifest = _client_manifest(pak_token)
     logger.info("launcher_web_session ok: id=%s user=%s role=%s nonce=%s", u["id"], u["username"], u["role"], nonce[:8])
     return h.json_out({
         "status": "ok",
@@ -2393,7 +2533,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         "/favicon.ico", "/robots.txt",
     )
 
-    BLOCKED_EXT = (".exe", ".py", ".pyc", ".env", ".sql", ".db", ".sqlite", ".pem", ".key", ".log", ".bak", ".txt", ".md")
+    BLOCKED_EXT = (".exe", ".py", ".pyc", ".env", ".sql", ".db", ".sqlite", ".pem", ".key", ".log", ".bak", ".txt", ".md", ".bin")
     STATIC_DIRS = ("static", "uploads/local", "assets", "fonts")
 
     def _static_target(self, clean):
