@@ -128,16 +128,40 @@ function forget(msg) {
 }
 function logout(msg) { api('/api/auth/logout', 'POST').catch(() => {}); forget(msg); }
 
+// ---------- Cloudflare Turnstile (сервер требует токен при логине)
+let tsToken = '', tsWidget = null;
+const tsKey = () => (typeof CONFIG !== 'undefined' && CONFIG.turnstile && CONFIG.turnstile.siteKey) || '';
+function initTs() {
+  tsToken = ''; tsWidget = null;
+  if (!tsKey()) return;
+  const draw = () => {
+    const box = $('#ts'); if (!box || !window.turnstile) return;
+    tsWidget = turnstile.render(box, { sitekey: tsKey(), theme: 'dark', callback: t => { tsToken = t; }, 'expired-callback': () => { tsToken = ''; }, 'error-callback': () => { tsToken = ''; } });
+  };
+  if (window.turnstile) return draw();
+  window.onTsLoad = draw;
+  if (!document.getElementById('ts-api')) {
+    const s = document.createElement('script');
+    s.id = 'ts-api'; s.async = true;
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTsLoad';
+    document.head.append(s);
+  }
+}
+function resetTs() { tsToken = ''; try { if (window.turnstile && tsWidget !== null) turnstile.reset(tsWidget); } catch {} }
+
 // ---------- экраны входа
 let fails = 0, lockUntil = 0;
 function loginScreen() {
-  view(`<div class="center"><form class="box" id="f"><div class="brand" style="padding:0;font-size:22px">❄ SnowClient Admin</div><p class="mut">Авторизация в панели управления</p><input name="i" placeholder="Email или ник" autocomplete="username" required autofocus><input name="p" type="password" placeholder="Пароль" autocomplete="current-password" required><label class="chk"><input type="checkbox" id="sp"> Показать пароль</label><button id="go">Войти</button></form></div>`);
+  view(`<div class="center"><form class="box" id="f"><div class="brand" style="padding:0;font-size:22px">❄ SnowClient Admin</div><p class="mut">Авторизация в панели управления</p><input name="i" placeholder="Email или ник" autocomplete="username" required autofocus><input name="p" type="password" placeholder="Пароль" autocomplete="current-password" required><label class="chk"><input type="checkbox" id="sp"> Показать пароль</label><div id="ts"></div><button id="go">Войти</button></form></div>`);
+  initTs();
   $('#sp').onchange = e => { $('#f').p.type = e.target.checked ? 'text' : 'password'; };
   $('#f').onsubmit = async e => {
     e.preventDefault(); const f = e.target;
     const wait = Math.ceil((lockUntil - Date.now()) / 1000);
     if (wait > 0) return toast(`Слишком много попыток. Подождите ${wait} с`, true);
-    const r = await act(() => api('/api/auth/login', 'POST', { email: f.i.value.trim(), password: f.p.value }), null, $('#go'));
+    if (tsKey() && !tsToken) return toast('Подтвердите, что вы не робот', true);
+    const r = await act(() => api('/api/auth/login', 'POST', { email: f.i.value.trim(), password: f.p.value, turnstileToken: tsToken }), null, $('#go'));
+    resetTs();
     if (r?.token) { fails = 0; tok = r.token; ss.set(TK, tok); ss.set(T0, Date.now()); boot(); }
     else { f.p.value = ''; if (++fails >= 5) { fails = 0; lockUntil = Date.now() + 30000; toast('5 неудачных попыток — пауза 30 секунд', true); } }
   };
