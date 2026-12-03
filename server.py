@@ -496,6 +496,52 @@ _products_cache = {"t": 0, "data": None}
 _cosmetics_cache = {"t": 0, "data": None}
 
 
+REMEMBER_TTL = 30 * 86400
+
+
+def _pw_fp(u) -> str:
+    return hashlib.sha256(u["pass_hash"].encode()).hexdigest()
+
+
+def revoke_remember(user_id) -> None:
+    _db("DELETE FROM launcher_remember WHERE user_id=?", (user_id,))
+
+
+def issue_remember(u, hwid: str, expires_at=None) -> str:
+    """Токен автовхода лаунчера. В базе хранится только его хэш."""
+    _db("DELETE FROM launcher_remember WHERE expires_at<?", (time.time(),))
+    raw = secrets.token_urlsafe(36)
+    _db(
+        "INSERT INTO launcher_remember(token,user_id,hwid,pw_fp,expires_at) VALUES(?,?,?,?,?)",
+        (_th(raw), u["id"], hwid, _pw_fp(u), expires_at or time.time() + REMEMBER_TTL),
+    )
+    return raw
+
+
+def get_user_by_remember(raw: str, hwid: str):
+    if not raw or len(raw) > 128 or not hwid:
+        return None
+    row = _db1("SELECT * FROM launcher_remember WHERE token=?", (_th(raw),))
+    if not row:
+        return None
+    if row["used"]:
+        # старый токен предъявлен повторно: возможно, его скопировали
+        revoke_remember(row["user_id"])
+        return None
+    u = get_user_by_id(row["user_id"])
+    if (
+        not u
+        or row["expires_at"] < time.time()
+        or row["pw_fp"] != _pw_fp(u)
+        or row["hwid"] != hwid
+        or (u.get("hwid") or "") != hwid
+    ):
+        return None
+    u = dict(u)
+    u["_scope"], u["_token"], u["_expires"] = "remember", row["token"], row["expires_at"]
+    return u
+
+
 def fetch_cosmetics():
     return _cosmetics_cache["data"] or []
 
@@ -847,6 +893,8 @@ def launcher_auth(h, body, user):
     _store_session_pak(pak_token, session_vault_key, hwid)
 
     note_launch(u["id"])
+    revoke_remember(u["id"])
+    remember_token = issue_remember(u, hwid) if body.get("remember") is True else ""
     manifest = _client_manifest(pak_token, _resolve_base_url(h))
     logger.info(
         "launcher_auth ok: id=%s user=%s role=%s nonce=%s pak_url=%s",
@@ -856,6 +904,8 @@ def launcher_auth(h, body, user):
         "status": "ok",
         "username": u["username"],
         "role": u["role"],
+        "avatar": u.get("avatar") or "",
+        "remember_token": remember_token,
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
         **subscription_info(u),
@@ -878,7 +928,11 @@ def launcher_web_session(h, body, user):
     client_pub = str(body.get("client_pub") or body.get("clientPub") or "").strip()
     logger.info("launcher_web_session req: ip=%s hwid=%s nonce=%s", h.client_ip(), hwid[:16], nonce[:8])
 
-    u = user or get_user_by_token(token)
+    u = get_user_by_token(token)
+    if u and u.get("_scope") != "loader":
+        u = None
+    if not u:
+        u = get_user_by_remember(token, hwid)
     if not u:
         note_fail(k_ip)
         return h.json_out({"status": "error", "message": "Сессия сайта недействительна"}, 401)
@@ -920,6 +974,14 @@ def launcher_web_session(h, body, user):
     pak_token = secrets.token_hex(32)
     _store_session_pak(pak_token, session_vault_key, hwid)
 
+    remember_token = ""
+    if u["_scope"] == "remember":
+        # одноразовый: гасим старый и выдаём новый, общий срок не продлевается
+        used = _db1("UPDATE launcher_remember SET used=1 WHERE token=? AND used=0 RETURNING token", (u["_token"],))
+        if not used:
+            return h.json_out({"status": "error", "message": "Войдите заново"}, 401)
+        remember_token = issue_remember(u, hwid, u["_expires"])
+
     note_launch(u["id"])
     manifest = _client_manifest(pak_token, _resolve_base_url(h))
     logger.info(
@@ -930,11 +992,23 @@ def launcher_web_session(h, body, user):
         "status": "ok",
         "username": u["username"],
         "role": u["role"],
+        "avatar": u.get("avatar") or "",
+        "remember_token": remember_token,
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
         **subscription_info(u),
         **manifest,
     })
+
+
+@route("POST", "/api/launcher/logout")
+def launcher_logout(h, body, user):
+    raw = str(body.get("token") or "").strip() if isinstance(body, dict) else ""
+    if raw and len(raw) <= 128:
+        row = _db1("SELECT user_id FROM launcher_remember WHERE token=?", (_th(raw),))
+        if row:
+            revoke_remember(row["user_id"])
+    return h.json_out({"status": "ok"})
 
 
 _pub_stats = {"t": 0, "data": None}
@@ -2028,6 +2102,7 @@ def admin_ban(h, body, user):
     _db("UPDATE users SET banned=? WHERE id=?", (banned, uid))
     if banned:
         _db("DELETE FROM tokens WHERE user_id=?", (uid,))
+        revoke_remember(uid)
     return h.json_out({"success": True, "banned": bool(banned)})
 
 
@@ -2045,6 +2120,7 @@ def admin_delete_user(h, body, user):
     _rm_upload(target.get("avatar"))
     _rm_upload(target.get("cover"))
     _db("DELETE FROM tokens WHERE user_id=?", (uid,))
+    revoke_remember(uid)
     _db("DELETE FROM inventory WHERE user_id=?", (uid,))
     _db("DELETE FROM purchases WHERE user_id=?", (uid,))
     _db("UPDATE keys SET used_by=NULL, used_at=NULL WHERE used_by=?", (uid,))
@@ -2462,6 +2538,7 @@ def admin_users_logout(h, body, user):
     if target["role"] == "admin" and target["id"] != user["id"]:
         return h.json_out({"message": "Нельзя трогать другого админа"}, 403)
     _db("DELETE FROM tokens WHERE user_id=?", (uid,))
+    revoke_remember(uid)
     audit(user, "kick_sessions", "user=%s" % uid)
     return h.json_out({"success": True})
 
@@ -2519,6 +2596,14 @@ def migrate_db():
         ALTER TABLE users ADD COLUMN IF NOT EXISTS last_launch_at TEXT DEFAULT '';
         ALTER TABLE tokens ADD COLUMN IF NOT EXISTS mfa_at DOUBLE PRECISION NOT NULL DEFAULT 0;
         ALTER TABLE tokens ADD COLUMN IF NOT EXISTS scope TEXT NOT NULL DEFAULT 'web';
+        CREATE TABLE IF NOT EXISTS launcher_remember(
+            token TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            hwid TEXT NOT NULL,
+            pw_fp TEXT NOT NULL,
+            expires_at DOUBLE PRECISION NOT NULL,
+            used INTEGER NOT NULL DEFAULT 0
+        );
         CREATE TABLE IF NOT EXISTS session_paks(
             token TEXT PRIMARY KEY,
             session_key TEXT NOT NULL,
