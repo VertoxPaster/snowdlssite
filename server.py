@@ -1335,6 +1335,7 @@ def profile_patch(h, body, user):
 
 def _rm_upload(rel):
     if rel and rel.startswith("/uploads/local/"):
+        _db("DELETE FROM uploads WHERE name=?", (os.path.basename(rel),))
         p = os.path.join(UPLOADS_LOCAL, os.path.basename(rel))
         try:
             os.remove(p)
@@ -1380,10 +1381,8 @@ def save_upload(h, body, field):
         else:
             return None
         rel = "/uploads/local/%s_%s%s" % (field, secrets.token_hex(8), ext)
-        abs_path = UPLOADS_LOCAL
-        os.makedirs(abs_path, exist_ok=True)
-        with open(os.path.join(abs_path, os.path.basename(rel)), "wb") as f:
-            f.write(data)
+        # храним в базе: диск на Render очищается при каждом деплое
+        _db("INSERT INTO uploads(name,data) VALUES(?,?)", (os.path.basename(rel), psycopg2.Binary(data)))
         return rel
     return None
 
@@ -2604,6 +2603,10 @@ def migrate_db():
             expires_at DOUBLE PRECISION NOT NULL,
             used INTEGER NOT NULL DEFAULT 0
         );
+        CREATE TABLE IF NOT EXISTS uploads(
+            name TEXT PRIMARY KEY,
+            data BYTEA NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS session_paks(
             token TEXT PRIMARY KEY,
             session_key TEXT NOT NULL,
@@ -2841,6 +2844,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         else:
             rel = unquote(path).lstrip("/")
         if rel.startswith("uploads/local/"):
+            name = os.path.basename(rel)
+            ext = os.path.splitext(name)[1].lower()
+            row = _db1("SELECT data FROM uploads WHERE name=?", (name,))
+            if row and ext in MIME:
+                data = bytes(row["data"])
+                self.send_response(200)
+                self.send_header("Content-Type", MIME[ext])
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             full = os.path.realpath(os.path.join(UPLOADS_LOCAL, os.path.basename(rel)))
             base_dir = os.path.realpath(UPLOADS_LOCAL)
         else:
