@@ -10,11 +10,10 @@ import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from socketserver import ThreadingMixIn
 from urllib.parse import urlparse
 
 HOST = os.getenv("SNOW_HOST", "0.0.0.0")
-PORT = int(os.getenv("SNOW_PORT", "8443"))
+PORT = int(os.getenv("PORT") or os.getenv("SNOW_PORT", "8443"))
 DB_PATH = Path(os.getenv("SNOW_DB_PATH", "./snowclient.db"))
 UPLOADS_DIR = Path(os.getenv("SNOW_UPLOADS_DIR", "./uploads/local"))
 
@@ -142,6 +141,18 @@ def _db(sql: str, params: tuple = ()) -> None:
         try:
             conn.execute(sql, params)
             conn.commit()
+        finally:
+            conn.close()
+
+
+def _db_returning(sql: str, params: tuple = ()) -> dict | None:
+    """Для запросов, которые меняют данные и возвращают строку (RETURNING)."""
+    with _DB_LOCK:
+        conn = _get_conn()
+        try:
+            rows = conn.execute(sql, params).fetchall()
+            conn.commit()
+            return dict(rows[0]) if rows else None
         finally:
             conn.close()
 
@@ -327,7 +338,7 @@ def launcher_web_session(h, body, _user):
         return h.json_out({"status": "error", "message": err_msg}, 403)
 
     if u.get("_scope") == "loader":
-        burned = _db1("DELETE FROM tokens WHERE token=? AND scope='loader' RETURNING token", (u["_token"],))
+        burned = _db_returning("DELETE FROM tokens WHERE token=? AND scope='loader' RETURNING token", (u["_token"],))
         if not burned:
             return h.json_out({"status": "error", "message": "Токен уже использован"}, 401)
 
@@ -421,10 +432,6 @@ class Handler(BaseHTTPRequestHandler):
             self.json_out({"status": "error", "message": "Некорректный JSON"}, 400)
             return
         fn(self, body, None)
-
-
-class ThreadedServer(ThreadingMixIn, ThreadingHTTPServer):
-    daemon_threads = True
 
 
 def main() -> None:
