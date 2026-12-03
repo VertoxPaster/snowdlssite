@@ -673,6 +673,16 @@ def _is_valid_hwid(hwid: str) -> bool:
     return bool(re.fullmatch(r"[A-Za-z0-9_-]{8,128}", hwid))
 
 
+def _check_loader_hash(body: dict) -> tuple[bool, str]:
+    valid_hash = os.environ.get("VALID_LOADER_HASH", "").strip().lower()
+    if not valid_hash:
+        return True, ""
+    client_hash = str(body.get("loader_hash") or body.get("loaderHash") or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", client_hash) or not secrets.compare_digest(client_hash, valid_hash):
+        update_url = os.environ.get("LOADER_UPDATE_URL", "").strip() or "https://snowdlc.xyz/cabinet#client"
+        return False, update_url
+    return True, ""
+
 def _bind_or_verify_hwid(user_id: int, hwid: str) -> bool:
     bound = _db1(
         "UPDATE users SET hwid=?, hwid_bound_at=? WHERE id=? AND (hwid IS NULL OR hwid='') RETURNING hwid",
@@ -683,7 +693,6 @@ def _bind_or_verify_hwid(user_id: int, hwid: str) -> bool:
     row = _db1("SELECT hwid FROM users WHERE id=?", (user_id,))
     saved_hwid = ((row or {}).get("hwid") or "").strip()
     return bool(saved_hwid) and secrets.compare_digest(saved_hwid, hwid)
-
 
 def note_launch(user_id: int) -> None:
     _db("UPDATE users SET launch_count=launch_count+1, last_launch_at=? WHERE id=?", (now_iso(), user_id))
@@ -736,7 +745,6 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
     )
     return envelope_b64, session_verifier, session_vault_key
 
-
 @route("GET", "/api/launcher/pak")
 def launcher_session_pak(h, body, user):
     qs = urllib.parse.parse_qs(urlsplit(h.path).query)
@@ -781,6 +789,15 @@ def launcher_session_pak(h, body, user):
 def launcher_auth(h, body, user):
     if not isinstance(body, dict):
         return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
+
+    hash_ok, update_url = _check_loader_hash(body)
+    if not hash_ok:
+        logger.warning("launcher_auth outdated loader: ip=%s hash=%s", h.client_ip(), str(body.get("loader_hash"))[:12])
+        return h.json_out({
+            "status": "outdated",
+            "update_url": update_url,
+            "message": "Вышло обновление лаунчера. Скачайте новую версию в личном кабинете.",
+        }, 426)
 
     ident = str(body.get("username") or body.get("email") or "").strip()
     password = str(body.get("password") or "")
@@ -868,6 +885,15 @@ def launcher_web_session(h, body, user):
     if not isinstance(body, dict):
         return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
 
+    hash_ok, update_url = _check_loader_hash(body)
+    if not hash_ok:
+        logger.warning("launcher_web_session outdated loader: ip=%s hash=%s", h.client_ip(), str(body.get("loader_hash"))[:12])
+        return h.json_out({
+            "status": "outdated",
+            "update_url": update_url,
+            "message": "Вышло обновление лаунчера. Скачайте новую версию в личном кабинете.",
+        }, 426)
+
     k_ip = "lnc_ws:" + h.client_ip()
     if throttled(k_ip, 20, 900):
         return h.json_out({"status": "error", "message": "Слишком много попыток. Подождите 15 минут"}, 429)
@@ -935,7 +961,6 @@ def launcher_web_session(h, body, user):
         **subscription_info(u),
         **manifest,
     })
-
 
 _pub_stats = {"t": 0, "data": None}
 
