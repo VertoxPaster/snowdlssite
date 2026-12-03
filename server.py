@@ -8,8 +8,9 @@ import sqlite3
 import threading
 import time
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import ThreadingMixIn
 from urllib.parse import urlparse
 
 HOST = os.getenv("SNOW_HOST", "0.0.0.0")
@@ -422,14 +423,13 @@ class Handler(BaseHTTPRequestHandler):
         fn(self, body, None)
 
 
-class ThreadedServer(ThreadingHTTPRequestHandler):
-    pass
+class ThreadedServer(ThreadingMixIn, ThreadingHTTPServer):
+    daemon_threads = True
 
 
 def main() -> None:
     init_db()
-    server = ThreadingHTTPRequestHandler if False else None
-    httpd = __import__("http.server").server.ThreadingHTTPServer((HOST, PORT), Handler)
+    httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     print(f"SnowClient backend listening on http://{HOST}:{PORT}")
     try:
         httpd.serve_forever()
