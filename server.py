@@ -396,6 +396,29 @@ def has_active_subscription(u):
     return bool(row_exp)
 
 
+def subscription_info(u) -> dict:
+    """Остаток и общий срок подписки в днях для лаунчера."""
+    lifetime = {"sub_lifetime": True, "sub_left": 0, "sub_total": 0}
+    if u.get("role") in ("admin", "beta_tester", "moderator"):
+        return lifetime
+    if _db1("SELECT id FROM purchases WHERE user_id=? AND (expires_at IS NULL OR expires_at='') LIMIT 1", (u["id"],)):
+        return lifetime
+    now = now_iso()
+    last = _db1("SELECT expires_at FROM purchases WHERE user_id=? AND expires_at > ? ORDER BY expires_at DESC LIMIT 1", (u["id"], now))
+    first = _db1("SELECT purchased_at FROM purchases WHERE user_id=? AND expires_at > ? ORDER BY purchased_at ASC LIMIT 1", (u["id"], now))
+    none = {"sub_lifetime": False, "sub_left": -1, "sub_total": 0}
+    if not last or not first:
+        return none
+    try:
+        ts = lambda s: calendar.timegm(time.strptime(s[:19], "%Y-%m-%dT%H:%M:%S"))
+        end, start = ts(last["expires_at"]), ts(first["purchased_at"])
+    except (ValueError, TypeError):
+        return none
+    left = max(0, -int(-(end - time.time()) // 86400))
+    total = max(left, int(round((end - start) / 86400)))
+    return {"sub_lifetime": False, "sub_left": left, "sub_total": total}
+
+
 def user_json(u):
     name = u["username"]
     hwid_val = (u.get("hwid") or "").strip()
@@ -835,6 +858,7 @@ def launcher_auth(h, body, user):
         "role": u["role"],
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
+        **subscription_info(u),
         **manifest,
     })
 
@@ -908,6 +932,7 @@ def launcher_web_session(h, body, user):
         "role": u["role"],
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
+        **subscription_info(u),
         **manifest,
     })
 
