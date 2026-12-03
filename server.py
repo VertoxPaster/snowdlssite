@@ -496,6 +496,19 @@ _products_cache = {"t": 0, "data": None}
 _cosmetics_cache = {"t": 0, "data": None}
 
 
+DEFAULT_AVATAR = "/static/ava.png"
+
+
+def launcher_avatar(u) -> str:
+    """Свой аватар, а если его нет или файл пропал, то стандартный."""
+    rel = u.get("avatar") or ""
+    if rel.startswith("/uploads/local/"):
+        name = os.path.basename(rel)
+        if _db1("SELECT name FROM uploads WHERE name=?", (name,)) or os.path.isfile(os.path.join(UPLOADS_LOCAL, name)):
+            return rel
+    return DEFAULT_AVATAR
+
+
 REMEMBER_TTL = 30 * 86400
 
 
@@ -904,7 +917,7 @@ def launcher_auth(h, body, user):
         "status": "ok",
         "username": u["username"],
         "role": u["role"],
-        "avatar": u.get("avatar") or "",
+        "avatar": launcher_avatar(u),
         "remember_token": remember_token,
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
@@ -992,7 +1005,7 @@ def launcher_web_session(h, body, user):
         "status": "ok",
         "username": u["username"],
         "role": u["role"],
-        "avatar": u.get("avatar") or "",
+        "avatar": launcher_avatar(u),
         "remember_token": remember_token,
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
