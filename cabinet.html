@@ -8,11 +8,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Caveat:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
-  <style>
-    .bg-base{background:#08080a!important}
-    .bg-base::after{display:none}
-    .cab-snow{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
-  </style>
+  <link rel="stylesheet" href="cabinet.css" />
+
 </head>
 <body class="ready">
 
@@ -64,8 +61,8 @@
     </nav>
 
     <!-- Сетка: Сайдбар + Контент -->
-    <div class="cab-layout">
-      <aside class="cab-sidebar glass" aria-label="Навигация кабинета">
+    <div class="cab-layout cab-shell">
+      <aside class="cab-sidebar" aria-label="Навигация кабинета">
         <!-- Профиль в шапке сайдбара -->
         <div class="cab-side-user">
           <button class="cab-avatar-btn" id="cabAvatarBtn" type="button" onclick="pickAvatar()" aria-label="Сменить аватар">
@@ -138,14 +135,6 @@
 
             <div class="cab-stat glass spot">
               <div class="cab-stat-head">
-                <span class="cab-stat-label" data-i18n="cabHwidLabel">Привязка к ПК</span>
-              </div>
-              <div class="cab-stat-value cab-hwid-val" id="cabHwidState">—</div>
-              <div class="cab-stat-sub" id="cabHwidDate">—</div>
-            </div>
-
-            <div class="cab-stat glass spot">
-              <div class="cab-stat-head">
                 <span class="cab-stat-label" data-i18n="cabLaunches">Запусков клиента</span>
               </div>
               <div class="cab-stat-value" id="cabLaunchCount">0</div>
@@ -186,7 +175,6 @@
             <div class="client-badge-row">
               <span class="chip">Windows 10 / 11 (x64)</span>
               <span class="chip">Minecraft 1.21.11 · Fabric</span>
-              <span class="chip" id="clientHwidChip">Привязка к ПК</span>
             </div>
 
             <h2 class="client-card-title" data-i18n="clientTitle">SnowClient</h2>
@@ -206,7 +194,6 @@
                   </svg>
                   <span data-i18n="clientBtnDownload">Скачать SnowClient.exe</span>
                 </button>
-                <span class="client-meta-note" id="clientBindNote"></span>
               </div>
             </div>
 

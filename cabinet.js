@@ -173,27 +173,6 @@ function renderProfile() {
     adminBtn.href = CONFIG.auth?.adminUrl || '/admin';
   }
 
-  // Статус HWID
-  const hwid = (u.hwid || '').trim();
-  const hwidState = document.getElementById('cabHwidState');
-  const hwidDate = document.getElementById('cabHwidDate');
-  const bindNote = document.getElementById('clientBindNote');
-
-  if (hwid) {
-    const masked = hwid.length > 10 ? `${hwid.slice(0, 6)}...${hwid.slice(-4)}` : hwid;
-    hwidState.textContent = `${tt('cabHwidBound')} (${masked})`;
-    hwidState.classList.add('is-bound');
-    hwidState.classList.remove('is-unbound');
-    hwidDate.textContent = u.hwid_bound_at ? fmtDate(u.hwid_bound_at) : tt('cabHwidBound');
-    if (bindNote) bindNote.textContent = `${tt('cabHwidBound')}: ${masked}`;
-  } else {
-    hwidState.textContent = tt('cabHwidUnbound');
-    hwidState.classList.add('is-unbound');
-    hwidState.classList.remove('is-bound');
-    hwidDate.textContent = tt('cabHwidHint');
-    if (bindNote) bindNote.textContent = tt('cabHwidHint');
-  }
-
   // Запуски клиента
   const launches = Number(u.launch_count) || 0;
   const lcEl = document.getElementById('cabLaunchCount');

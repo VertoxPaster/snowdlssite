@@ -1,0 +1,134 @@
+/* ============================================================
+   КАБИНЕТ — стиль лоадера: один стеклянный блок, блюр везде,
+   компактные размеры. Подключается ПОСЛЕ style.css
+   ============================================================ */
+:root {
+  --c-rect:   rgba(255, 255, 255, .055);
+  --c-rect-h: rgba(255, 255, 255, .095);
+  --c-line:   rgba(255, 255, 255, .09);
+  --c-line-h: rgba(255, 255, 255, .18);
+  --c-blue:   #4e89b8;
+  --c-blue-h: #5c97c6;
+  --c-blur:   blur(26px) saturate(115%);
+}
+
+/* ── фон как в лоадере ── */
+body { background: #0c0c0e; font-size: 13px; }
+.bg-base { background: #0c0c0e !important; overflow: hidden; }
+.bg-base::before, .bg-base::after {
+  content: ""; display: block !important; position: absolute; border-radius: 50%;
+  filter: blur(54px); inset: auto;
+}
+.bg-base::before { width: 560px; height: 560px; top: -140px; left: -120px; background: rgba(255,255,255,.07); }
+.bg-base::after  { width: 620px; height: 620px; bottom: -160px; right: -120px; background: rgba(210,210,220,.075); }
+.smoke-canvas, .bg-grid, .cursor-glow { display: none !important; }
+
+/* ── шапка сайта тоже со стеклом ── */
+.nav-pill, .nav-pill::before, .lang-dropdown, .mobile-menu {
+  -webkit-backdrop-filter: var(--c-blur) !important; backdrop-filter: var(--c-blur) !important;
+}
+.nav-pill { background: var(--c-rect) !important; border: 1px solid var(--c-line) !important; }
+
+/* ── страница: компактно, без крошек ── */
+.cab-page { padding: 84px 0 32px !important; }
+.cab-page .container { max-width: 980px; padding: 0 20px; }
+.cab-crumbs { display: none !important; }
+
+/* ── ЕДИНЫЙ РЕКТ ── */
+.cab-shell {
+  display: grid !important;
+  grid-template-columns: 210px 1fr !important;
+  gap: 12px !important;
+  align-items: stretch !important;
+  padding: 14px !important;
+  border-radius: 18px !important;
+  background: rgba(12, 12, 14, .55) !important;
+  border: 1px solid var(--c-line) !important;
+  -webkit-backdrop-filter: var(--c-blur); backdrop-filter: var(--c-blur);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
+  min-height: 520px;
+}
+
+/* всё внутри — маленькие стеклянные ректы */
+.cab-shell .glass, .cab-shell .cab-card, .cab-shell .cab-stat, .cab-shell .cab-quick-btn,
+.cab-shell .cab-sidebar, .cab-shell .chip, .cab-shell .cab-sub-pill, .cab-shell .cab-role,
+.cab-shell .client-locked, .cab-shell .cab-step-card, .cab-shell .cab-purchases li {
+  background: var(--c-rect) !important;
+  border: 1px solid var(--c-line) !important;
+  border-radius: 13px !important;
+  -webkit-backdrop-filter: var(--c-blur) !important; backdrop-filter: var(--c-blur) !important;
+  box-shadow: none !important;
+}
+.cab-shell .cab-card, .cab-shell .cab-stat, .cab-shell .cab-step-card { padding: 14px !important; }
+.cab-shell .cab-card h2 { font-size: 13.5px !important; font-weight: 600; margin-bottom: 4px; }
+.cab-shell .cab-card-sub, .cab-shell .client-card-desc, .cab-shell .cab-step-desc,
+.cab-shell .cab-field-hint { font-size: 11.5px !important; color: #9a9aa2 !important; line-height: 1.5; }
+.cab-shell .cab-stat:hover, .cab-shell .cab-quick-btn:hover, .cab-shell .cab-card:hover {
+  background: var(--c-rect-h) !important; border-color: var(--c-line-h) !important; transform: none !important;
+}
+.cab-shell .spot::before, .cab-shell .spot::after { display: none !important; }
+
+/* сайдбар */
+.cab-shell .cab-sidebar { position: static !important; padding: 10px !important; gap: 2px; }
+.cab-shell .cab-side-username { font-size: 12.5px; font-weight: 600; }
+.cab-shell .cab-avatar { width: 40px; height: 40px; border-radius: 11px; }
+.cab-shell .cab-nav-btn {
+  height: 34px !important; font-size: 12px !important; border-radius: 10px !important;
+  background: transparent; border: 1px solid transparent !important;
+}
+.cab-shell .cab-nav-btn:hover { background: var(--c-rect-h) !important; }
+.cab-shell .cab-nav-btn.active { background: var(--c-rect-h) !important; border-color: var(--c-line-h) !important; color: #fff; }
+.cab-shell .cab-nav-key { display: none; }
+.cab-shell .cab-side-sep { background: rgba(255,255,255,.06); margin: 8px 4px; }
+.cab-shell .cab-side-link { font-size: 12px; height: 32px; border-radius: 10px; }
+
+/* сетки */
+.cab-shell .cab-main { min-width: 0; }
+.cab-shell .cab-stats-3 { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; margin-bottom: 10px; }
+.cab-shell .cab-quick { gap: 10px !important; margin-bottom: 10px !important; }
+.cab-shell .cab-quick-btn { height: 44px; padding: 0 12px !important; font-size: 12px; }
+.cab-shell .cab-stat-value, .cab-shell .z-stat-num { font-size: 1.35rem !important; }
+.cab-shell .cab-stat-label { font-size: 11.5px; }
+.cab-shell .cab-steps-grid, .cab-shell .cab-settings-grid { gap: 10px !important; }
+.cab-shell .cab-step-title { font-size: 12.5px !important; }
+.cab-shell .cab-step-num { font-size: 1.1rem !important; }
+.cab-shell .client-card-title { font-size: 1.4rem !important; }
+.cab-shell .chip { height: 22px; padding: 0 10px; font-size: 10.5px; }
+
+/* поля и кнопки — как в лоадере */
+.cab-shell input, .cab-shell select, .cab-shell textarea, .cab-shell .field input, .cab-shell .cab-key-input {
+  background: var(--c-rect) !important; border: 1px solid var(--c-line) !important;
+  border-radius: 10px !important; font-size: 12.5px !important; color: #f2f2f4;
+  -webkit-backdrop-filter: var(--c-blur); backdrop-filter: var(--c-blur);
+}
+.cab-shell input:hover { background: var(--c-rect-h) !important; border-color: var(--c-line-h) !important; }
+.cab-shell input:focus { border-color: rgba(255,255,255,.24) !important; box-shadow: 0 0 0 2px rgba(78,137,184,.16) !important; }
+
+.cab-shell .btn { border-radius: 10px !important; height: 38px; font-size: 12.5px; font-weight: 600; }
+.cab-shell .btn-primary, .btn-primary.nav-buy, .nav-buy {
+  background: var(--c-blue) !important; color: #fff !important;
+  border: 1px solid rgba(255,255,255,.12) !important;
+}
+.cab-shell .btn-primary:hover, .nav-buy:hover { background: var(--c-blue-h) !important; box-shadow: 0 6px 18px rgba(78,137,184,.22); }
+.cab-shell .btn-outline {
+  background: var(--c-rect) !important; color: #f2f2f4 !important; border: 1px solid var(--c-line) !important;
+  -webkit-backdrop-filter: var(--c-blur); backdrop-filter: var(--c-blur);
+}
+.cab-shell .btn-outline:hover { background: var(--c-rect-h) !important; border-color: var(--c-line-h) !important; }
+
+/* ── модалка оплаты: блюр и тот же стиль ── */
+.modal-overlay { backdrop-filter: blur(22px) saturate(115%) !important; -webkit-backdrop-filter: blur(22px) saturate(115%) !important; background: rgba(12,12,14,.5) !important; }
+.modal.glass, .pay-modal {
+  background: rgba(18, 18, 20, .6) !important; border: 1px solid var(--c-line) !important; border-radius: 16px !important;
+  -webkit-backdrop-filter: var(--c-blur) !important; backdrop-filter: var(--c-blur) !important;
+}
+.pay-modal .btn, .pay-modal input { border-radius: 10px !important; }
+.toast { -webkit-backdrop-filter: var(--c-blur); backdrop-filter: var(--c-blur); background: var(--c-rect) !important; border: 1px solid var(--c-line) !important; }
+
+/* ── мобильные ── */
+@media (max-width: 900px) {
+  .cab-shell { grid-template-columns: 1fr !important; padding: 10px !important; min-height: 0; }
+  .cab-shell .cab-sidebar { flex-direction: row; overflow-x: auto; }
+  .cab-shell .cab-stats-3, .cab-shell .cab-quick { grid-template-columns: 1fr !important; }
+  .cab-shell .cab-steps-grid, .cab-shell .cab-settings-grid { grid-template-columns: 1fr !important; }
+}
