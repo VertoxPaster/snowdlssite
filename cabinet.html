@@ -118,6 +118,21 @@
 
       <div class="cab-main">
 
+        <!-- HERO с картинкой -->
+        <div class="cab-hero" id="cabHero">
+          <div class="cab-hero-img" id="cabHeroImg"></div>
+          <div class="cab-hero-ov"></div>
+          <div class="cab-hero-in">
+            <div class="cab-hero-brand">SnowClient</div>
+            <div class="cab-hero-badges">
+              <span class="cab-hb">Minecraft 1.21.11</span>
+              <span class="cab-hb">Fabric</span>
+              <span class="cab-hb cab-hb-ok"><i></i>Undetected</span>
+            </div>
+          </div>
+        </div>
+
+
         <!-- ВКЛАДКА 1: ОБЗОР (БЕЗ БАЛАНСА И РУБЛЕЙ) -->
         <section class="cab-panel active" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="-1">
           <!-- Скрытый элемент на случай обращения из cabinet.js -->
@@ -142,23 +157,17 @@
             </div>
           </div>
 
-          <div class="cab-quick" aria-label="Быстрые действия">
-            <button class="cab-quick-btn glass spot" type="button" onclick="switchCabTab('client')">
-              <span class="cab-quick-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
-              <span class="cab-quick-text" data-i18n="cabTabClient">Скачать клиент</span>
-              <svg class="cab-quick-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-            </button>
-            <button class="cab-quick-btn glass spot" type="button" onclick="switchCabTab('keys')">
-              <span class="cab-quick-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 11-7.778 7.778 5.5 5.5 0 017.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></span>
-              <span class="cab-quick-text" data-i18n="cabQuickKey">Активировать ключ</span>
-              <svg class="cab-quick-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-            </button>
-            <button class="cab-quick-btn glass spot" type="button" onclick="switchCabTab('settings')">
-              <span class="cab-quick-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg></span>
-              <span class="cab-quick-text" data-i18n="cabTabSettings">Настройки</span>
-              <svg class="cab-quick-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-            </button>
+          <div class="cab-info">
+            <div class="cab-ir"><span>Версия</span><span class="cab-badge">1.21.11</span></div>
+            <div class="cab-ir"><span>Загрузчик</span><span class="cab-badge">Fabric</span></div>
+            <div class="cab-ir"><span>Подписка</span><span class="cab-badge cab-badge-b" id="cabSubRow">—</span></div>
+            <div class="cab-ir"><span>Статус</span><span class="cab-badge cab-badge-b">Undetected</span></div>
           </div>
+
+          <button class="cab-load" type="button" onclick="switchCabTab('client')">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 6 4.5Z"/></svg>
+            <span data-i18n="cabTabClient">Скачать клиент</span>
+          </button>
 
           <div class="cab-card glass">
             <div class="cab-card-head">
@@ -385,6 +394,7 @@
   </div>
 </div>
 
+<canvas id="cabConfetti" aria-hidden="true"></canvas>
 <div class="toast" id="toast"><span id="toastMsg"></span></div>
 
 <script src="config.js"></script>

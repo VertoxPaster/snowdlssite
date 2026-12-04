@@ -9,18 +9,20 @@
   --c-line-h: rgba(255, 255, 255, .18);
   --c-blue:   #4e89b8;
   --c-blue-h: #5c97c6;
-  --c-blur:   blur(26px) saturate(115%);
+  --c-blur:   blur(22px) saturate(120%);
 }
 
-/* ── фон как в лоадере ── */
+/* ── фон: картинка, которую размывает стекло ── */
 body { background: #0c0c0e; font-size: 13px; }
-.bg-base { background: #0c0c0e !important; overflow: hidden; }
-.bg-base::before, .bg-base::after {
-  content: ""; display: block !important; position: absolute; border-radius: 50%;
-  filter: blur(54px); inset: auto;
+.bg-base {
+  background:
+    linear-gradient(rgba(12,12,14,.30), rgba(12,12,14,.55)),
+    url("static/hero-bg.jpg") center/cover no-repeat,
+    url("hero-bg.jpg") center/cover no-repeat,
+    #0c0c0e !important;
+  overflow: hidden;
 }
-.bg-base::before { width: 560px; height: 560px; top: -140px; left: -120px; background: rgba(255,255,255,.07); }
-.bg-base::after  { width: 620px; height: 620px; bottom: -160px; right: -120px; background: rgba(210,210,220,.075); }
+.bg-base::before, .bg-base::after { display: none !important; }
 .smoke-canvas, .bg-grid, .cursor-glow { display: none !important; }
 
 /* ── шапка сайта тоже со стеклом ── */
@@ -31,7 +33,7 @@ body { background: #0c0c0e; font-size: 13px; }
 
 /* ── страница: компактно, без крошек ── */
 .cab-page { padding: 84px 0 32px !important; }
-.cab-page .container { max-width: 980px; padding: 0 20px; }
+.cab-page .container { max-width: 1060px; padding: 0 20px; }
 .cab-crumbs { display: none !important; }
 
 /* ── ЕДИНЫЙ РЕКТ ── */
@@ -42,18 +44,20 @@ body { background: #0c0c0e; font-size: 13px; }
   align-items: stretch !important;
   padding: 14px !important;
   border-radius: 18px !important;
-  background: rgba(12, 12, 14, .55) !important;
+  position: relative; isolation: isolate; overflow: hidden;
+  background: rgba(22, 22, 24, .42) !important;
   border: 1px solid var(--c-line) !important;
-  -webkit-backdrop-filter: var(--c-blur); backdrop-filter: var(--c-blur);
+  -webkit-backdrop-filter: blur(22px) saturate(120%) !important;
+  backdrop-filter: blur(22px) saturate(120%) !important;
   box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
-  min-height: 520px;
+  min-height: calc(100vh - 118px);
 }
 
 /* всё внутри — маленькие стеклянные ректы */
 .cab-shell .glass, .cab-shell .cab-card, .cab-shell .cab-stat, .cab-shell .cab-quick-btn,
 .cab-shell .cab-sidebar, .cab-shell .chip, .cab-shell .cab-sub-pill, .cab-shell .cab-role,
 .cab-shell .client-locked, .cab-shell .cab-step-card, .cab-shell .cab-purchases li {
-  background: var(--c-rect) !important;
+  background: rgba(255,255,255,.06) !important;
   border: 1px solid var(--c-line) !important;
   border-radius: 13px !important;
   -webkit-backdrop-filter: var(--c-blur) !important; backdrop-filter: var(--c-blur) !important;
@@ -83,7 +87,8 @@ body { background: #0c0c0e; font-size: 13px; }
 .cab-shell .cab-side-link { font-size: 12px; height: 32px; border-radius: 10px; }
 
 /* сетки */
-.cab-shell .cab-main { min-width: 0; }
+.cab-shell .cab-main { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.cab-shell .cab-main > .cab-panel { flex: 1; }
 .cab-shell .cab-stats-3 { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; margin-bottom: 10px; }
 .cab-shell .cab-quick { gap: 10px !important; margin-bottom: 10px !important; }
 .cab-shell .cab-quick-btn { height: 44px; padding: 0 12px !important; font-size: 12px; }
@@ -132,3 +137,55 @@ body { background: #0c0c0e; font-size: 13px; }
   .cab-shell .cab-stats-3, .cab-shell .cab-quick { grid-template-columns: 1fr !important; }
   .cab-shell .cab-steps-grid, .cab-shell .cab-settings-grid { grid-template-columns: 1fr !important; }
 }
+
+
+/* ── фишка: подсветка за курсором внутри окна ── */
+.cab-shell::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,.07), transparent 65%);
+  transition: opacity .3s;
+}
+
+/* ── hero с картинкой ── */
+.cab-hero {
+  position: relative; height: 168px; flex-shrink: 0; overflow: hidden;
+  border-radius: 13px; border: 1px solid var(--c-line);
+}
+.cab-hero-img {
+  position: absolute; inset: -6px;
+  background: url("static/hero-bg.jpg") center/cover no-repeat, url("hero-bg.jpg") center/cover no-repeat, #15151a;
+  transition: transform .6s cubic-bezier(.16,1,.3,1);
+}
+.cab-hero:hover .cab-hero-img { transform: scale(1.04); }
+.cab-hero-ov { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.62) 100%); }
+.cab-hero-in { position: absolute; left: 16px; right: 16px; bottom: 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cab-hero-brand { font-family: 'Caveat','Segoe Script',cursive; font-weight: 700; font-size: 2.2rem; line-height: .95; color: #fff; text-shadow: 0 2px 16px rgba(0,0,0,.6); }
+.cab-hero-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.cab-hb {
+  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 500; color: #e8e8ec; background: rgba(22,22,24,.45); border: 1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter: blur(14px) saturate(120%); backdrop-filter: blur(14px) saturate(120%);
+}
+.cab-hb-ok i { width: 6px; height: 6px; border-radius: 50%; background: #7fe0a0; box-shadow: 0 0 8px #7fe0a0; }
+
+/* ── инфо-таблица как в лоадере ── */
+.cab-info { border-radius: 13px; padding: 2px 14px; background: rgba(255,255,255,.06); border: 1px solid var(--c-line); -webkit-backdrop-filter: var(--c-blur); backdrop-filter: var(--c-blur); margin-bottom: 10px; }
+.cab-ir { display: flex; align-items: center; justify-content: space-between; height: 32px; font-size: 11.5px; }
+.cab-ir + .cab-ir { border-top: 1px solid rgba(255,255,255,.06); }
+.cab-ir > span:first-child { color: #9a9aa2; font-weight: 500; }
+.cab-badge { display: inline-flex; align-items: center; height: 21px; padding: 0 10px; border-radius: 999px; font-size: 10px; font-weight: 500; color: #9a9aa2; background: rgba(255,255,255,.055); border: 1px solid var(--c-line); }
+.cab-badge-b { color: #e4e4e8; background: rgba(255,255,255,.075); border-color: rgba(255,255,255,.14); }
+
+/* ── большая кнопка как «Load» ── */
+.cab-load {
+  display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; height: 44px; margin-bottom: 10px;
+  border-radius: 11px; border: 1px solid rgba(255,255,255,.12); background: var(--c-blue); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: background-color .22s, transform .24s cubic-bezier(.2,.9,.3,1.12), box-shadow .24s;
+}
+.cab-load svg { width: 15px; height: 15px; transition: transform .28s cubic-bezier(.2,.9,.3,1.12); }
+.cab-load:hover { background: var(--c-blue-h); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(78,137,184,.28); }
+.cab-load:hover svg { transform: scale(1.12); }
+.cab-load:active { transform: scale(.985); }
+
+#cabConfetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5000; }
+@media (max-width: 900px) { .cab-hero { height: 130px; } .cab-shell { min-height: 0 !important; } }

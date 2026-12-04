@@ -164,6 +164,8 @@ function renderProfile() {
   const subPill = document.getElementById('cabSubPill');
   subPill.textContent = hasSub ? tt('cabSubActive') : tt('cabSubInactive');
   subPill.className = 'cab-sub-pill ' + (hasSub ? 'active' : 'inactive');
+  const subRow = document.getElementById('cabSubRow');
+  if (subRow) subRow.textContent = hasSub ? tt('cabSubActive') : tt('cabSubInactive');
 
   document.getElementById('cabBalance').textContent = fmtMoney(userBalance);
 
@@ -399,6 +401,7 @@ async function activateKey(e) {
     const title = r.product?.title || r.data?.product?.title || '';
     input.value = '';
     showToast(tt('cabKeyOk') + title, 'success');
+    cabConfetti();
 
     const me = await api('/api/auth/me');
     currentUser = me.data || me.user || currentUser;
@@ -800,3 +803,44 @@ function watchPayment(orderId) {
 document.addEventListener('DOMContentLoaded', () => {
   try { const o = localStorage.getItem('snw_order'); if (o) window.watchPayment(o); } catch {}
 });
+
+
+/* ── Фишка: конфетти при активации ключа + подсветка рамки за курсором ── */
+function cabConfetti() {
+  const cv = document.getElementById('cabConfetti');
+  if (!cv || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ctx = cv.getContext('2d'), dpr = window.devicePixelRatio || 1;
+  const w = innerWidth, h = innerHeight;
+  cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const colors = ['#ffffff', '#e4e4e7', '#a1a1aa', '#4e89b8', '#7fb2dc'];
+  const ox = w / 2, oy = h * 0.4;
+  const parts = Array.from({ length: 110 }, () => {
+    const a = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 8;
+    return { x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 3, w: 4 + Math.random() * 5, h: 2.5 + Math.random() * 3,
+      r: Math.random() * 6.28, vr: (Math.random() - .5) * .3, t: Math.random() * 3, vt: .08 + Math.random() * .14,
+      c: colors[(Math.random() * colors.length) | 0], a: 1 };
+  });
+  const t0 = performance.now();
+  (function frame(now) {
+    ctx.clearRect(0, 0, w, h);
+    let alive = false;
+    for (const p of parts) {
+      p.vx *= .97; p.vy = p.vy * .97 + .17; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.t += p.vt;
+      if (now - t0 > 900) p.a = Math.max(0, p.a - .02);
+      if (p.a <= 0 || p.y > h + 20) continue;
+      alive = true;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.scale(1, Math.cos(p.t));
+      ctx.globalAlpha = p.a; ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+    }
+    alive ? requestAnimationFrame(frame) : ctx.clearRect(0, 0, w, h);
+  })(t0);
+}
+(function () {
+  const shell = document.querySelector('.cab-shell');
+  if (!shell) return;
+  shell.addEventListener('pointermove', e => {
+    const r = shell.getBoundingClientRect();
+    shell.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+    shell.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  });
+})();
