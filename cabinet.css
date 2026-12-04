@@ -243,3 +243,13 @@ body { background: #0c0c0e; font-size: 13px; }
 .cab-panel.active { animation: cabPanelIn .22s ease both !important; }
 @keyframes cabPanelIn { from { opacity: 0; } to { opacity: 1; } }
 .cab-shell .cab-card, .cab-shell .cab-stat, .cab-shell .cab-step-card { transition: background-color .2s, border-color .2s !important; will-change: auto; }
+
+
+/* v4: фон страницы — снова картинка, подложка окна остаётся как в лоадере */
+.bg-base {
+  background:
+    linear-gradient(rgba(12,12,14,.30), rgba(12,12,14,.55)),
+    url("static/hero-bg.jpg") center/cover no-repeat,
+    url("hero-bg.jpg") center/cover no-repeat,
+    #0c0c0e !important;
+}
