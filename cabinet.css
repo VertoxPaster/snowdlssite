@@ -203,3 +203,43 @@ body { background: #0c0c0e; font-size: 13px; }
 
 /* ── FIX: канвас со снегом должен быть fixed, иначе он стоит в потоке и сдвигает окно вниз ── */
 .cab-snow { position: fixed !important; inset: 0; width: 100% !important; height: 100% !important; z-index: 1; pointer-events: none; }
+
+
+/* ════════════════════════════════════════════
+   v3: фон ровно как в лоадере + без багов блюра
+════════════════════════════════════════════ */
+
+/* страница: тёмный фон и мягкие пятна, без картинки */
+.bg-base {
+  background:
+    radial-gradient(circle 340px at 0% 0%,   rgba(255,255,255,.07),  transparent 100%),
+    radial-gradient(circle 380px at 100% 100%, rgba(210,210,220,.075), transparent 100%),
+    #0c0c0e !important;
+}
+
+/* окно: как .shell лоадера — #0c0c0e + пятна, никакого backdrop-filter */
+.cab-shell {
+  background:
+    radial-gradient(circle 300px at 0% 0%,    rgba(255,255,255,.07),  transparent 100%),
+    radial-gradient(circle 340px at 100% 100%, rgba(210,210,220,.075), transparent 100%),
+    radial-gradient(ellipse 320px 280px at 50% 58%, rgba(255,255,255,.055), transparent 100%),
+    #0c0c0e !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  border: 1px solid rgba(255,255,255,.09) !important;
+}
+
+/* ВСЕ вложенные backdrop-filter убираем: именно они мерцали и «догружались» при смене вкладки */
+.cab-shell *, .cab-shell *::before, .cab-shell *::after {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+/* стекло внутри — обычная полупрозрачная заливка, как в лоадере */
+.cab-shell .glass, .cab-shell .cab-card, .cab-shell .cab-stat, .cab-shell .cab-sidebar,
+.cab-shell .cab-info, .cab-shell .cab-step-card, .cab-shell .client-locked, .cab-shell .chip {
+  background: rgba(255,255,255,.055) !important;
+}
+.cab-shell .cab-hb { background: rgba(12,12,14,.6); }
+
+/* смена вкладки — только плавное появление, без движения и перерисовки блюра */
+.cab-panel.active { animation: cabPanelIn .22s ease both !important; }
+@keyframes cabPanelIn { from { opacity: 0; } to { opacity: 1; } }
+.cab-shell .cab-card, .cab-shell .cab-stat, .cab-shell .cab-step-card { transition: background-color .2s, border-color .2s !important; will-change: auto; }
