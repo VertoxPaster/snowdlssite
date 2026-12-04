@@ -32,7 +32,7 @@ body { background: #0c0c0e; font-size: 13px; }
 .nav-pill { background: var(--c-rect) !important; border: 1px solid var(--c-line) !important; }
 
 /* ── страница: компактно, без крошек ── */
-.cab-page { padding: 84px 0 32px !important; }
+.cab-page { padding: 74px 0 24px !important; min-height: 0 !important; }
 .cab-page .container { max-width: 1060px; padding: 0 20px; }
 .cab-crumbs { display: none !important; }
 
@@ -50,7 +50,7 @@ body { background: #0c0c0e; font-size: 13px; }
   -webkit-backdrop-filter: blur(22px) saturate(120%) !important;
   backdrop-filter: blur(22px) saturate(120%) !important;
   box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
-  min-height: calc(100vh - 118px);
+  min-height: calc(100vh - 100px);
 }
 
 /* всё внутри — маленькие стеклянные ректы */
@@ -189,3 +189,14 @@ body { background: #0c0c0e; font-size: 13px; }
 
 #cabConfetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5000; }
 @media (max-width: 900px) { .cab-hero { height: 130px; } .cab-shell { min-height: 0 !important; } }
+
+
+/* ── выбранная вкладка: белый текст и иконка ── */
+.cab-shell .cab-nav-btn.active,
+.cab-shell .cab-nav-btn.active .cab-nav-label,
+.cab-shell .cab-nav-btn.active svg,
+.cab-tabbar-btn.active, .cab-tabbar-btn.active span, .cab-tabbar-btn.active svg {
+  color: #fff !important;
+}
+.cab-shell .cab-nav-btn.active { background: rgba(255,255,255,.12) !important; border-color: rgba(255,255,255,.2) !important; }
+.cab-shell .cab-nav-btn.active::before { display: none !important; }
