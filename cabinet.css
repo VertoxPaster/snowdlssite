@@ -200,3 +200,6 @@ body { background: #0c0c0e; font-size: 13px; }
 }
 .cab-shell .cab-nav-btn.active { background: rgba(255,255,255,.12) !important; border-color: rgba(255,255,255,.2) !important; }
 .cab-shell .cab-nav-btn.active::before { display: none !important; }
+
+/* ── FIX: канвас со снегом должен быть fixed, иначе он стоит в потоке и сдвигает окно вниз ── */
+.cab-snow { position: fixed !important; inset: 0; width: 100% !important; height: 100% !important; z-index: 1; pointer-events: none; }
