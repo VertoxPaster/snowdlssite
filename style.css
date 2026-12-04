@@ -3052,3 +3052,39 @@ body.auth-open .snow-canvas{z-index:950}
   .pay-summary{padding:20px 18px 22px;border-left:0;border-top:1px solid rgba(255,255,255,.08)}
   .pay-plans-tabs{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
 }
+/* ════════════════════════════════════════════
+   Фон как в лоадере: #0c0c0e + размытые светлые пятна
+════════════════════════════════════════════ */
+body { background: #0c0c0e; }
+::-webkit-scrollbar-track { background: #0c0c0e; }
+
+.smoke-canvas { display: none !important; }
+
+.bg-base {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: #0c0c0e; overflow: hidden;
+}
+.bg-base::before, .bg-base::after {
+  content: ""; position: absolute; display: block; border-radius: 50%;
+  filter: blur(54px);
+}
+/* верх-лево */
+.bg-base::before {
+  width: 560px; height: 560px; top: -140px; left: -120px;
+  background: rgba(255, 255, 255, .07);
+}
+/* низ-право */
+.bg-base::after {
+  width: 620px; height: 620px; bottom: -160px; right: -120px;
+  background: rgba(210, 210, 220, .075);
+}
+/* центральное свечение */
+.bg-base { --c: rgba(255, 255, 255, .055); }
+.bg-base {
+  background:
+    radial-gradient(ellipse 320px 280px at 50% 58%, var(--c), transparent 100%),
+    #0c0c0e;
+}
+
+/* всё ниже первого разделителя — прозрачное, чтобы был виден фон */
+.rest-bg { background: transparent; }
