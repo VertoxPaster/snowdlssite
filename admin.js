@@ -128,6 +128,16 @@ function forget(msg) {
 }
 function logout(msg) { api('/api/auth/logout', 'POST').catch(() => {}); forget(msg); }
 
+// сессию могли завершить с другого устройства: проверяем сами, не дожидаясь клика
+async function watchSession() {
+  const t = tok;
+  if (!t || document.hidden) return;
+  try { await api('/api/auth/me'); }
+  catch (e) { if (e.status === 401 && tok === t) forget('Сессия завершена, войдите заново'); }
+}
+setInterval(watchSession, 10000);
+document.addEventListener('visibilitychange', watchSession);
+
 // ---------- Cloudflare Turnstile (сервер требует токен при логине)
 let tsToken = '', tsWidget = null;
 const tsKey = () => (typeof CONFIG !== 'undefined' && CONFIG.turnstile && CONFIG.turnstile.siteKey) || '';
@@ -152,7 +162,7 @@ function resetTs() { tsToken = ''; try { if (window.turnstile && tsWidget !== nu
 // ---------- экраны входа
 let fails = 0, lockUntil = 0;
 function loginScreen() {
-  view(`<div class="center"><form class="box" id="f"><div class="brand" style="padding:0;font-size:22px">❄ SnowClient Admin</div><p class="mut">Авторизация в панели управления</p><input name="i" placeholder="Email или ник" autocomplete="username" required autofocus><input name="p" type="password" placeholder="Пароль" autocomplete="current-password" required><label class="chk"><input type="checkbox" id="sp"> Показать пароль</label><div id="ts"></div><button id="go">Войти</button></form></div>`);
+  view(`<div class="center"><form class="box" id="f"><div class="brand big">SnowClient</div><p class="mut">Авторизация в панели управления</p><input name="i" placeholder="Email или ник" autocomplete="username" required autofocus><input name="p" type="password" placeholder="Пароль" autocomplete="current-password" required><label class="chk"><input type="checkbox" id="sp"> Показать пароль</label><div id="ts"></div><button id="go">Войти</button></form></div>`);
   initTs();
   $('#sp').onchange = e => { $('#f').p.type = e.target.checked ? 'text' : 'password'; };
   $('#f').onsubmit = async e => {
@@ -205,7 +215,7 @@ function panel() {
   history.replaceState(null, '', '#' + tab);
   view(`<div class="layout">
     <nav>
-      <div class="brand">❄ SnowClient</div>
+      <div class="brand">SnowClient</div>
       <div class="me">${esc(me.username || me.email || '')} · admin</div>
       ${Object.entries(TABS).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${v}</button>`).join('')}
       <div class="spacer"></div>
@@ -661,7 +671,11 @@ function sec() {
 
 async function boot() {
   if (!tok) return loginScreen();
-  try { me = (await api('/api/auth/me')).user; } catch { ss.del(TK); ss.del(T0); tok = null; return loginScreen(); }
+  try { me = (await api('/api/auth/me')).user; } catch (e) {
+    if (e.status === 401) { ss.del(TK); ss.del(T0); tok = null; return loginScreen(); }
+    view('<div class="center"><div class="box"><h1>Нет связи</h1><p class="mut">' + esc(e.message) + '</p><button id="re">Повторить</button></div></div>');
+    return $('#re').onclick = () => boot();
+  }
   if (me.role !== 'admin') { view('<div class="center"><div class="box"><h1>Нет доступа</h1><p class="mut">Этот аккаунт не является администратором.</p><button id="out">Выйти</button></div></div>'); return $('#out').onclick = () => logout(); }
   const s = await act(() => api('/api/admin/2fa/status')); if (!s) return;
   if (!s.enabled) return setupScreen();
@@ -669,3 +683,23 @@ async function boot() {
   panel();
 }
 boot();
+// ---------- снег на фоне
+(function snow() {
+  const cv = $('#snow');
+  if (!cv || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ctx = cv.getContext('2d');
+  let w, h;
+  const size = () => { w = cv.width = innerWidth; h = cv.height = innerHeight; };
+  size(); addEventListener('resize', size);
+  const flakes = Array.from({ length: 70 }, () => ({ x: Math.random() * w, y: Math.random() * h, r: .6 + Math.random() * 1.8, v: .15 + Math.random() * .5, p: Math.random() * 6 }));
+  (function frame() {
+    ctx.clearRect(0, 0, w, h);
+    for (const f of flakes) {
+      f.y += f.v; f.p += .008; f.x += Math.sin(f.p) * .2;
+      if (f.y > h) { f.y = -4; f.x = Math.random() * w; }
+      ctx.fillStyle = `rgba(255,255,255,${.12 + f.r * .12})`;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill();
+    }
+    requestAnimationFrame(frame);
+  })();
+})();

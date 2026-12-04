@@ -1277,7 +1277,8 @@ function renderCabinet() {
   document.getElementById('cabAdminBtn').hidden = u.role !== 'admin';
   document.getElementById('cabAdminBtn').href   = CONFIG.auth?.adminUrl || '/admin';
   renderCabinetBalance();
-  if (userBalance === null) document.getElementById('cabBalance').textContent = '…';
+  const bal = document.getElementById('cabBalance');
+  if (bal) bal.textContent = '…';
 }
 
 async function openCabinet() {
@@ -1397,3 +1398,21 @@ function setupScrollMotion() {
   }, { passive: true });
   update();
 }
+
+/* ── Проверка, что сессию не завершили ── */
+async function checkSessionAlive() {
+  const token = getToken();
+  if (!token || document.hidden) return;
+  try {
+    await api('/api/auth/me');
+  } catch (e) {
+    if (e.status !== 401 || getToken() !== token) return;
+    handleExpired();
+    closeModal('cabinet');
+    closeModal('payment');
+    openAuth('login');
+    showToast('Сессия завершена, войдите заново', 'error');
+  }
+}
+setInterval(checkSessionAlive, 10000);
+document.addEventListener('visibilitychange', checkSessionAlive);

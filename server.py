@@ -474,7 +474,8 @@ def get_user_by_token(token):
         return None
     token = _th(token)
     row = _db1("SELECT user_id,created_at,mfa_at,scope FROM tokens WHERE token=?", (token,))
-    if not row:
+    if not row or row["scope"] == "launcher":
+        # токен лаунчера годится только для проверки сессии, не для API
         return None
     try:
         born = calendar.timegm(time.strptime(row["created_at"][:19], "%Y-%m-%dT%H:%M:%S"))
@@ -553,6 +554,14 @@ def get_user_by_remember(raw: str, hwid: str):
     u = dict(u)
     u["_scope"], u["_token"], u["_expires"] = "remember", row["token"], row["expires_at"]
     return u
+
+
+def issue_check_token(user_id) -> str:
+    """Токен проверки сессии лаунчера. Удаляется вместе с остальными сессиями пользователя."""
+    raw = secrets.token_hex(32)
+    _db("DELETE FROM tokens WHERE user_id=? AND scope='launcher'", (user_id,))
+    _db("INSERT INTO tokens(token,user_id,created_at,scope) VALUES(?,?,?,'launcher')", (_th(raw), user_id, now_iso()))
+    return raw
 
 
 def fetch_cosmetics():
@@ -919,6 +928,7 @@ def launcher_auth(h, body, user):
         "role": u["role"],
         "avatar": launcher_avatar(u),
         "remember_token": remember_token,
+        "check_token": issue_check_token(u["id"]),
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
         **subscription_info(u),
@@ -1007,6 +1017,7 @@ def launcher_web_session(h, body, user):
         "role": u["role"],
         "avatar": launcher_avatar(u),
         "remember_token": remember_token,
+        "check_token": issue_check_token(u["id"]),
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
         **subscription_info(u),
@@ -1014,8 +1025,23 @@ def launcher_web_session(h, body, user):
     })
 
 
+@route("POST", "/api/launcher/check")
+def launcher_check(h, body, user):
+    raw = str(body.get("token") or "").strip() if isinstance(body, dict) else ""
+    row = None
+    if raw and len(raw) <= 128:
+        row = _db1("SELECT user_id FROM tokens WHERE token=? AND scope='launcher'", (_th(raw),))
+    u = get_user_by_id(row["user_id"]) if row else None
+    if not u or u["banned"] or not has_active_subscription(u):
+        return h.json_out({"status": "revoked"}, 401)
+    return h.json_out({"status": "ok"})
+
+
 @route("POST", "/api/launcher/logout")
 def launcher_logout(h, body, user):
+    check = str(body.get("check_token") or "").strip() if isinstance(body, dict) else ""
+    if check and len(check) <= 128:
+        _db("DELETE FROM tokens WHERE token=? AND scope='launcher'", (_th(check),))
     raw = str(body.get("token") or "").strip() if isinstance(body, dict) else ""
     if raw and len(raw) <= 128:
         row = _db1("SELECT user_id FROM launcher_remember WHERE token=?", (_th(raw),))
