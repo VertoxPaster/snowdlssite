@@ -45,7 +45,6 @@ LOADER_ALLOWED = {
 }
 
 DEFAULT_PAK_URL = "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/mixin-cache.bin"
-LAUNCHER_ATTEST_KEY = b"SNOW_LAUNCHER_ATTEST_2026_V3"
 
 LOG_DIR = os.path.join(ROOT, "logs")
 os.makedirs(LOG_DIR, exist_ok=True)
@@ -83,44 +82,6 @@ _BASE_PAK_CACHE_LOCK = threading.Lock()
 _BASE_PAK_MEM_CACHE = {"key": None, "data": None}
 
 
-def _load_disk_manifest() -> dict:
-    for path in (
-        os.path.join(ROOT, "dist_guard", "manifest.json"),
-        os.path.join(ROOT, "static", "manifest.json"),
-        os.environ.get("MANIFEST_PATH", "").strip(),
-    ):
-        if path and os.path.isfile(path):
-            try:
-                with open(path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    if isinstance(data, dict):
-                        return data
-            except Exception:
-                pass
-    return {}
-
-
-def _verify_launcher_attestation(h, body: dict, hwid: str, nonce: str, client_pub: str) -> tuple[bool, str]:
-    if (h.headers.get("X-Snow-Client") or "").strip() != "1":
-        return False, "Неподдерживаемый клиент (обновите лаунчер)"
-
-    loader_hash = str(body.get("loader_hash") or "").strip().lower()
-    attestation = str(body.get("attestation") or "").strip().lower()
-    if not re.fullmatch(r"[0-9a-f]{64}", loader_hash) or not re.fullmatch(r"[0-9a-f]{64}", attestation):
-        return False, "Ошибка аттестации лаунчера"
-
-    expected_loader = os.environ.get("LOADER_SHA256", "").strip().lower()
-    if expected_loader and not secrets.compare_digest(loader_hash, expected_loader):
-        return False, "Вышла новая версия лаунчера. Скачайте актуальную сборку в кабинете."
-
-    msg = f"{loader_hash}:{hwid}:{nonce}:{client_pub}".encode("utf-8")
-    expected_mac = hmac.new(LAUNCHER_ATTEST_KEY, msg, hashlib.sha256).hexdigest()
-    if not secrets.compare_digest(attestation, expected_mac):
-        return False, "Недействительная подпись сессии лаунчера"
-
-    return True, ""
-
-
 def _store_session_pak(pak_token: str, session_key: bytes, hwid: str) -> None:
     now = time.time()
     _db("DELETE FROM session_paks WHERE created_at < ?", (now - _SESSION_PAK_TTL,))
@@ -150,9 +111,8 @@ def _get_base_pak_bytes() -> bytes:
         with open(local_path, "rb") as f:
             return f.read()
 
-    disk_mf = _load_disk_manifest()
     pak_url = os.environ.get("PAK_URL", "").strip() or DEFAULT_PAK_URL
-    expected_sha = os.environ.get("PAK_SHA256", "").strip().lower() or str(disk_mf.get("pakSha256") or "").lower()
+    expected_sha = os.environ.get("PAK_SHA256", "").strip().lower()
     cache_key = expected_sha if expected_sha else hashlib.sha256(pak_url.encode("utf-8")).hexdigest()[:16]
 
     with _BASE_PAK_CACHE_LOCK:
@@ -514,8 +474,8 @@ def get_user_by_token(token):
         return None
     token = _th(token)
     row = _db1("SELECT user_id,created_at,mfa_at,scope FROM tokens WHERE token=?", (token,))
-    if not row or row["scope"] in ("launcher", "launch_refresh"):
-        # токены лаунчера годятся только для проверки/перевыпуска сессии, не для API сайта
+    if not row or row["scope"] == "launcher":
+        # токен лаунчера годится только для проверки сессии, не для API
         return None
     try:
         born = calendar.timegm(time.strptime(row["created_at"][:19], "%Y-%m-%dT%H:%M:%S"))
@@ -602,36 +562,6 @@ def issue_check_token(user_id) -> str:
     _db("DELETE FROM tokens WHERE user_id=? AND scope='launcher'", (user_id,))
     _db("INSERT INTO tokens(token,user_id,created_at,scope) VALUES(?,?,?,'launcher')", (_th(raw), user_id, now_iso()))
     return raw
-
-
-def _issue_launch_refresh_token(user_id: int) -> str:
-    """Токен для автоматического перевыпуска крипто-сессии при повторном запуске игры без разлогина."""
-    raw = secrets.token_hex(32)
-    _db("DELETE FROM tokens WHERE user_id=? AND scope='launch_refresh'", (user_id,))
-    _db(
-        "INSERT INTO tokens(token,user_id,created_at,scope) VALUES(?,?,?,'launch_refresh')",
-        (_th(raw), user_id, now_iso()),
-    )
-    return raw
-
-
-def _get_user_by_launch_refresh(raw: str, hwid: str):
-    if not raw or len(raw) > 128 or not hwid:
-        return None
-    row = _db1("SELECT user_id, created_at FROM tokens WHERE token=? AND scope='launch_refresh'", (_th(raw),))
-    if not row:
-        return None
-    try:
-        born = calendar.timegm(time.strptime(row["created_at"][:19], "%Y-%m-%dT%H:%M:%S"))
-    except ValueError:
-        born = 0
-    if time.time() - born > 12 * 3600:
-        _db("DELETE FROM tokens WHERE token=?", (_th(raw),))
-        return None
-    u = get_user_by_id(row["user_id"])
-    if not u or u["banned"] or (u.get("hwid") or "").strip() != hwid:
-        return None
-    return u
 
 
 def fetch_cosmetics():
@@ -782,27 +712,16 @@ def _resolve_base_url(h=None) -> str:
 
 
 def _client_manifest(pak_token: str = "", base_url: str = "") -> dict:
-    disk_mf = _load_disk_manifest()
     resolved_base = (base_url or SITE_URL or f"http://127.0.0.1:{PORT}").rstrip("/")
     pak_url = (
         f"{resolved_base}/api/launcher/pak?token={pak_token}"
         if pak_token
         else (os.environ.get("PAK_URL", "").strip() or DEFAULT_PAK_URL)
     )
-    stub_sha = os.environ.get("STUB_SHA256", "").strip().lower() or str(disk_mf.get("stubSha256") or "").lower()
-    pak_sha = "" if pak_token else (os.environ.get("PAK_SHA256", "").strip().lower() or str(disk_mf.get("pakSha256") or "").lower())
-    dll_sha = os.environ.get("DLL_SHA256", "").strip().lower() or str(disk_mf.get("dllSha256") or "").lower()
-    jre_hashes = disk_mf.get("jreHashes") if isinstance(disk_mf.get("jreHashes"), dict) else {}
-
     return {
-        "stub_sha256": stub_sha,
-        "pak_sha256": pak_sha,
-        "dll_sha256": dll_sha,
-        "jre_hashes": {
-            "jvm_dll": os.environ.get("JRE_JVM_SHA256", "").strip().lower() or str(jre_hashes.get("jvm_dll") or "").lower(),
-            "java_dll": os.environ.get("JRE_JAVA_DLL_SHA256", "").strip().lower() or str(jre_hashes.get("java_dll") or "").lower(),
-            "modules": os.environ.get("JRE_MODULES_SHA256", "").strip().lower() or str(jre_hashes.get("modules") or "").lower(),
-        },
+        "stub_sha256": os.environ.get("STUB_SHA256", "").strip().lower(),
+        "pak_sha256": "" if pak_token else os.environ.get("PAK_SHA256", "").strip().lower(),
+        "dll_sha256": os.environ.get("DLL_SHA256", "").strip().lower(),
         "urls": {
             "archive": os.environ.get("ARCHIVE_URL", "").strip(),
             "stub": os.environ.get("STUB_URL", "").strip(),
@@ -888,10 +807,6 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
 
 @route("GET", "/api/launcher/pak")
 def launcher_session_pak(h, body, user):
-    if (h.headers.get("X-Snow-Client") or "").strip() != "1":
-        logger.warning("launcher_session_pak missing X-Snow-Client header: ip=%s", h.client_ip())
-        return h.json_out({"status": "error", "message": "Forbidden"}, 403)
-
     qs = urllib.parse.parse_qs(urlsplit(h.path).query)
     pak_token = (qs.get("token") or [""])[0].strip()
     logger.info("launcher_session_pak req: ip=%s token=%s...", h.client_ip(), pak_token[:12])
@@ -912,8 +827,6 @@ def launcher_session_pak(h, body, user):
         logger.warning("launcher_session_pak expired/used token: ip=%s token=%s...", h.client_ip(), pak_token[:12])
         return h.json_out({"status": "error", "message": "Токен пакета истёк или уже использован"}, 401)
 
-    _db("DELETE FROM session_paks WHERE token=?", (pak_token,))
-
     try:
         rekeyed_blob = _build_session_rekeyed_pak(base_raw, storage_key, sess["key"])
     except Exception as e:
@@ -929,65 +842,6 @@ def launcher_session_pak(h, body, user):
     h.send_header("Content-Length", str(len(rekeyed_blob)))
     h.end_headers()
     h.wfile.write(rekeyed_blob)
-
-
-@route("POST", "/api/launcher/refresh-session")
-def launcher_refresh_session(h, body, user):
-    if not isinstance(body, dict):
-        return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
-
-    hwid = str(body.get("hwid") or "").strip()
-    nonce = str(body.get("nonce") or "").strip().lower()
-    client_pub = str(body.get("client_pub") or "").strip()
-    refresh_tok = str(body.get("refresh_token") or "").strip()
-    check_tok = str(body.get("check_token") or "").strip()
-    logger.info("launcher_refresh_session req: ip=%s hwid=%s nonce=%s", h.client_ip(), hwid[:16], nonce[:8])
-
-    if not _is_valid_hwid(hwid) or not re.fullmatch(r"[0-9a-f]{32}", nonce):
-        return h.json_out({"status": "error", "message": "Некорректные параметры сессии"}, 400)
-    if not client_pub or len(client_pub) > 256:
-        return h.json_out({"status": "error", "message": "Отсутствует ключ сессии"}, 400)
-    if not _consume_nonce(nonce):
-        return h.json_out({"status": "error", "message": "Nonce уже использован"}, 401)
-
-    att_ok, att_err = _verify_launcher_attestation(h, body, hwid, nonce, client_pub)
-    if not att_ok:
-        return h.json_out({"status": "outdated" if "версия" in att_err else "error", "message": att_err}, 403)
-
-    u = _get_user_by_launch_refresh(refresh_tok, hwid)
-    if not u and check_tok and len(check_tok) <= 128:
-        row = _db1("SELECT user_id FROM tokens WHERE token=? AND scope='launcher'", (_th(check_tok),))
-        cand = get_user_by_id(row["user_id"]) if row else None
-        if cand and not cand["banned"] and (cand.get("hwid") or "").strip() == hwid:
-            u = cand
-
-    if not u:
-        return h.json_out({"status": "error", "message": "Сессия истекла, войдите заново"}, 401)
-    if not has_active_subscription(u):
-        return h.json_out({"status": "error", "message": "Нет активной подписки"}, 403)
-
-    if throttled("launch_cd:%s" % u["id"], 6, 30):
-        return h.json_out({"status": "error", "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
-    note_fail("launch_cd:%s" % u["id"])
-
-    try:
-        envelope_b64, session_verifier, session_vault_key = make_key_envelope(hwid, nonce, client_pub)
-    except ValueError:
-        return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
-
-    pak_token = secrets.token_hex(32)
-    _store_session_pak(pak_token, session_vault_key, hwid)
-    note_launch(u["id"])
-    manifest = _client_manifest(pak_token, _resolve_base_url(h))
-    logger.info("launcher_refresh_session ok: id=%s user=%s nonce=%s", u["id"], u["username"], nonce[:8])
-
-    return h.json_out({
-        "status": "ok",
-        "refresh_token": _issue_launch_refresh_token(u["id"]),
-        "key_envelope": envelope_b64,
-        "session_verifier": session_verifier,
-        **manifest,
-    })
 
 
 @route("POST", "/api/launcher/auth")
@@ -1013,11 +867,6 @@ def launcher_auth(h, body, user):
         return h.json_out({"status": "error", "message": "Отсутствует ключ сессии (обновите лаунчер)"}, 400)
     if not _consume_nonce(nonce):
         return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
-
-    att_ok, att_err = _verify_launcher_attestation(h, body, hwid, nonce, client_pub)
-    if not att_ok:
-        return h.json_out({"status": "outdated" if "версия" in att_err else "error", "message": att_err}, 403)
-
     if len(password) > MAX_PW or len(ident) > 254:
         return h.json_out({"status": "error", "message": "Неверный логин или пароль"}, 401)
 
@@ -1079,7 +928,6 @@ def launcher_auth(h, body, user):
         "role": u["role"],
         "avatar": launcher_avatar(u),
         "remember_token": remember_token,
-        "refresh_token": _issue_launch_refresh_token(u["id"]),
         "check_token": issue_check_token(u["id"]),
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
@@ -1103,19 +951,6 @@ def launcher_web_session(h, body, user):
     client_pub = str(body.get("client_pub") or body.get("clientPub") or "").strip()
     logger.info("launcher_web_session req: ip=%s hwid=%s nonce=%s", h.client_ip(), hwid[:16], nonce[:8])
 
-    if not _is_valid_hwid(hwid):
-        return h.json_out({"status": "error", "message": "Некорректный HWID устройства"}, 400)
-    if not re.fullmatch(r"[0-9a-f]{32}", nonce):
-        return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
-    if not client_pub or len(client_pub) > 256:
-        return h.json_out({"status": "error", "message": "Отсутствует ключ сессии (обновите лаунчер)"}, 400)
-    if not _consume_nonce(nonce):
-        return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
-
-    att_ok, att_err = _verify_launcher_attestation(h, body, hwid, nonce, client_pub)
-    if not att_ok:
-        return h.json_out({"status": "outdated" if "версия" in att_err else "error", "message": att_err}, 403)
-
     u = get_user_by_token(token)
     if u and u.get("_scope") != "loader":
         u = None
@@ -1124,6 +959,14 @@ def launcher_web_session(h, body, user):
     if not u:
         note_fail(k_ip)
         return h.json_out({"status": "error", "message": "Сессия сайта недействительна"}, 401)
+    if not _is_valid_hwid(hwid):
+        return h.json_out({"status": "error", "message": "Некорректный HWID устройства"}, 400)
+    if not re.fullmatch(r"[0-9a-f]{32}", nonce):
+        return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
+    if not client_pub or len(client_pub) > 256:
+        return h.json_out({"status": "error", "message": "Отсутствует ключ сессии (обновите лаунчер)"}, 400)
+    if not _consume_nonce(nonce):
+        return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
     if u["banned"]:
         return h.json_out({"status": "error", "message": "Аккаунт заблокирован"}, 403)
     if not has_active_subscription(u):
@@ -1174,7 +1017,6 @@ def launcher_web_session(h, body, user):
         "role": u["role"],
         "avatar": launcher_avatar(u),
         "remember_token": remember_token,
-        "refresh_token": _issue_launch_refresh_token(u["id"]),
         "check_token": issue_check_token(u["id"]),
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
@@ -1200,9 +1042,6 @@ def launcher_logout(h, body, user):
     check = str(body.get("check_token") or "").strip() if isinstance(body, dict) else ""
     if check and len(check) <= 128:
         _db("DELETE FROM tokens WHERE token=? AND scope='launcher'", (_th(check),))
-    refresh = str(body.get("refresh_token") or "").strip() if isinstance(body, dict) else ""
-    if refresh and len(refresh) <= 128:
-        _db("DELETE FROM tokens WHERE token=? AND scope='launch_refresh'", (_th(refresh),))
     raw = str(body.get("token") or "").strip() if isinstance(body, dict) else ""
     if raw and len(raw) <= 128:
         row = _db1("SELECT user_id FROM launcher_remember WHERE token=?", (_th(raw),))
