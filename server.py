@@ -741,6 +741,27 @@ def _is_valid_hwid(hwid: str) -> bool:
     return bool(re.fullmatch(r"[A-Za-z0-9_-]{8,128}", hwid))
 
 
+def _check_loader_hash(h, body: dict) -> bool:
+    expected = os.environ.get("LOADER_SHA256", "").strip().lower()
+    if not expected:
+        return True
+    actual = str(body.get("loader_hash") or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", actual) or not secrets.compare_digest(actual, expected):
+        logger.warning(
+            "launcher outdated loader_hash: ip=%s got=%s... expected=%s...",
+            h.client_ip(), actual[:12], expected[:12],
+        )
+        h.json_out(
+            {
+                "status": "outdated",
+                "message": "Текущая версия лаунчера устарела. Скачайте актуальную версию в личном кабинете.",
+            },
+            426,
+        )
+        return False
+    return True
+
+
 def _bind_or_verify_hwid(user_id: int, hwid: str) -> bool:
     bound = _db1(
         "UPDATE users SET hwid=?, hwid_bound_at=? WHERE id=? AND (hwid IS NULL OR hwid='') RETURNING hwid",
@@ -849,6 +870,8 @@ def launcher_session_pak(h, body, user):
 def launcher_auth(h, body, user):
     if not isinstance(body, dict):
         return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
+    if not _check_loader_hash(h, body):
+        return
 
     ident = str(body.get("username") or body.get("email") or "").strip()
     password = str(body.get("password") or "")
@@ -940,6 +963,8 @@ def launcher_auth(h, body, user):
 def launcher_web_session(h, body, user):
     if not isinstance(body, dict):
         return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
+    if not _check_loader_hash(h, body):
+        return
 
     k_ip = "lnc_ws:" + h.client_ip()
     if throttled(k_ip, 20, 900):
