@@ -39,12 +39,13 @@ MAX_UPLOAD = 3 * 1024 * 1024
 UPLOAD_PATHS = ("/api/profile/me/avatar", "/api/profile/me/cover")
 MIN_PW, MAX_PW = 8, 128
 LOADER_TTL = 300
+LAUNCHER_CHECK_TTL = 86400
 TERMS_VERSION = "2026-11-24"
 LOADER_ALLOWED = {
     ("GET", "/api/loader/download"),
 }
 
-DEFAULT_PAK_URL = "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/mixin-cache.bin"
+DEFAULT_PAK_URL = "[https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/mixin-cache.bin](https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/mixin-cache.bin)"
 
 LOG_DIR = os.path.join(ROOT, "logs")
 os.makedirs(LOG_DIR, exist_ok=True)
@@ -68,39 +69,39 @@ if not logger.handlers:
     logger.addHandler(_sh)
     logger.addHandler(_fh)
 
-_db_lock = threading.RLock()
-_pool = psycopg2.pool.ThreadedConnectionPool(1, 8, DATABASE_URL)
-_pool_sem = threading.BoundedSemaphore(8)
+_pool = psycopg2.pool.ThreadedConnectionPool(1, 16, DATABASE_URL)
+_pool_sem = threading.BoundedSemaphore(16)
 
-_USED_NONCES = {}
-_NONCE_LOCK = threading.Lock()
 _NONCE_TTL = 180
-
-_SESSION_PAK_TTL = 600
+_SESSION_PAK_TTL = 45
 
 _BASE_PAK_CACHE_LOCK = threading.Lock()
 _BASE_PAK_MEM_CACHE = {"key": None, "data": None}
 
 
-def _store_session_pak(pak_token: str, session_key: bytes, hwid: str) -> None:
+def _store_session_pak(pak_token: str, session_key: bytes, hwid: str, verifier: str) -> None:
     now = time.time()
     _db("DELETE FROM session_paks WHERE created_at < ?", (now - _SESSION_PAK_TTL,))
     _db(
-        "INSERT INTO session_paks(token, session_key, hwid, created_at) VALUES(?, ?, ?, ?)"
-        " ON CONFLICT (token) DO UPDATE SET session_key=EXCLUDED.session_key, hwid=EXCLUDED.hwid, created_at=EXCLUDED.created_at",
-        (pak_token, session_key.hex(), hwid, now),
+        "INSERT INTO session_paks(token, session_key, hwid, verifier, created_at) VALUES(?, ?, ?, ?, ?)"
+        " ON CONFLICT (token) DO UPDATE SET session_key=EXCLUDED.session_key, hwid=EXCLUDED.hwid, verifier=EXCLUDED.verifier, created_at=EXCLUDED.created_at",
+        (pak_token, session_key.hex(), hwid, verifier, now),
     )
 
 
 def _pop_session_pak(pak_token: str) -> dict | None:
     now = time.time()
-    row = _db1("SELECT session_key, hwid, created_at FROM session_paks WHERE token=?", (pak_token,))
-    if not row or (now - float(row["created_at"]) > _SESSION_PAK_TTL):
+    row = _db1(
+        "DELETE FROM session_paks WHERE token=? AND created_at >= ? RETURNING session_key, hwid, verifier, created_at",
+        (pak_token, now - _SESSION_PAK_TTL),
+    )
+    if not row:
         _db("DELETE FROM session_paks WHERE token=?", (pak_token,))
         return None
     return {
         "key": bytes.fromhex(row["session_key"]),
         "hwid": row["hwid"],
+        "verifier": row.get("verifier") or "",
         "ts": float(row["created_at"]),
     }
 
@@ -149,7 +150,7 @@ def _build_session_rekeyed_pak(raw: bytes, storage_key: bytes, session_key: byte
     if len(raw) < 12 or raw[:8] != b"SNOWENC2":
         raise ValueError("Invalid SNOWENC2 container header")
 
-    count = struct.unpack("<I", raw[8:12])[0]
+    count = struct.unpack("<I", raw)[0]
     pos = 12
     aes_storage = AESGCM(storage_key)
     aes_session = AESGCM(session_key)
@@ -220,18 +221,12 @@ def _build_session_rekeyed_pak(raw: bytes, storage_key: bytes, session_key: byte
 
 def _consume_nonce(nonce_hex: str) -> bool:
     now = time.time()
-    with _NONCE_LOCK:
-        expired = [k for k, ts in _USED_NONCES.items() if now - ts > _NONCE_TTL]
-        for k in expired:
-            del _USED_NONCES[k]
-        if nonce_hex in _USED_NONCES:
-            return False
-        if len(_USED_NONCES) > 50000:
-            oldest = sorted(_USED_NONCES.items(), key=lambda x: x[1])[:10000]
-            for k, _ in oldest:
-                del _USED_NONCES[k]
-        _USED_NONCES[nonce_hex] = now
-        return True
+    _db("DELETE FROM used_nonces WHERE expires_at < ?", (now,))
+    row = _db1(
+        "INSERT INTO used_nonces(nonce, expires_at) VALUES(?, ?) ON CONFLICT (nonce) DO NOTHING RETURNING nonce",
+        (nonce_hex, now + _NONCE_TTL),
+    )
+    return bool(row)
 
 
 def _validate_crypto_env():
@@ -242,6 +237,10 @@ def _validate_crypto_env():
         raw = b""
     if len(raw) != 32:
         raise RuntimeError("MOD_MASTER_KEY must be a 64-character hex string (32 bytes)")
+    if not os.environ.get("DLL_SHA256", "").strip():
+        logger.warning("DLL_SHA256 is not set — Release launchers will refuse to launch until DLL_SHA256 is configured")
+    if not os.environ.get("STUB_SHA256", "").strip():
+        logger.warning("STUB_SHA256 is not set — Release launchers will refuse to launch until STUB_SHA256 is configured")
 
 
 def _run(sql, params=(), want_rows=True):
@@ -475,7 +474,6 @@ def get_user_by_token(token):
     token = _th(token)
     row = _db1("SELECT user_id,created_at,mfa_at,scope FROM tokens WHERE token=?", (token,))
     if not row or row["scope"] == "launcher":
-        # токен лаунчера годится только для проверки сессии, не для API
         return None
     try:
         born = calendar.timegm(time.strptime(row["created_at"][:19], "%Y-%m-%dT%H:%M:%S"))
@@ -501,7 +499,6 @@ DEFAULT_AVATAR = "/static/ava.png"
 
 
 def launcher_avatar(u) -> str:
-    """Свой аватар, а если его нет или файл пропал, то стандартный."""
     rel = u.get("avatar") or ""
     if rel.startswith("/uploads/local/"):
         name = os.path.basename(rel)
@@ -522,7 +519,6 @@ def revoke_remember(user_id) -> None:
 
 
 def issue_remember(u, hwid: str, expires_at=None) -> str:
-    """Токен автовхода лаунчера. В базе хранится только его хэш."""
     _db("DELETE FROM launcher_remember WHERE expires_at<?", (time.time(),))
     raw = secrets.token_urlsafe(36)
     _db(
@@ -539,7 +535,6 @@ def get_user_by_remember(raw: str, hwid: str):
     if not row:
         return None
     if row["used"]:
-        # старый токен предъявлен повторно: возможно, его скопировали
         revoke_remember(row["user_id"])
         return None
     u = get_user_by_id(row["user_id"])
@@ -557,7 +552,6 @@ def get_user_by_remember(raw: str, hwid: str):
 
 
 def issue_check_token(user_id) -> str:
-    """Токен проверки сессии лаунчера. Удаляется вместе с остальными сессиями пользователя."""
     raw = secrets.token_hex(32)
     _db("DELETE FROM tokens WHERE user_id=? AND scope='launcher'", (user_id,))
     _db("INSERT INTO tokens(token,user_id,created_at,scope) VALUES(?,?,?,'launcher')", (_th(raw), user_id, now_iso()))
@@ -708,11 +702,11 @@ def _resolve_base_url(h=None) -> str:
         proto = (h.headers.get("X-Forwarded-Proto") or "https").strip()
         if host:
             return f"{proto}://{host}".rstrip("/")
-    return f"http://127.0.0.1:{PORT}"
+    return f"[http://127.0.0.1](http://127.0.0.1):{PORT}"
 
 
 def _client_manifest(pak_token: str = "", base_url: str = "") -> dict:
-    resolved_base = (base_url or SITE_URL or f"http://127.0.0.1:{PORT}").rstrip("/")
+    resolved_base = (base_url or SITE_URL or f"[http://127.0.0.1](http://127.0.0.1):{PORT}").rstrip("/")
     pak_url = (
         f"{resolved_base}/api/launcher/pak?token={pak_token}"
         if pak_token
@@ -799,12 +793,15 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
         serialization.PublicFormat.UncompressedPoint,
     )
 
+    expected_dll_sha = os.environ.get("DLL_SHA256", "").strip().lower()
+    hkdf_info = f"{hwid}:{expected_dll_sha}".encode("utf-8") if expected_dll_sha else hwid.encode("utf-8")
+
     shared_secret = server_priv_key.exchange(ec.ECDH(), client_pub_key)
     wrap_key = HKDF(
         algorithm=hashes.SHA256(),
         length=32,
         salt=nonce_hex.encode("utf-8"),
-        info=hwid.encode("utf-8"),
+        info=hkdf_info,
     ).derive(shared_secret)
 
     iv = os.urandom(12)
@@ -854,13 +851,25 @@ def launcher_session_pak(h, body, user):
         logger.exception("Failed to rekey SNOWENC2 pak: %s", e)
         return h.json_out({"status": "error", "message": f"Ошибка сборки сессионного контейнера: {e}"}, 500)
 
+    pak_sha256 = hashlib.sha256(rekeyed_blob).hexdigest()
+    pak_sig = ""
+    if sess.get("verifier"):
+        pak_sig = hmac.new(
+            sess["verifier"].encode("utf-8"),
+            pak_sha256.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+
     logger.info(
-        "launcher_session_pak ok: ip=%s token=%s... bytes=%d",
-        h.client_ip(), pak_token[:12], len(rekeyed_blob),
+        "launcher_session_pak ok: ip=%s token=%s... bytes=%d sha=%s...",
+        h.client_ip(), pak_token[:12], len(rekeyed_blob), pak_sha256[:12],
     )
     h.send_response(200)
     h.send_header("Content-Type", "application/octet-stream")
     h.send_header("Content-Length", str(len(rekeyed_blob)))
+    h.send_header("X-Pak-Sha256", pak_sha256)
+    if pak_sig:
+        h.send_header("X-Pak-Sig", pak_sig)
     h.end_headers()
     h.wfile.write(rekeyed_blob)
 
@@ -935,7 +944,7 @@ def launcher_auth(h, body, user):
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
     pak_token = secrets.token_hex(32)
-    _store_session_pak(pak_token, session_vault_key, hwid)
+    _store_session_pak(pak_token, session_vault_key, hwid, session_verifier)
 
     note_launch(u["id"])
     revoke_remember(u["id"])
@@ -1020,11 +1029,10 @@ def launcher_web_session(h, body, user):
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
     pak_token = secrets.token_hex(32)
-    _store_session_pak(pak_token, session_vault_key, hwid)
+    _store_session_pak(pak_token, session_vault_key, hwid, session_verifier)
 
     remember_token = ""
     if u["_scope"] == "remember":
-        # одноразовый: гасим старый и выдаём новый, общий срок не продлевается
         used = _db1("UPDATE launcher_remember SET used=1 WHERE token=? AND used=0 RETURNING token", (u["_token"],))
         if not used:
             return h.json_out({"status": "error", "message": "Войдите заново"}, 401)
@@ -1055,7 +1063,16 @@ def launcher_check(h, body, user):
     raw = str(body.get("token") or "").strip() if isinstance(body, dict) else ""
     row = None
     if raw and len(raw) <= 128:
-        row = _db1("SELECT user_id FROM tokens WHERE token=? AND scope='launcher'", (_th(raw),))
+        th = _th(raw)
+        row = _db1("SELECT user_id, created_at FROM tokens WHERE token=? AND scope='launcher'", (th,))
+        if row:
+            try:
+                born = calendar.timegm(time.strptime(row["created_at"][:19], "%Y-%m-%dT%H:%M:%S"))
+            except ValueError:
+                born = 0
+            if time.time() - born > LAUNCHER_CHECK_TTL:
+                _db("DELETE FROM tokens WHERE token=?", (th,))
+                row = None
     u = get_user_by_id(row["user_id"]) if row else None
     if not u or u["banned"] or not has_active_subscription(u):
         return h.json_out({"status": "revoked"}, 401)
@@ -1143,7 +1160,7 @@ def verify_turnstile(token: str, ip: str | None = None) -> bool:
     data = urllib.parse.urlencode(fields).encode("utf-8")
     try:
         req = urllib.request.Request(
-            "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+            "[https://challenges.cloudflare.com/turnstile/v0/siteverify](https://challenges.cloudflare.com/turnstile/v0/siteverify)",
             data=data,
             headers={"Content-Type": "application/x-www-form-urlencoded"},
         )
@@ -1440,12 +1457,11 @@ def save_upload(h, body, field):
             ext = ".jpg"
         elif data[:6] in (b"GIF87a", b"GIF89a"):
             ext = ".gif"
-        elif data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        elif data[:4] == b"RIFF" and data == b"WEBP":
             ext = ".webp"
         else:
             return None
         rel = "/uploads/local/%s_%s%s" % (field, secrets.token_hex(8), ext)
-        # храним в базе: диск на Render очищается при каждом деплое
         _db("INSERT INTO uploads(name,data) VALUES(?,?)", (os.path.basename(rel), psycopg2.Binary(data)))
         return rel
     return None
@@ -1699,7 +1715,7 @@ def creator_packs(h, body, user):
 
 
 CRYPTO_TOKEN = os.environ.get("CRYPTOBOT_TOKEN", "").strip()
-CRYPTO_API = os.environ.get("CRYPTOBOT_API", "https://pay.crypt.bot/api").rstrip("/")
+CRYPTO_API = os.environ.get("CRYPTOBOT_API", "[https://pay.crypt.bot/api](https://pay.crypt.bot/api)").rstrip("/")
 CRYPTO_ASSETS = {
     "cryptobot": "USDT,TON,BTC,ETH,LTC,TRX,USDC",
     "usdt": "USDT", "ton": "TON", "btc": "BTC", "eth": "ETH",
@@ -1823,13 +1839,12 @@ def payments_create(h, body, user):
 
 
 @route("POST", "/api/payments/webhook")
-def payments_webhook(h, body, user):
-    if not CRYPTO_TOKEN or not isinstance(body, dict):
+def payments_webhook(h, body, user, raw_body: bytes = b""):
+    if not CRYPTO_TOKEN or not isinstance(body, dict) or not raw_body:
         return h.json_out({"ok": False}, 400)
     sig = (h.headers.get("Crypto-Pay-API-Signature") or "").strip().lower()
     secret = hashlib.sha256(CRYPTO_TOKEN.encode("utf-8")).digest()
-    raw_check = json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    expected = hmac.new(secret, raw_check, hashlib.sha256).hexdigest()
+    expected = hmac.new(secret, raw_body, hashlib.sha256).hexdigest()
     if not sig or not secrets.compare_digest(sig, expected):
         return h.json_out({"ok": False}, 403)
     if body.get("update_type") == "invoice_paid":
@@ -2350,26 +2365,15 @@ def audit(user, action, detail=""):
     )
 
 
-_FAILS = {}
-_FAIL_LOCK = threading.Lock()
-
-
 def throttled(key, limit=10, window=900):
     now = time.time()
-    with _FAIL_LOCK:
-        arr = [t for t in _FAILS.get(key, []) if now - t < window]
-        if arr:
-            _FAILS[key] = arr
-        else:
-            _FAILS.pop(key, None)
-        return len(arr) >= limit
+    _db("DELETE FROM rate_limits WHERE ts < ?", (now - 3600,))
+    row = _db1("SELECT COUNT(*) AS cnt FROM rate_limits WHERE rkey=? AND ts >= ?", (key, now - window))
+    return int((row or {}).get("cnt") or 0) >= limit
 
 
 def note_fail(key):
-    with _FAIL_LOCK:
-        if len(_FAILS) > 20000:
-            _FAILS.clear()
-        _FAILS.setdefault(key, []).append(time.time())
+    _db("INSERT INTO rate_limits(rkey, ts) VALUES(?, ?)", (key, time.time()))
 
 
 @route("GET", "/api/admin/mfa/status")
@@ -2415,7 +2419,6 @@ def admin_mfa_verify(h, body, user):
     return h.json_out({"success": True})
 
 
-# ───────── совместимость с admin.js: 2FA (с резервными кодами), товары, покупки и т.д. ─────────
 def _bk_hash(code):
     return hashlib.sha256(re.sub(r"[\s-]", "", str(code or "")).lower().encode()).hexdigest()
 
@@ -2429,7 +2432,6 @@ def _bk_load(u):
 
 
 def _mfa_code_ok(u, code, consume=True):
-    """TOTP или резервный код. Резервный код одноразовый."""
     sec = u["totp_secret"] or ""
     if sec and totp_verify(sec, code):
         return True
@@ -2675,8 +2677,20 @@ def migrate_db():
             token TEXT PRIMARY KEY,
             session_key TEXT NOT NULL,
             hwid TEXT NOT NULL,
+            verifier TEXT NOT NULL DEFAULT '',
             created_at DOUBLE PRECISION NOT NULL
         );
+        ALTER TABLE session_paks ADD COLUMN IF NOT EXISTS verifier TEXT NOT NULL DEFAULT '';
+        CREATE TABLE IF NOT EXISTS used_nonces(
+            nonce TEXT PRIMARY KEY,
+            expires_at DOUBLE PRECISION NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS rate_limits(
+            id SERIAL PRIMARY KEY,
+            rkey TEXT NOT NULL,
+            ts DOUBLE PRECISION NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_rate_limits_rkey_ts ON rate_limits(rkey, ts);
         CREATE TABLE IF NOT EXISTS audit(
             id SERIAL PRIMARY KEY,
             ts TEXT NOT NULL,
@@ -2793,12 +2807,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://challenges.cloudflare.com; "
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-            "font-src 'self' https://fonts.gstatic.com; "
+            "script-src 'self' 'unsafe-inline' [https://static.cloudflareinsights.com](https://static.cloudflareinsights.com) [https://challenges.cloudflare.com](https://challenges.cloudflare.com); "
+            "style-src 'self' 'unsafe-inline' [https://fonts.googleapis.com](https://fonts.googleapis.com); "
+            "font-src 'self' [https://fonts.gstatic.com](https://fonts.gstatic.com); "
             "img-src 'self' data: https:; "
-            "connect-src 'self' https://cloudflareinsights.com https://challenges.cloudflare.com; "
-            "frame-src https://challenges.cloudflare.com; "
+            "connect-src 'self' [https://cloudflareinsights.com](https://cloudflareinsights.com) [https://challenges.cloudflare.com](https://challenges.cloudflare.com); "
+            "frame-src [https://challenges.cloudflare.com](https://challenges.cloudflare.com); "
             "frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
         )
         if self.headers.get("X-Forwarded-Proto") == "https":
@@ -2848,8 +2862,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.json_out({"message": "Слишком большой запрос"}, 413)
         raw_body = self.rfile.read(length) if length > 0 else b""
         if path.startswith("/api/"):
-            with _db_lock:
-                self._api(method, path, raw_body)
+            self._api(method, path, raw_body)
             return
         if method != "GET":
             self.send_error(405)
@@ -2869,6 +2882,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if user and user.get("_scope") == "loader" and (method, path) not in LOADER_ALLOWED:
             return self.json_out({"message": "Токен только для загрузки"}, 403)
         try:
+            if (method, path) == ("POST", "/api/payments/webhook"):
+                payments_webhook(self, body, user, raw_body)
+                return
             fn = ROUTES.get((method, path))
             if fn:
                 fn(self, body, user)
@@ -2950,7 +2966,7 @@ def main():
     migrate_db()
     os.chdir(ROOT)
     srv = Server(("0.0.0.0", PORT), Handler)
-    logger.info("SnowClient server started on http://0.0.0.0:%d (log=%s)", PORT, SERVER_LOG_PATH)
+    logger.info("SnowClient server started on [http://0.0.0.0](http://0.0.0.0):%d (log=%s)", PORT, SERVER_LOG_PATH)
     srv.serve_forever()
 
 

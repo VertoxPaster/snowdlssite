@@ -1,0 +1,33 @@
+/* Новый слой поверх style.css / cabinet.css. Чтобы откатить — убери подключение. */
+canvas.snowbg{position:fixed;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none}
+body{background:#000}
+.bg-base{background:#000!important}
+.smoke-canvas,.snow-canvas,.cab-snow,.bg-grid,.cursor-glow{display:none!important}
+.rest-bg{background:transparent!important}
+.cab-page,.doc-page,footer{position:relative;z-index:2}
+.divider{opacity:.35}
+
+.rd-glass,.z-stat-card,.doc-side,.doc-main,.cab-shell{
+  background:rgba(14,14,16,.55)!important;border:1px solid rgba(255,255,255,.12)!important;
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.z-stat-card{transition:transform .25s,border-color .25s}
+.z-stat-card:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.3)!important}
+
+.rd-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.rd-gallery img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:18px;border:1px solid rgba(255,255,255,.12);transition:transform .35s}
+.rd-gallery img:hover{transform:scale(1.03)}
+
+.rd-rating{display:grid;grid-template-columns:1fr 1fr;gap:48px;padding:48px;border-radius:26px}
+.rd-rating[hidden],.rd-empty[hidden]{display:none}
+.rd-cap{font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:#9a9aa2}
+.rd-big{font-size:5rem;line-height:1.1;font-weight:400;color:#fff;margin-top:12px}
+.rd-muted{color:#9a9aa2}
+.rd-cat{display:flex;justify-content:space-between;margin:0 0 8px;color:#d4d4da}
+.rd-bar{height:3px;background:rgba(255,255,255,.14);margin-bottom:24px}
+.rd-bar i{display:block;height:3px;background:#fff}
+.rd-quotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px;margin-top:40px}
+.rd-quotes figure{margin:0;padding-left:18px;border-left:1px solid rgba(255,255,255,.16);color:#c9c9cf;line-height:1.6}
+.rd-quotes figcaption{margin-top:12px;color:#85858d;font-size:.85rem}
+.rd-empty{padding:32px;border-radius:22px;color:#b4b4bc;text-align:center}
+.rd-empty a{color:#fff}
+@media(max-width:800px){.rd-rating{grid-template-columns:1fr;padding:24px;gap:28px}}

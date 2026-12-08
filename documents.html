@@ -41,10 +41,12 @@
     .doc-pane{display:none}.doc-pane.active{display:block}
     @media(max-width:860px){.doc-layout{grid-template-columns:1fr}.doc-side{position:static}.doc-page{padding-top:110px}}
   </style>
+  <link rel="stylesheet" href="redesign.css" />
 </head>
 <body class="ready">
 
 <div class="bg-base"></div>
+<canvas class="snowbg" aria-hidden="true"></canvas>
 <canvas class="cab-snow" id="cabSnow" aria-hidden="true"></canvas>
 
 <nav class="navbar scrolled" id="navbar">
@@ -181,5 +183,6 @@
   requestAnimationFrame(frame);
 })();
 </script>
+<script src="bg-waves.js"></script>
 </body>
 </html>

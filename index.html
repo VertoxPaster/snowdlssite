@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Caveat:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="redesign.css" />
 </head>
 <body class="ready">
 
@@ -16,6 +17,7 @@
 <div class="bg-base"></div>
 <canvas class="smoke-canvas" id="smokeCanvas" aria-hidden="true"></canvas>
 <canvas class="snow-canvas" id="snowCanvas" aria-hidden="true"></canvas>
+<canvas class="snowbg" aria-hidden="true"></canvas>
 <div class="bg-grid"></div>
 <div class="cursor-glow" id="cursorGlow"></div>
 <div class="scroll-progress" id="scrollProgress"></div>
@@ -174,6 +176,36 @@
 </section>
 
 <div class="divider"></div>
+
+<!-- ═════ СКРИНШОТЫ: положи static/shot1.jpg … shot4.jpg, пустые скрываются сами ═════ -->
+<section id="gallery">
+  <div class="container">
+    <div class="section-header"><div class="section-eyebrow">Скриншоты</div><h2 class="section-title">Как это выглядит</h2></div>
+    <div class="rd-gallery">
+      <img src="static/shot1.jpg" alt="Скриншот SnowClient 1" loading="lazy">
+      <img src="static/shot2.jpg" alt="Скриншот SnowClient 2" loading="lazy">
+      <img src="static/shot3.jpg" alt="Скриншот SnowClient 3" loading="lazy">
+      <img src="static/shot4.jpg" alt="Скриншот SnowClient 4" loading="lazy">
+    </div>
+  </div>
+</section>
+
+<!-- ═════ ОТЗЫВЫ: данные в reviews.js ═════ -->
+<section id="reviews">
+  <div class="container">
+    <div class="section-header"><div class="section-eyebrow">Отзывы</div><h2 class="section-title">Оценки игроков</h2></div>
+    <div class="rd-rating rd-glass" id="rdRating" hidden>
+      <div>
+        <div class="rd-cap" id="rdCount"></div>
+        <div class="rd-big" id="rdScore"></div>
+        <div class="rd-muted">средняя оценка из 5</div>
+      </div>
+      <div id="rdCats"></div>
+    </div>
+    <div class="rd-quotes" id="rdQuotes"></div>
+    <div class="rd-empty rd-glass" id="rdEmpty">Отзывов пока нет. Купил клиент? <a id="rdWrite" href="https://discord.gg/7pJcgXMPKj" target="_blank" rel="noopener">Напиши первым в Discord</a>.</div>
+  </div>
+</section>
 
 <!-- ═════ PRICING ═════ -->
 <section id="pricing">
@@ -380,6 +412,8 @@
 <script src="script.js"></script>
 <script src="client-auth.js"></script>
 <script src="icons.js"></script>
+<script src="bg-waves.js"></script>
+<script src="reviews.js"></script>
 <script>
   // Синхронизация заголовка модалки при переключении вкладок Вход / Регистрация
   document.getElementById('tabLogin')?.addEventListener('click', () => {
