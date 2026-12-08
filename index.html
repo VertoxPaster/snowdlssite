@@ -101,10 +101,10 @@
     <div class="section-header reveal">
       <div class="section-eyebrow">Статистика</div>
       <h2 class="section-title">Активность сети</h2>
-      <p class="section-subtitle">Данные из нашей базы.</p>
+      <p class="section-subtitle">Аккаунты и запуски клиента — живые цифры из нашей базы.</p>
     </div>
 
-    <div class="z-stats-top reveal">
+    <div class="z-stats-top reveal" id="liveStats">
       <div class="z-stat-card glass spot">
         <div class="z-stat-ico">
           <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill="currentColor" d="m3.756 14.75l.127.076l7.182 3.796a2.1 2.1 0 0 0 1.869 0l7.182-3.796l.127-.076c.219.18.292.21.444.452c.485.77.176 1.677-.571 2.124l-7.182 3.796l-.363.149c-.517.154-1.025.076-1.506-.149l-7.182-3.796c-.747-.447-1.055-1.354-.571-2.124c.151-.242.225-.272.444-.452m-.001-3.999l.128.077l7.182 3.796a2.1 2.1 0 0 0 1.869 0l7.182-3.796l.128-.077c.219.18.292.21.444.452c.484.77.175 1.676-.572 2.123l-7.182 3.797l-.363.149c-.517.154-1.025.076-1.506-.149l-7.182-3.797c-.747-.447-1.055-1.353-.572-2.123c.152-.242.225-.272.444-.452m8.437-8.095c.297.029.473.097.742.222l7.183 3.796c1.064.634 1.064 2.019 0 2.652l-7.183 3.797a2.1 2.1 0 0 1-1.869 0L3.883 9.326c-.203-.121-.326-.205-.475-.391c-.61-.762-.325-1.784.475-2.261l7.182-3.796c.362-.169.725-.261 1.127-.222"/></svg>
@@ -177,15 +177,17 @@
 
 <div class="divider"></div>
 
-<!-- ═════ СКРИНШОТЫ: положи static/shot1.jpg … shot4.jpg, пустые скрываются сами ═════ -->
-<section id="gallery">
+<!-- ═════ СКРИНШОТЫ: положи static/shot1.jpg … shot6.jpg, пустые скрываются сами ═════ -->
+<section id="gallerySec">
   <div class="container">
     <div class="section-header"><div class="section-eyebrow">Скриншоты</div><h2 class="section-title">Как это выглядит</h2></div>
-    <div class="rd-gallery">
-      <img src="static/shot1.jpg" alt="Скриншот SnowClient 1" loading="lazy">
+    <div class="rd-gallery" id="gallery">
+      <img class="rd-wide" src="static/shot1.jpg" alt="Скриншот SnowClient 1" loading="lazy">
       <img src="static/shot2.jpg" alt="Скриншот SnowClient 2" loading="lazy">
       <img src="static/shot3.jpg" alt="Скриншот SnowClient 3" loading="lazy">
       <img src="static/shot4.jpg" alt="Скриншот SnowClient 4" loading="lazy">
+      <img src="static/shot5.jpg" alt="Скриншот SnowClient 5" loading="lazy">
+      <img src="static/shot6.jpg" alt="Скриншот SnowClient 6" loading="lazy">
     </div>
   </div>
 </section>
@@ -193,14 +195,16 @@
 <!-- ═════ ОТЗЫВЫ: данные в reviews.js ═════ -->
 <section id="reviews">
   <div class="container">
-    <div class="section-header"><div class="section-eyebrow">Отзывы</div><h2 class="section-title">Оценки игроков</h2></div>
-    <div class="rd-rating rd-glass" id="rdRating" hidden>
+    <div class="section-header reveal"><div class="section-eyebrow">Отзывы</div><h2 class="section-title">Оценки игроков</h2></div>
+    <div class="rd-rating rd-glass reveal" id="rdRating" hidden>
       <div>
         <div class="rd-cap" id="rdCount"></div>
         <div class="rd-big" id="rdScore"></div>
-        <div class="rd-muted">средняя оценка из 5</div>
+        <div class="rd-muted">Уровень удовлетворённости</div>
+        <div class="rd-stars-row"><b id="rdWord"></b><span class="rd-stars"><i id="rdStars"></i></span></div>
+        <div class="rd-mini"><div><b id="rdHappy">0</b><span>Довольных клиентов</span></div><div><b id="rdTotal">0</b><span>Отзывов</span></div></div>
       </div>
-      <div id="rdCats"></div>
+      <div><div class="rd-cap">Оценки по категориям</div><div id="rdCats" style="margin-top:28px"></div></div>
     </div>
     <div class="rd-quotes" id="rdQuotes"></div>
     <div class="rd-empty rd-glass" id="rdEmpty">Отзывов пока нет. Купил клиент? <a id="rdWrite" href="https://discord.gg/7pJcgXMPKj" target="_blank" rel="noopener">Напиши первым в Discord</a>.</div>
