@@ -82,6 +82,49 @@ _BASE_PAK_CACHE_LOCK = threading.Lock()
 _BASE_PAK_MEM_CACHE = {"key": None, "data": None}
 
 
+def _rotl64(v: int, s: int) -> int:
+    s &= 63
+    v &= 0xFFFFFFFFFFFFFFFF
+    return (((v << s) | (v >> (64 - s))) & 0xFFFFFFFFFFFFFFFF) if s else v
+
+
+def compute_code_binding_vm_digest(combined_hashes_64: bytes) -> int:
+    """1-в-1 повторяет vmp::ComputeCodeBindingVmDigest из vm_protect.h."""
+    if len(combined_hashes_64) != 64:
+        raise ValueError("combined_hashes_64 must be 64 bytes")
+    r1 = 0x9E3779B97F4A7C15
+    r2 = 0xCBF29CE484222325
+    for idx in range(64):
+        b = combined_hashes_64[idx]
+        r2 = ((r2 ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+        x = _rotl64(r2 ^ idx, 13)
+        r2 = (x + r1) & 0xFFFFFFFFFFFFFFFF
+        prod = (r2 * r1) & 0xFFFFFFFFFFFFFFFF
+        r2 = (prod ^ (prod >> 32)) & 0xFFFFFFFFFFFFFFFF
+    return (r2 ^ r1) & 0xFFFFFFFFFFFFFFFF
+
+
+def _get_code_binding_bytes() -> tuple[bytes, bytes, bytes]:
+    dll_code_hex = os.environ.get("DLL_CODE_SHA256", "").strip().lower()
+    jvm_hex = os.environ.get("JVM_SHA256", "").strip().lower()
+    if len(dll_code_hex) != 64:
+        raise RuntimeError("DLL_CODE_SHA256 must be set to a 64-hex-char SHA-256 string")
+    if len(jvm_hex) != 64:
+        raise RuntimeError("JVM_SHA256 must be set to a 64-hex-char SHA-256 string")
+    dll_code_b = bytes.fromhex(dll_code_hex)
+    jvm_b = bytes.fromhex(jvm_hex)
+    vm_digest = compute_code_binding_vm_digest(dll_code_b + jvm_b)
+    return dll_code_b, jvm_b, struct.pack("<Q", vm_digest)
+
+
+def _check_loader_hash(body: dict) -> bool:
+    expected = os.environ.get("LOADER_SHA256", "").strip().lower()
+    if not expected:
+        return True
+    got = str(body.get("loader_hash") or body.get("loaderHash") or "").strip().lower()
+    return bool(got) and secrets.compare_digest(got, expected)
+
+
 def _store_session_pak(pak_token: str, session_key: bytes, hwid: str) -> None:
     now = time.time()
     _db("DELETE FROM session_paks WHERE created_at < ?", (now - _SESSION_PAK_TTL,))
@@ -242,6 +285,14 @@ def _validate_crypto_env():
         raw = b""
     if len(raw) != 32:
         raise RuntimeError("MOD_MASTER_KEY must be a 64-character hex string (32 bytes)")
+
+    dll_code = os.environ.get("DLL_CODE_SHA256", "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", dll_code):
+        logger.warning("DLL_CODE_SHA256 is not set or invalid (must be 64 hex chars from packer.py)")
+
+    jvm_sha = os.environ.get("JVM_SHA256", "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", jvm_sha):
+        logger.warning("JVM_SHA256 is not set or invalid (must be 64 hex chars from packer.py)")
 
 
 def _run(sql, params=(), want_rows=True):
@@ -654,6 +705,7 @@ def _client_manifest(pak_token: str = "", base_url: str = "") -> dict:
         "stub_sha256": os.environ.get("STUB_SHA256", "").strip().lower(),
         "pak_sha256": "" if pak_token else os.environ.get("PAK_SHA256", "").strip().lower(),
         "dll_sha256": os.environ.get("DLL_SHA256", "").strip().lower(),
+        "jvm_sha256": os.environ.get("JVM_SHA256", "").strip().lower(),
         "urls": {
             "archive": os.environ.get("ARCHIVE_URL", "").strip(),
             "stub": os.environ.get("STUB_URL", "").strip(),
@@ -710,12 +762,15 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
         serialization.PublicFormat.UncompressedPoint,
     )
 
+    dll_code_b, jvm_b, vm_digest_le = _get_code_binding_bytes()
+    hkdf_info = hwid.encode("utf-8") + dll_code_b + jvm_b + vm_digest_le
+
     shared_secret = server_priv_key.exchange(ec.ECDH(), client_pub_key)
     wrap_key = HKDF(
         algorithm=hashes.SHA256(),
         length=32,
         salt=nonce_hex.encode("utf-8"),
-        info=hwid.encode("utf-8"),
+        info=hkdf_info,
     ).derive(shared_secret)
 
     iv = os.urandom(12)
@@ -781,6 +836,12 @@ def launcher_session_pak(h, body, user):
 def launcher_auth(h, body, user):
     if not isinstance(body, dict):
         return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
+
+    if not _check_loader_hash(body):
+        return h.json_out(
+            {"status": "outdated", "message": "Текущая версия лаунчера устарела. Скачайте актуальную версию в личном кабинете."},
+            426,
+        )
 
     ident = str(body.get("username") or body.get("email") or "").strip()
     password = str(body.get("password") or "")
@@ -867,6 +928,12 @@ def launcher_auth(h, body, user):
 def launcher_web_session(h, body, user):
     if not isinstance(body, dict):
         return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
+
+    if not _check_loader_hash(body):
+        return h.json_out(
+            {"status": "outdated", "message": "Текущая версия лаунчера устарела. Скачайте актуальную версию в личном кабинете."},
+            426,
+        )
 
     k_ip = "lnc_ws:" + h.client_ip()
     if throttled(k_ip, 20, 900):
@@ -2276,7 +2343,6 @@ def admin_mfa_verify(h, body, user):
     return h.json_out({"success": True})
 
 
-# ───────── совместимость с admin.js: 2FA (с резервными кодами), товары, покупки и т.д. ─────────
 def _bk_hash(code):
     return hashlib.sha256(re.sub(r"[\s-]", "", str(code or "")).lower().encode()).hexdigest()
 
