@@ -39,6 +39,7 @@ MAX_UPLOAD = 3 * 1024 * 1024
 UPLOAD_PATHS = ("/api/profile/me/avatar", "/api/profile/me/cover")
 MIN_PW, MAX_PW = 8, 128
 TURNSTILE_SECRET = os.environ.get("TURNSTILE_SECRET", "").strip()
+_ROOT_STATIC_EXT = {".js", ".css", ".html", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".woff2"}
 
 
 def verify_turnstile(token, ip=None) -> bool:
@@ -974,7 +975,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._serve_file("index.html", cache="no-cache")
                 return
             if path in ("/cabinet", "/cabinet/"):
-                self._serve_file("cabinet/index.html", cache="no-cache")
+                if os.path.isfile(os.path.join(ROOT, "cabinet", "index.html")):
+                    self._serve_file("cabinet/index.html", cache="no-cache")
+                else:
+                    self._serve_file("cabinet.html", cache="no-cache")
+                return
+            if path in ("/admin", "/admin/"):
+                self._serve_file("admin.html", cache="no-cache")
                 return
             if path in ("/terms", "/privacy"):
                 self._serve_file(path.lstrip("/") + ".html", cache="no-cache")
@@ -1213,6 +1220,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 except Exception as exc:
                     logger.error("Failed to build session pak: %s", exc, exc_info=True)
                     self._err(502, "Failed to prepare session resources")
+                return
+
+            # статика из корня проекта (config.js, admin.js, script.js, css, картинки)
+            if (re.fullmatch(r"/[A-Za-z0-9_.-]+", path) and not path.startswith("/.")
+                    and os.path.splitext(path)[1].lower() in _ROOT_STATIC_EXT):
+                self._serve_file(path, cache="no-cache")
                 return
 
             self._err(404, "Not found")
