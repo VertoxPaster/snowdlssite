@@ -1,0 +1,62 @@
+/* Слой «liquid glass». Подключать ПОСЛЕ redesign.css */
+:root{--font:'Golos Text',system-ui,sans-serif;--serif:'Cormorant Garamond',Georgia,serif}
+body{font-family:var(--font);background:#000}
+
+/* заголовки */
+.section-title,.showcase-title,.ap-title,.footer-big,.lg-h1,.lg-card h3{
+  font-family:var(--serif)!important;font-style:italic;font-weight:500!important;color:#fff;letter-spacing:-.025em!important}
+.section-title{font-size:clamp(2.6rem,5.5vw,4.4rem)}
+
+/* стекло */
+.lg,.nav-pill::before,.z-stat-card,.pricing-card,.rd-rating,.rd-empty,#heroBtnPrices{
+  background:rgba(255,255,255,.01)!important;border:0!important;
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.1)!important;
+  -webkit-backdrop-filter:blur(4px)!important;backdrop-filter:blur(4px)!important}
+.lg,.z-stat-card,.pricing-card,.rd-rating,.rd-empty{position:relative;overflow:hidden}
+.lg::before,.nav-pill::before,.z-stat-card::before,.pricing-card::before,.rd-rating::before,.rd-empty::before,#heroBtnPrices::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1.4px;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,.15) 20%,transparent 40%,transparent 60%,rgba(255,255,255,.15) 80%,rgba(255,255,255,.45))!important;
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude}
+.nav-pill::before{z-index:-1}
+
+/* кнопки */
+.btn{border-radius:99px!important}
+#heroBtnPrices.btn{position:relative;color:#fff!important;
+  -webkit-backdrop-filter:blur(50px)!important;backdrop-filter:blur(50px)!important}
+.pricing-card .btn-primary,.pay-btn-continue,#cabKeyBtn{background:#fff!important;color:#000!important}
+.pay-btn-continue .spinner,#cabKeyBtn .spinner{border-color:rgba(0,0,0,.25);border-top-color:#000}
+.pay-plan-tab.active{background:#fff!important;color:#000!important}
+
+/* первый экран с видео */
+.top-bg{background:#000!important}
+.top-bg::before{display:none}
+#hero{overflow:hidden}
+#hero .hero{min-height:100vh;justify-content:center}
+.lg-video{position:absolute;z-index:0;object-fit:cover;pointer-events:none;opacity:0}
+.lg-video-hero{left:50%;top:0;width:120%;height:120%;transform:translateX(-50%);object-position:top;
+  -webkit-mask-image:linear-gradient(#000 60%,transparent 83%);mask-image:linear-gradient(#000 60%,transparent 83%)}
+.hero-fabric{padding:7px 16px;border-radius:99px;letter-spacing:.1em}
+.lg-h1{display:flex;flex-wrap:wrap;justify-content:center;column-gap:.25em;max-width:760px;
+  font-size:clamp(3.6rem,9vw,6.6rem)!important;line-height:.9!important}
+.lg-word{display:inline-block;animation:lgWord .7s ease-out both}
+@keyframes lgWord{
+  0%{opacity:0;filter:blur(10px);transform:translateY(50px)}
+  50%{opacity:.5;filter:blur(5px);transform:translateY(-5px)}
+  100%{opacity:1;filter:blur(0);transform:none}}
+.lg-sub{max-width:560px;margin-top:14px;color:#fff;font-weight:300;line-height:1.5;animation:riseIn .9s .5s both}
+
+/* блок возможностей */
+#capabilities{min-height:100vh;overflow:hidden;display:flex;align-items:flex-end;padding:96px 0 56px}
+.lg-video-cap{inset:0;width:100%;height:100%;
+  -webkit-mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent)}
+#capabilities .container{width:100%}
+.lg-kicker{color:rgba(255,255,255,.8);margin-bottom:16px}
+.lg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:64px}
+.lg-card{min-height:340px;padding:24px;border-radius:20px;display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+.lg-tags{display:flex;flex-wrap:wrap;gap:6px}
+.lg-tags span{padding:5px 12px;border-radius:99px;font-size:.72rem;color:#fff}
+.lg-card h3{font-size:2.3rem;line-height:1}
+.lg-card p{margin-top:12px;font-weight:300;font-size:.9rem;line-height:1.5;color:rgba(255,255,255,.9)}
+@media(max-width:800px){.lg-grid{grid-template-columns:1fr}.lg-card{min-height:240px}}
+@media(prefers-reduced-motion:reduce){.lg-video{display:none}.lg-word,.lg-sub{animation:none}}

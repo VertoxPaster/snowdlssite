@@ -10,6 +10,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Caveat:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="redesign.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Golos+Text:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="liquid.css" />
 </head>
 <body class="ready">
 
@@ -150,12 +152,9 @@
       <img src="static/dragon.png" alt="" loading="lazy" decoding="async" />
     </div>
     <div class="showcase-text reveal">
-      <div class="showcase-eyebrow">
-        <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M20.71 4.63l-1.34-1.34a1 1 0 0 0-1.41 0L9 12.25 11.75 15l8.96-8.96a1 1 0 0 0 0-1.41M7 14a3 3 0 0 0-3 3c0 1.31-1.16 2-2 2c.92 1.22 2.5 2 4 2a4 4 0 0 0 4-4a3 3 0 0 0-3-3"/></svg>
-        <span id="scEyebrow">Подробнее об интерфейсе</span>
-      </div>
-      <h2 class="showcase-title" id="scTitle">Настройки там, где они нужны.</h2>
-      <p class="showcase-sub" id="scSub">Листайте модули, меняйте параметры и переключайтесь между режимами отображения в одном меню.</p>
+      <div class="showcase-eyebrow" hidden><span id="scEyebrow"></span></div>
+      <h2 class="showcase-title" id="scTitle">Всё управление под рукой.</h2>
+      <p class="showcase-sub" id="scSub">Одно меню для всех модулей: включайте нужное и настраивайте под себя за пару кликов.</p>
       <div class="showcase-updates" id="scUpdates">Обновления и превью</div>
       <div class="showcase-social">
         <a id="scDiscord" href="#" target="_blank" rel="noopener" aria-label="Discord">
@@ -418,6 +417,7 @@
 <script src="icons.js"></script>
 <script src="bg-waves.js"></script>
 <script src="reviews.js"></script>
+<script src="liquid.js"></script>
 <script>
   // Синхронизация заголовка модалки при переключении вкладок Вход / Регистрация
   document.getElementById('tabLogin')?.addEventListener('click', () => {
