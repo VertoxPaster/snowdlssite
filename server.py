@@ -364,6 +364,16 @@ def init_db():
         );
         """
     )
+    for _sql in (
+        "ALTER TABLE tokens ADD COLUMN IF NOT EXISTS scope TEXT NOT NULL DEFAULT 'web'",
+        "ALTER TABLE tokens ADD COLUMN IF NOT EXISTS mfa_at DOUBLE PRECISION NOT NULL DEFAULT 0",
+        "ALTER TABLE tokens ALTER COLUMN scope SET DEFAULT 'web'",
+        "UPDATE tokens SET scope='web' WHERE scope IS NULL OR scope=''",
+    ):
+        try:
+            _run(_sql, (), False)
+        except Exception:
+            logger.warning("tokens migration skipped: %s", _sql, exc_info=True)
 
 
 def _pbkdf2(pw, salt, it):
@@ -1324,7 +1334,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         _db("UPDATE users SET referred_by=? WHERE id=?", (owner["id"], u["id"]))
                         _db("UPDATE users SET ref_uses=ref_uses+1 WHERE id=?", (owner["id"],))
                 tok = secrets.token_hex(32)
-                _db("INSERT INTO tokens(token,user_id,created_at) VALUES(?,?,?)", (_th(tok), u["id"], now_iso()))
+                _db("INSERT INTO tokens(token,user_id,created_at,scope) VALUES(?,?,?,'web')", (_th(tok), u["id"], now_iso()))
                 cookie = f"snow_session={tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age={TOKEN_TTL}"
                 self._json(201, {"token": tok, "user": user_json(u)}, {"Set-Cookie": cookie})
                 return
@@ -1350,7 +1360,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     self._err(403, f"Account banned: {u['ban_reason'] or 'violation'}")
                     return
                 tok = secrets.token_hex(32)
-                _db("INSERT INTO tokens(token,user_id,created_at) VALUES(?,?,?)", (_th(tok), u["id"], now_iso()))
+                _db("INSERT INTO tokens(token,user_id,created_at,scope) VALUES(?,?,?,'web')", (_th(tok), u["id"], now_iso()))
                 cookie = f"snow_session={tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age={TOKEN_TTL}"
                 self._json(200, {"token": tok, "user": user_json(u)}, {"Set-Cookie": cookie})
                 return
