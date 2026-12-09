@@ -38,26 +38,6 @@ MAX_JSON = 64 * 1024
 MAX_UPLOAD = 3 * 1024 * 1024
 UPLOAD_PATHS = ("/api/profile/me/avatar", "/api/profile/me/cover")
 MIN_PW, MAX_PW = 8, 128
-TURNSTILE_SECRET = os.environ.get("TURNSTILE_SECRET", "").strip()
-_ROOT_STATIC_EXT = {".js", ".css", ".html", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".woff2"}
-
-
-def verify_turnstile(token, ip=None) -> bool:
-    """Проверка токена Cloudflare Turnstile. Токен одноразовый."""
-    if not token or not isinstance(token, str) or len(token) > 2048:
-        return False
-    fields = {"secret": TURNSTILE_SECRET, "response": token}
-    if ip:
-        fields["remoteip"] = ip
-    data = urllib.parse.urlencode(fields).encode()
-    try:
-        req = urllib.request.Request(
-            "https://challenges.cloudflare.com/turnstile/v0/siteverify", data=data, method="POST")
-        with urllib.request.urlopen(req, timeout=8) as r:
-            return json.load(r).get("success") is True
-    except Exception:
-        logger.warning("turnstile siteverify failed", exc_info=True)
-        return False
 LOADER_TTL = 300
 LAUNCHER_CHECK_TTL = 86400
 TERMS_VERSION = "2026-11-24"
@@ -65,7 +45,7 @@ LOADER_ALLOWED = {
     ("GET", "/api/loader/download"),
 }
 
-DEFAULT_PAK_URL = "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/mixin-cache.bin"
+DEFAULT_PAK_URL = "[https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/mixin-cache.bin](https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/mixin-cache.bin)"
 
 LOG_DIR = os.path.join(ROOT, "logs")
 os.makedirs(LOG_DIR, exist_ok=True)
@@ -170,7 +150,7 @@ def _build_session_rekeyed_pak(raw: bytes, storage_key: bytes, session_key: byte
     if len(raw) < 12 or raw[:8] != b"SNOWENC2":
         raise ValueError("Invalid SNOWENC2 container header")
 
-    count = struct.unpack("<I", raw[8:12])[0]
+    count = struct.unpack("<I", raw)[0]
     pos = 12
     aes_storage = AESGCM(storage_key)
     aes_session = AESGCM(session_key)
@@ -259,14 +239,8 @@ def _validate_crypto_env():
         raise RuntimeError("MOD_MASTER_KEY must be a 64-character hex string (32 bytes)")
     if not os.environ.get("DLL_SHA256", "").strip():
         logger.warning("DLL_SHA256 is not set — Release launchers will refuse to launch until DLL_SHA256 is configured")
-    if not os.environ.get("DLL_CODE_SHA256", "").strip():
-        logger.warning("DLL_CODE_SHA256 is not set — VM code binding will use fallback")
-    if not os.environ.get("JVM_SHA256", "").strip():
-        logger.warning("JVM_SHA256 is not set — jvm.dll integrity pinning will use fallback")
     if not os.environ.get("STUB_SHA256", "").strip():
         logger.warning("STUB_SHA256 is not set — Release launchers will refuse to launch until STUB_SHA256 is configured")
-    if not TURNSTILE_SECRET:
-        logger.warning("TURNSTILE_SECRET is not set — captcha is NOT verified on login/register")
 
 
 def _run(sql, params=(), want_rows=True):
@@ -364,16 +338,6 @@ def init_db():
         );
         """
     )
-    for _sql in (
-        "ALTER TABLE tokens ADD COLUMN IF NOT EXISTS scope TEXT NOT NULL DEFAULT 'web'",
-        "ALTER TABLE tokens ADD COLUMN IF NOT EXISTS mfa_at DOUBLE PRECISION NOT NULL DEFAULT 0",
-        "ALTER TABLE tokens ALTER COLUMN scope SET DEFAULT 'web'",
-        "UPDATE tokens SET scope='web' WHERE scope IS NULL OR scope=''",
-    ):
-        try:
-            _run(_sql, (), False)
-        except Exception:
-            logger.warning("tokens migration skipped: %s", _sql, exc_info=True)
 
 
 def _pbkdf2(pw, salt, it):
@@ -594,71 +558,245 @@ def issue_check_token(user_id) -> str:
     return raw
 
 
-def check_launcher_token(raw: str) -> bool:
-    if not raw or len(raw) > 128:
-        return False
-    row = _db1("SELECT user_id,created_at FROM tokens WHERE token=? AND scope='launcher'", (_th(raw),))
-    if not row:
-        return False
+def fetch_cosmetics():
+    return _cosmetics_cache["data"] or []
+
+
+def fetch_products():
+    return [
+        {"id": 1, "slug": "month",    "title": "SnowClient — 30 Дней",   "price": 180, "duration": 30},
+        {"id": 2, "slug": "3months",  "title": "SnowClient — 3 Месяца",  "price": 340, "duration": 90, "hidden": True},
+        {"id": 3, "slug": "6months",  "title": "SnowClient — 6 Месяцев", "price": 570, "duration": 180},
+        {"id": 4, "slug": "lifetime", "title": "SnowClient — Навсегда",  "price": 800, "duration": None},
+        {"id": 5, "slug": "hwid",     "title": "Сброс HWID",             "price": 149, "duration": None, "type": "hwid_reset"},
+    ]
+
+
+def find_product(pid):
+    if isinstance(pid, str):
+        s = pid.strip().lower()
+        for p in fetch_products():
+            if p.get("slug") == s:
+                return p
     try:
-        born = calendar.timegm(time.strptime(row["created_at"][:19], "%Y-%m-%dT%H:%M:%S"))
-    except ValueError:
-        born = 0
-    if time.time() - born > LAUNCHER_CHECK_TTL:
-        _db("DELETE FROM tokens WHERE token=?", (_th(raw),))
+        num_id = int(pid or 0)
+    except (TypeError, ValueError):
+        return None
+    for p in fetch_products():
+        if int(p.get("id") or 0) == num_id:
+            return p
+    return None
+
+
+def find_cosmetic(cid):
+    try:
+        cid = int(cid or 0)
+    except (TypeError, ValueError):
+        return None
+    for c in fetch_cosmetics():
+        if int(c.get("id") or 0) == cid:
+            return c
+    return None
+
+
+EXPIRED_TS = "1970-01-01T00:00:00.000Z"
+
+
+def is_hwid_reset(product):
+    return (product or {}).get("type") == "hwid_reset"
+
+
+def reset_user_hwid(user_id):
+    _db("UPDATE users SET hwid='', hwid_bound_at='' WHERE id=?", (user_id,))
+
+
+def grant_product(user_id, product, source):
+    if is_hwid_reset(product):
+        reset_user_hwid(user_id)
+        _db(
+            "INSERT INTO purchases(user_id,product_id,title,price,source,purchased_at,expires_at)"
+            " VALUES(?,?,?,?,?,?,?)",
+            (
+                user_id, int(product.get("id") or 0), product.get("title") or "Сброс HWID",
+                float(product.get("price") or 0), source, now_iso(), EXPIRED_TS,
+            ),
+        )
+        return
+    title = (product or {}).get("title") or "Подписка SnowClient"
+    price = float((product or {}).get("price") or 0)
+    duration = (product or {}).get("duration")
+    expires = None
+    if duration:
+        base_ts = time.time()
+        active_row = _db1(
+            "SELECT expires_at FROM purchases WHERE user_id=? AND expires_at > ? ORDER BY expires_at DESC LIMIT 1",
+            (user_id, now_iso()),
+        )
+        if active_row and active_row.get("expires_at"):
+            try:
+                cur_exp = calendar.timegm(time.strptime(active_row["expires_at"][:19], "%Y-%m-%dT%H:%M:%S"))
+                if cur_exp > base_ts:
+                    base_ts = cur_exp
+            except ValueError:
+                pass
+        expires = time.strftime(
+            "%Y-%m-%dT%H:%M:%S", time.gmtime(base_ts + int(duration) * 86400)
+        ) + ".000Z"
+    _db(
+        "INSERT INTO purchases(user_id,product_id,title,price,source,purchased_at,expires_at)"
+        " VALUES(?,?,?,?,?,?,?)",
+        (user_id, int((product or {}).get("id") or 0), title, price, source, now_iso(), expires),
+    )
+    role = (product or {}).get("grant_role")
+    if role in ("beta_tester", "moderator"):
+        _db("UPDATE users SET role=? WHERE id=?", (role, user_id))
+
+
+def get_balance(user_id):
+    row = _db1("SELECT balance,total_deposits,total_purchases FROM users WHERE id=?", (user_id,))
+    if not row:
+        return 0.0, 0.0, 0.0
+    return float(row["balance"]), float(row["total_deposits"]), float(row["total_purchases"])
+
+
+ROUTES = {}
+PREFIX_ROUTES = []
+PROXY_PUBLIC_GET = ("/api/cosmetics/", "/api/products", "/api/public/")
+
+
+def route(method, path):
+    def deco(fn):
+        ROUTES[(method, path)] = fn
+        return fn
+
+    return deco
+
+
+def proute(method, pattern):
+    def deco(fn):
+        PREFIX_ROUTES.append((method, re.compile(pattern), fn))
+        return fn
+
+    return deco
+
+
+def require(user):
+    return user is not None
+
+
+def add_balance(uid, amount, deposit=True):
+    if deposit:
+        _db(
+            "UPDATE users SET balance=balance+?, total_deposits=total_deposits+? WHERE id=?",
+            (amount, amount, uid),
+        )
+    else:
+        _db("UPDATE users SET balance=balance+? WHERE id=?", (amount, uid))
+
+
+def _resolve_base_url(h=None) -> str:
+    if SITE_URL:
+        return SITE_URL
+    if h is not None:
+        host = (h.headers.get("X-Forwarded-Host") or h.headers.get("Host") or "").strip()
+        proto = (h.headers.get("X-Forwarded-Proto") or "https").strip()
+        if host:
+            return f"{proto}://{host}".rstrip("/")
+    return f"[http://127.0.0.1](http://127.0.0.1):{PORT}"
+
+
+def _client_manifest(pak_token: str = "", base_url: str = "") -> dict:
+    resolved_base = (base_url or SITE_URL or f"[http://127.0.0.1](http://127.0.0.1):{PORT}").rstrip("/")
+    pak_url = (
+        f"{resolved_base}/api/launcher/pak?token={pak_token}"
+        if pak_token
+        else (os.environ.get("PAK_URL", "").strip() or DEFAULT_PAK_URL)
+    )
+    return {
+        "stub_sha256": os.environ.get("STUB_SHA256", "").strip().lower(),
+        "pak_sha256": "" if pak_token else os.environ.get("PAK_SHA256", "").strip().lower(),
+        "dll_sha256": os.environ.get("DLL_SHA256", "").strip().lower(),
+        "urls": {
+            "archive": os.environ.get("ARCHIVE_URL", "").strip(),
+            "stub": os.environ.get("STUB_URL", "").strip(),
+            "pak": pak_url,
+            "guard": os.environ.get("GUARD_URL", "").strip(),
+            "java": os.environ.get("JAVA_URL", "").strip(),
+            "java_fallback": os.environ.get("JAVA_FALLBACK_URL", "").strip(),
+            "update": os.environ.get("UPDATE_URL", "").strip(),
+            "discord": os.environ.get("DISCORD_URL", "").strip(),
+            "telegram": os.environ.get("TELEGRAM_URL", "").strip(),
+            "support": os.environ.get("SUPPORT_URL", "").strip(),
+        },
+    }
+
+
+def _is_valid_hwid(hwid: str) -> bool:
+    return bool(re.fullmatch(r"[A-Za-z0-9_-]{8,128}", hwid))
+
+
+def _check_loader_hash(h, body: dict) -> bool:
+    expected = os.environ.get("LOADER_SHA256", "").strip().lower()
+    if not expected:
+        return True
+    actual = str(body.get("loader_hash") or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", actual) or not secrets.compare_digest(actual, expected):
+        logger.warning(
+            "launcher outdated loader_hash: ip=%s got=%s... expected=%s...",
+            h.client_ip(), actual[:12], expected[:12],
+        )
+        h.json_out(
+            {
+                "status": "outdated",
+                "message": "Текущая версия лаунчера устарела. Скачайте актуальную версию в личном кабинете.",
+            },
+            426,
+        )
         return False
-    u = get_user_by_id(row["user_id"])
-    return bool(u and not u["banned"] and has_active_subscription(u))
+    return True
 
 
-def compute_code_binding_vm_digest(combined_hashes_64: bytes) -> int:
-    """
-    Точный эквивалент vmp::ComputeCodeBindingVmDigest из vm_protect.h:
-    Вход: combined_hashes_64 = selfCodeSha256(32) || jvmFileSha256(32).
-    """
-    if len(combined_hashes_64) != 64:
-        raise ValueError("combined_hashes_64 must be 64 bytes")
-    mask64 = 0xFFFFFFFFFFFFFFFF
-    r1 = 0x9E3779B97F4A7C15
-    r2 = 0xCBF29CE484222325
-    for idx in range(64):
-        b = combined_hashes_64[idx]
-        r2 = ((r2 ^ b) * 0x100000001B3) & mask64
-        x = (r2 ^ idx) & mask64
-        x = ((x << 13) | (x >> (64 - 13))) & mask64
-        r2 = (x + 0x9E3779B97F4A7C15) & mask64
-        prod = (r2 * r1) & mask64
-        r2 = (prod ^ (prod >> 32)) & mask64
-    r2 = (r2 ^ r1) & mask64
-    return r2
+def _bind_or_verify_hwid(user_id: int, hwid: str) -> bool:
+    bound = _db1(
+        "UPDATE users SET hwid=?, hwid_bound_at=? WHERE id=? AND (hwid IS NULL OR hwid='') RETURNING hwid",
+        (hwid, now_iso(), user_id),
+    )
+    if bound:
+        return True
+    row = _db1("SELECT hwid FROM users WHERE id=?", (user_id,))
+    saved_hwid = ((row or {}).get("hwid") or "").strip()
+    return bool(saved_hwid) and secrets.compare_digest(saved_hwid, hwid)
 
 
-def make_key_envelope(client_pub_b64: str, hwid: str, nonce_hex: str, session_key: bytes) -> str:
-    pub_bytes = base64.b64decode(client_pub_b64)
-    if len(pub_bytes) != 65 or pub_bytes[0] != 0x04:
-        raise ValueError("Invalid uncompressed P-256 public key")
+def note_launch(user_id: int) -> None:
+    _db("UPDATE users SET launch_count=launch_count+1, last_launch_at=? WHERE id=?", (now_iso(), user_id))
 
-    client_pub = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), pub_bytes)
-    server_priv = ec.generate_private_key(ec.SECP256R1())
-    server_pub_bytes = server_priv.public_key().public_bytes(
+
+def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[str, str, bytes]:
+    session_vault_key = os.urandom(32)
+
+    try:
+        client_pub_bytes = base64.b64decode(client_pub_b64, validate=True)
+    except Exception as exc:
+        raise ValueError("Invalid client_pub base64") from exc
+
+    if len(client_pub_bytes) != 65 or client_pub_bytes[0] != 0x04:
+        raise ValueError("Invalid client P-256 public key length/header")
+
+    client_pub_key = ec.EllipticCurvePublicKey.from_encoded_point(
+        ec.SECP256R1(), client_pub_bytes
+    )
+
+    server_priv_key = ec.generate_private_key(ec.SECP256R1())
+    server_pub_bytes = server_priv_key.public_key().public_bytes(
         serialization.Encoding.X962,
         serialization.PublicFormat.UncompressedPoint,
     )
-    shared_secret = server_priv.exchange(ec.ECDH(), client_pub)
 
-    # Привязываем wrapKey к SHA-256 секций (.text+.rdata) jvm_ext.dll и SHA-256 оригинального jvm.dll
-    dll_code_hex = (os.environ.get("DLL_CODE_SHA256") or os.environ.get("DLL_SHA256") or "").strip().lower()
-    jvm_file_hex = (os.environ.get("JVM_SHA256") or "").strip().lower()
+    expected_dll_sha = os.environ.get("DLL_SHA256", "").strip().lower()
+    hkdf_info = f"{hwid}:{expected_dll_sha}".encode("utf-8") if expected_dll_sha else hwid.encode("utf-8")
 
-    dll_code_bytes = bytes.fromhex(dll_code_hex) if len(dll_code_hex) == 64 else (b"\x00" * 32)
-    jvm_file_bytes = bytes.fromhex(jvm_file_hex) if len(jvm_file_hex) == 64 else (b"\x00" * 32)
-
-    combined_64 = dll_code_bytes + jvm_file_bytes
-    vm_digest = compute_code_binding_vm_digest(combined_64)
-
-    # info = hwid || selfCodeSha256(32) || jvmFileSha256(32) || vmDigest(8 LE)
-    hkdf_info = hwid.encode("utf-8") + dll_code_bytes + jvm_file_bytes + struct.pack("<Q", vm_digest)
-
+    shared_secret = server_priv_key.exchange(ec.ECDH(), client_pub_key)
     wrap_key = HKDF(
         algorithm=hashes.SHA256(),
         length=32,
@@ -667,1216 +805,1873 @@ def make_key_envelope(client_pub_b64: str, hwid: str, nonce_hex: str, session_ke
     ).derive(shared_secret)
 
     iv = os.urandom(12)
-    ct_and_tag = AESGCM(wrap_key).encrypt(iv, session_key, nonce_hex.encode("utf-8"))
-    ct, tag = ct_and_tag[:-16], ct_and_tag[-16:]
+    aad = nonce_hex.encode("utf-8")
+    ct_and_tag = AESGCM(wrap_key).encrypt(iv, session_vault_key, aad)
 
-    envelope = iv + tag + ct + server_pub_bytes
-    return base64.b64encode(envelope).decode("ascii")
+    ciphertext = ct_and_tag[:-16]
+    tag = ct_and_tag[-16:]
+
+    envelope = iv + tag + ciphertext + server_pub_bytes
+    envelope_b64 = base64.b64encode(envelope).decode("ascii")
+
+    verifier_msg = f"verify:{hwid}:{nonce_hex}".encode("utf-8")
+    session_verifier = hmac.new(session_vault_key, verifier_msg, hashlib.sha256).hexdigest()
+    logger.debug(
+        "make_key_envelope ok (per-session key): hwid=%s nonce=%s env_len=%d verifier=%s...",
+        hwid[:16], nonce_hex[:8], len(envelope), session_verifier[:12],
+    )
+    return envelope_b64, session_verifier, session_vault_key
 
 
-def build_launcher_success(u, hwid: str, nonce_hex: str, client_pub_b64: str, host: str, rem: str, chk: str) -> dict:
-    session_key = os.urandom(32)
-    pak_token = secrets.token_urlsafe(32)
-    verifier = hmac.new(session_key, f"verify:{hwid}:{nonce_hex}".encode("utf-8"), hashlib.sha256).hexdigest()
+@route("GET", "/api/launcher/pak")
+def launcher_session_pak(h, body, user):
+    qs = urllib.parse.parse_qs(urlsplit(h.path).query)
+    pak_token = (qs.get("token") or [""])[0].strip()
+    logger.info("launcher_session_pak req: ip=%s token=%s...", h.client_ip(), pak_token[:12])
 
-    _store_session_pak(pak_token, session_key, hwid, verifier)
-    key_envelope = make_key_envelope(client_pub_b64, hwid, nonce_hex, session_key)
+    if not re.fullmatch(r"[0-9a-f]{64}", pak_token):
+        logger.warning("launcher_session_pak bad token format: ip=%s", h.client_ip())
+        return h.json_out({"status": "error", "message": "Некорректный токен пакета"}, 400)
 
-    base = _public_base(host)
-    pak_url = f"{base}/api/launcher/pak/{pak_token}" if base else (os.environ.get("PAK_URL") or DEFAULT_PAK_URL)
-    return {
+    try:
+        storage_key = bytes.fromhex(os.environ["MOD_MASTER_KEY"].strip())
+        base_raw = _get_base_pak_bytes()
+    except Exception as e:
+        logger.exception("Failed to prepare base pak before token pop: %s", e)
+        return h.json_out({"status": "error", "message": f"Ошибка подготовки базового пака: {e}"}, 500)
+
+    sess = _pop_session_pak(pak_token)
+    if not sess:
+        logger.warning("launcher_session_pak expired/used token: ip=%s token=%s...", h.client_ip(), pak_token[:12])
+        return h.json_out({"status": "error", "message": "Токен пакета истёк или уже использован"}, 401)
+
+    try:
+        rekeyed_blob = _build_session_rekeyed_pak(base_raw, storage_key, sess["key"])
+    except Exception as e:
+        logger.exception("Failed to rekey SNOWENC2 pak: %s", e)
+        return h.json_out({"status": "error", "message": f"Ошибка сборки сессионного контейнера: {e}"}, 500)
+
+    pak_sha256 = hashlib.sha256(rekeyed_blob).hexdigest()
+    pak_sig = ""
+    if sess.get("verifier"):
+        pak_sig = hmac.new(
+            sess["verifier"].encode("utf-8"),
+            pak_sha256.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+
+    logger.info(
+        "launcher_session_pak ok: ip=%s token=%s... bytes=%d sha=%s...",
+        h.client_ip(), pak_token[:12], len(rekeyed_blob), pak_sha256[:12],
+    )
+    h.send_response(200)
+    h.send_header("Content-Type", "application/octet-stream")
+    h.send_header("Content-Length", str(len(rekeyed_blob)))
+    h.send_header("X-Pak-Sha256", pak_sha256)
+    if pak_sig:
+        h.send_header("X-Pak-Sig", pak_sig)
+    h.end_headers()
+    h.wfile.write(rekeyed_blob)
+
+
+@route("POST", "/api/launcher/auth")
+@route("POST", "/api/login")
+def launcher_auth(h, body, user):
+    if not isinstance(body, dict):
+        return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
+    if not _check_loader_hash(h, body):
+        return
+
+    ident = str(body.get("username") or body.get("email") or "").strip()
+    password = str(body.get("password") or "")
+    hwid = str(body.get("hwid") or "").strip()
+    nonce = str(body.get("nonce") or "").strip().lower()
+    client_pub = str(body.get("client_pub") or body.get("clientPub") or "").strip()
+    logger.info("launcher_auth req: ip=%s ident=%s hwid=%s nonce=%s", h.client_ip(), ident, hwid[:16], nonce[:8])
+
+    if not ident or not password:
+        return h.json_out({"status": "error", "message": "Введите логин и пароль"}, 400)
+    if not _is_valid_hwid(hwid):
+        return h.json_out({"status": "error", "message": "Некорректный HWID устройства"}, 400)
+    if not re.fullmatch(r"[0-9a-f]{32}", nonce):
+        return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
+    if not client_pub or len(client_pub) > 256:
+        return h.json_out({"status": "error", "message": "Отсутствует ключ сессии (обновите лаунчер)"}, 400)
+    if not _consume_nonce(nonce):
+        return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
+    if len(password) > MAX_PW or len(ident) > 254:
+        return h.json_out({"status": "error", "message": "Неверный логин или пароль"}, 401)
+
+    k_ip = "lnc_ip:" + h.client_ip()
+    k_id = "lnc_id:" + ident.lower()
+    if throttled(k_ip, 20, 900) or throttled(k_id, 8, 900):
+        return h.json_out({"status": "error", "message": "Слишком много попыток. Подождите 15 минут"}, 429)
+
+    u = _db1(
+        "SELECT * FROM users WHERE lower(username)=lower(?) OR lower(email)=lower(?)",
+        (ident, ident),
+    )
+    pw_ok = check_password(password, u["pass_hash"] if u else _dummy_hash())
+    if not u or not pw_ok:
+        note_fail(k_ip)
+        note_fail(k_id)
+        return h.json_out({"status": "error", "message": "Неверный логин или пароль"}, 401)
+
+    if u["banned"]:
+        return h.json_out({"status": "error", "message": "Аккаунт заблокирован"}, 403)
+
+    if not has_active_subscription(u):
+        return h.json_out({"status": "error", "message": "Нет активной подписки. Оформите на сайте"}, 403)
+
+    if throttled("launch_cd:%s" % u["id"], 3, 30):
+        return h.json_out({"status": "error", "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
+    note_fail("launch_cd:%s" % u["id"])
+
+    if not _bind_or_verify_hwid(u["id"], hwid):
+        _db(
+            "INSERT INTO audit(ts,admin_id,admin_name,action,detail) VALUES(?,?,?,?,?)",
+            (now_iso(), u["id"], u["username"], "hwid_mismatch", f"ip={h.client_ip()} hwid={hwid[:32]}"),
+        )
+        return h.json_out(
+            {"status": "error", "message": "Аккаунт привязан к другому ПК (HWID mismatch)"},
+            403,
+        )
+
+    try:
+        envelope_b64, session_verifier, session_vault_key = make_key_envelope(hwid, nonce, client_pub)
+    except ValueError as e:
+        logger.warning("launcher_auth bad client_pub: id=%s err=%s", u["id"], e)
+        return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
+
+    pak_token = secrets.token_hex(32)
+    _store_session_pak(pak_token, session_vault_key, hwid, session_verifier)
+
+    note_launch(u["id"])
+    revoke_remember(u["id"])
+    remember_token = issue_remember(u, hwid) if body.get("remember") is True else ""
+    manifest = _client_manifest(pak_token, _resolve_base_url(h))
+    logger.info(
+        "launcher_auth ok: id=%s user=%s role=%s nonce=%s pak_url=%s",
+        u["id"], u["username"], u["role"], nonce[:8], manifest["urls"]["pak"],
+    )
+    return h.json_out({
         "status": "ok",
         "username": u["username"],
         "role": u["role"],
         "avatar": launcher_avatar(u),
+        "remember_token": remember_token,
+        "check_token": issue_check_token(u["id"]),
+        "key_envelope": envelope_b64,
+        "session_verifier": session_verifier,
         **subscription_info(u),
-        "remember_token": rem,
-        "check_token": chk,
-        "key_envelope": key_envelope,
-        "session_verifier": verifier,
-        "stub_sha256": os.environ.get("STUB_SHA256", "").strip(),
-        "pak_sha256": "",
-        "dll_sha256": os.environ.get("DLL_SHA256", "").strip(),
-        "jvm_sha256": os.environ.get("JVM_SHA256", "").strip(),
-        "urls": {
-            "archive": os.environ.get("ARCHIVE_URL", "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/snowclient.zip"),
-            "stub": os.environ.get("STUB_URL", "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/SnowBeta_1.21.11.jar"),
-            "pak": pak_url,
-            "guard": os.environ.get("GUARD_URL", "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/jvm_ext.zip"),
-            "java": os.environ.get("JAVA_URL", "https://download.oracle.com/java/21/latest/jdk-21_windows-x64_bin.zip"),
-            "java_fallback": os.environ.get("JAVA_FALLBACK_URL", "https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse"),
-            "update": os.environ.get("UPDATE_URL", f"{base}/cabinet"),
-            "discord": os.environ.get("DISCORD_URL", "https://discord.gg/snowclient"),
-            "telegram": os.environ.get("TELEGRAM_URL", "https://t.me/snowclient"),
-            "support": os.environ.get("SUPPORT_URL", "https://t.me/snowclient"),
-        },
-    }
+        **manifest,
+    })
 
 
-def _public_base(host: str) -> str:
-    if SITE_URL:
-        return SITE_URL
-    if host and re.fullmatch(r"[A-Za-z0-9._:-]{1,120}", host):
-        return f"https://{host}"
-    return ""
+@route("POST", "/api/launcher/web-session")
+def launcher_web_session(h, body, user):
+    if not isinstance(body, dict):
+        return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
+    if not _check_loader_hash(h, body):
+        return
+
+    k_ip = "lnc_ws:" + h.client_ip()
+    if throttled(k_ip, 20, 900):
+        return h.json_out({"status": "error", "message": "Слишком много попыток. Подождите 15 минут"}, 429)
+
+    token = str(body.get("token") or "").strip()
+    hwid = str(body.get("hwid") or "").strip()
+    nonce = str(body.get("nonce") or "").strip().lower()
+    client_pub = str(body.get("client_pub") or body.get("clientPub") or "").strip()
+    logger.info("launcher_web_session req: ip=%s hwid=%s nonce=%s", h.client_ip(), hwid[:16], nonce[:8])
+
+    u = get_user_by_token(token)
+    if u and u.get("_scope") != "loader":
+        u = None
+    if not u:
+        u = get_user_by_remember(token, hwid)
+    if not u:
+        note_fail(k_ip)
+        return h.json_out({"status": "error", "message": "Сессия сайта недействительна"}, 401)
+    if not _is_valid_hwid(hwid):
+        return h.json_out({"status": "error", "message": "Некорректный HWID устройства"}, 400)
+    if not re.fullmatch(r"[0-9a-f]{32}", nonce):
+        return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
+    if not client_pub or len(client_pub) > 256:
+        return h.json_out({"status": "error", "message": "Отсутствует ключ сессии (обновите лаунчер)"}, 400)
+    if not _consume_nonce(nonce):
+        return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
+    if u["banned"]:
+        return h.json_out({"status": "error", "message": "Аккаунт заблокирован"}, 403)
+    if not has_active_subscription(u):
+        return h.json_out({"status": "error", "message": "Нет активной подписки"}, 403)
+
+    if u.get("_scope") == "loader":
+        burned = _db1("DELETE FROM tokens WHERE token=? AND scope='loader' RETURNING token", (u["_token"],))
+        if not burned:
+            return h.json_out({"status": "error", "message": "Токен уже использован"}, 401)
+
+    if throttled("launch_cd:%s" % u["id"], 3, 30):
+        return h.json_out({"status": "error", "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
+    note_fail("launch_cd:%s" % u["id"])
+
+    if not _bind_or_verify_hwid(u["id"], hwid):
+        _db(
+            "INSERT INTO audit(ts,admin_id,admin_name,action,detail) VALUES(?,?,?,?,?)",
+            (now_iso(), u["id"], u["username"], "hwid_mismatch", f"ip={h.client_ip()} hwid={hwid[:32]}"),
+        )
+        return h.json_out({"status": "error", "message": "Аккаунт привязан к другому ПК (HWID mismatch)"}, 403)
+
+    try:
+        envelope_b64, session_verifier, session_vault_key = make_key_envelope(hwid, nonce, client_pub)
+    except ValueError as e:
+        logger.warning("launcher_web_session bad client_pub: id=%s err=%s", u["id"], e)
+        return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
+
+    pak_token = secrets.token_hex(32)
+    _store_session_pak(pak_token, session_vault_key, hwid, session_verifier)
+
+    remember_token = ""
+    if u["_scope"] == "remember":
+        used = _db1("UPDATE launcher_remember SET used=1 WHERE token=? AND used=0 RETURNING token", (u["_token"],))
+        if not used:
+            return h.json_out({"status": "error", "message": "Войдите заново"}, 401)
+        remember_token = issue_remember(u, hwid, u["_expires"])
+
+    note_launch(u["id"])
+    manifest = _client_manifest(pak_token, _resolve_base_url(h))
+    logger.info(
+        "launcher_web_session ok: id=%s user=%s role=%s nonce=%s pak_url=%s",
+        u["id"], u["username"], u["role"], nonce[:8], manifest["urls"]["pak"],
+    )
+    return h.json_out({
+        "status": "ok",
+        "username": u["username"],
+        "role": u["role"],
+        "avatar": launcher_avatar(u),
+        "remember_token": remember_token,
+        "check_token": issue_check_token(u["id"]),
+        "key_envelope": envelope_b64,
+        "session_verifier": session_verifier,
+        **subscription_info(u),
+        **manifest,
+    })
 
 
-def get_products():
-    if _products_cache["data"] and time.time() - _products_cache["t"] < 30:
-        return _products_cache["data"]
-    rows = _db("SELECT * FROM products WHERE visible=1 ORDER BY sort_order,id")
-    res = []
-    for r in rows:
-        d = dict(r)
-        d["features"] = json.loads(d.get("features") or "[]")
-        d["popular"] = bool(d.get("popular"))
-        d["visible"] = bool(d.get("visible"))
-        res.append(d)
-    _products_cache.update({"t": time.time(), "data": res})
-    return res
-
-
-def get_cosmetics():
-    if _cosmetics_cache["data"] and time.time() - _cosmetics_cache["t"] < 30:
-        return _cosmetics_cache["data"]
-    rows = _db("SELECT * FROM cosmetics WHERE visible=1 ORDER BY id")
-    res = []
-    for r in rows:
-        d = dict(r)
-        d["visible"] = bool(d.get("visible"))
-        res.append(d)
-    _cosmetics_cache.update({"t": time.time(), "data": res})
-    return res
-
-
-def active_cosmetic_ids(uid):
-    return [r["cosmetic_id"] for r in _db("SELECT cosmetic_id FROM inventory WHERE user_id=? AND active=1", (uid,))]
-
-
-def _add_months(dt, months):
-    import datetime
-    y = dt.year + (dt.month - 1 + months) // 12
-    m = (dt.month - 1 + months) % 12 + 1
-    d = min(dt.day, calendar.monthrange(y, m)[1])
-    return dt.replace(year=y, month=m, day=d)
-
-
-def grant_product(user_id, product, source="buy"):
-    import datetime
-    now = datetime.datetime.now(datetime.timezone.utc)
-    if product["duration_days"] == 0:
-        exp_str = ""
-    else:
-        cur = _db1("SELECT expires_at FROM purchases WHERE user_id=? ORDER BY expires_at DESC LIMIT 1", (user_id,))
-        base = now
-        if cur and cur["expires_at"]:
+@route("POST", "/api/launcher/check")
+def launcher_check(h, body, user):
+    raw = str(body.get("token") or "").strip() if isinstance(body, dict) else ""
+    row = None
+    if raw and len(raw) <= 128:
+        th = _th(raw)
+        row = _db1("SELECT user_id, created_at FROM tokens WHERE token=? AND scope='launcher'", (th,))
+        if row:
             try:
-                old = datetime.datetime.strptime(cur["expires_at"][:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=datetime.timezone.utc)
-                if old > now:
-                    base = old
+                born = calendar.timegm(time.strptime(row["created_at"][:19], "%Y-%m-%dT%H:%M:%S"))
             except ValueError:
-                pass
-        if product["duration_days"] in (30, 90, 365):
-            months = {30: 1, 90: 3, 365: 12}[product["duration_days"]]
-            exp = _add_months(base, months)
-        else:
-            exp = base + datetime.timedelta(days=product["duration_days"])
-        exp_str = exp.strftime("%Y-%m-%dT%H:%M:%S.000Z")
-
-    _db(
-        "INSERT INTO purchases(user_id,product_id,title,price,source,purchased_at,expires_at) VALUES(?,?,?,?,?,?,?)",
-        (user_id, product["id"], product["title"], product["price"] if source == "buy" else 0, source, now_iso(), exp_str),
-    )
-    if source == "buy" and product["price"] > 0:
-        _db("UPDATE users SET total_purchases=total_purchases+? WHERE id=?", (product["price"], user_id))
+                born = 0
+            if time.time() - born > LAUNCHER_CHECK_TTL:
+                _db("DELETE FROM tokens WHERE token=?", (th,))
+                row = None
+    u = get_user_by_id(row["user_id"]) if row else None
+    if not u or u["banned"] or not has_active_subscription(u):
+        return h.json_out({"status": "revoked"}, 401)
+    return h.json_out({"status": "ok"})
 
 
-def log_audit(actor_id, action, target_type, target_id, details=""):
-    _db(
-        "INSERT INTO audit_log(actor_id,action,target_type,target_id,details,created_at) VALUES(?,?,?,?,?,?)",
-        (actor_id, action, target_type, str(target_id), details, now_iso()),
-    )
+@route("POST", "/api/launcher/logout")
+def launcher_logout(h, body, user):
+    check = str(body.get("check_token") or "").strip() if isinstance(body, dict) else ""
+    if check and len(check) <= 128:
+        _db("DELETE FROM tokens WHERE token=? AND scope='launcher'", (_th(check),))
+    raw = str(body.get("token") or "").strip() if isinstance(body, dict) else ""
+    if raw and len(raw) <= 128:
+        row = _db1("SELECT user_id FROM launcher_remember WHERE token=?", (_th(raw),))
+        if row:
+            revoke_remember(row["user_id"])
+    return h.json_out({"status": "ok"})
 
 
-_rate = {}
-_rate_lock = threading.Lock()
+_pub_stats = {"t": 0, "data": None}
 
 
-def rate_ok(key, limit, window):
+@route("GET", "/api/public/stats")
+def public_stats(h, body, user):
     now = time.time()
-    with _rate_lock:
-        if len(_rate) > 10000:
-            for k in [k for k, v in _rate.items() if not v or now - v[-1] > window]:
-                del _rate[k]
-        arr = [t for t in _rate.get(key, []) if now - t < window]
-        if len(arr) >= limit:
-            _rate[key] = arr
-            return False
-        arr.append(now)
-        _rate[key] = arr
+    if not _pub_stats["data"] or now - _pub_stats["t"] > 30:
+        r = _db1("SELECT COUNT(*) AS users, COALESCE(SUM(launch_count),0) AS launches FROM users")
+        _pub_stats["data"] = {"users": int(r["users"]), "launches": int(r["launches"])}
+        _pub_stats["t"] = now
+    return h.json_out({"success": True, "data": _pub_stats["data"]})
+
+
+@route("GET", "/api/loader/download")
+def loader_download(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Сначала войдите в аккаунт"}, 401)
+    if not has_active_subscription(user):
+        return h.json_out({"message": "Для скачивания клиента нужна активная подписка"}, 403)
+
+    ext_url = os.environ.get("LOADER_URL", "").strip()
+    want_json = "application/json" in (h.headers.get("Accept") or "")
+
+    if ext_url:
+        if want_json:
+            return h.json_out({"success": True, "url": ext_url, "filename": "SnowClient.exe"})
+        h.send_response(302)
+        h.send_header("Location", ext_url)
+        h.end_headers()
+        return
+
+    local_exe = os.path.join(ROOT, "static", "SnowClient.exe")
+    if os.path.isfile(local_exe):
+        if want_json:
+            return h.json_out({"success": True, "direct": True, "filename": "SnowClient.exe"})
+        size = os.path.getsize(local_exe)
+        h.send_response(200)
+        h.send_header("Content-Type", "application/octet-stream")
+        h.send_header("Content-Disposition", 'attachment; filename="SnowClient.exe"')
+        h.send_header("Content-Length", str(size))
+        h.end_headers()
+        with open(local_exe, "rb") as f:
+            while True:
+                chunk = f.read(65536)
+                if not chunk:
+                    break
+                h.wfile.write(chunk)
+        return
+
+    return h.json_out({
+        "message": "Файл клиента ещё не загружен на сервер (добавьте static/SnowClient.exe или LOADER_URL)"
+    }, 404)
+
+
+TURNSTILE_SECRET = os.environ.get("TURNSTILE_SECRET", "").strip()
+
+
+def verify_turnstile(token: str, ip: str | None = None) -> bool:
+    if not TURNSTILE_SECRET:
         return True
+    if not token or len(token) > 2048:
+        return False
+    fields = {"secret": TURNSTILE_SECRET, "response": token}
+    if ip:
+        fields["remoteip"] = ip
+    data = urllib.parse.urlencode(fields).encode("utf-8")
+    try:
+        req = urllib.request.Request(
+            "[https://challenges.cloudflare.com/turnstile/v0/siteverify](https://challenges.cloudflare.com/turnstile/v0/siteverify)",
+            data=data,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+            return payload.get("success") is True
+    except Exception:
+        traceback.print_exc()
+        return False
 
 
-def _check_magic(data: bytes, ext: str) -> bool:
-    if ext == ".png":
-        return data[:8] == b"\x89PNG\r\n\x1a\n"
-    if ext == ".jpg":
-        return data[:3] == b"\xff\xd8\xff"
-    if ext == ".gif":
-        return data[:6] in (b"GIF87a", b"GIF89a")
-    if ext == ".webp":
-        return data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+@route("POST", "/api/auth/register")
+def auth_register(h, body, user):
+    username = str(body.get("username") or "").strip()
+    email = str(body.get("email") or "").strip().lower()
+    password = str(body.get("password") or "")
+    ts_token = str(body.get("turnstileToken") or body.get("cf-turnstile-response") or "").strip()
+    if not verify_turnstile(ts_token, h.client_ip()):
+        return h.json_out({"message": "Проверка капчи не пройдена"}, 400)
+    if not re.fullmatch(r"[A-Za-z0-9_]{3,20}", username):
+        return h.json_out({"message": "Ник: 3-20 символов (латиница, цифры, _)"}, 400)
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        return h.json_out({"message": "Некорректный email"}, 400)
+    if len(email) > 254:
+        return h.json_out({"message": "Некорректный email"}, 400)
+    if len(password) < MIN_PW or len(password) > MAX_PW:
+        return h.json_out({"message": "Пароль: от %d до %d символов" % (MIN_PW, MAX_PW)}, 400)
+    if body.get("acceptTerms") is not True:
+        return h.json_out({"message": "Необходимо принять пользовательское соглашение"}, 400)
+    if throttled("reg:" + h.client_ip(), 5, 3600):
+        return h.json_out({"message": "Слишком много регистраций, попробуйте позже"}, 429)
+    note_fail("reg:" + h.client_ip())
+    if _db1("SELECT id FROM users WHERE lower(username)=lower(?) OR lower(email)=lower(?)", (username, email)):
+        return h.json_out({"message": "Пользователь с таким ником или email уже существует"}, 400)
+    boot_u = os.environ.get("ADMIN_USERNAME", "").lower()
+    boot_e = os.environ.get("ADMIN_EMAIL", "").lower()
+    is_boot = bool(
+        boot_u and boot_e and username.lower() == boot_u and email == boot_e
+        and not _db1("SELECT 1 FROM users WHERE role='admin'")
+    )
+    role = "admin" if is_boot else "user"
+    try:
+        uid = _db1(
+            "INSERT INTO users(username,email,pass_hash,role,created_at,terms_accepted_at,terms_version)"
+            " VALUES(?,?,?,?,?,?,?) RETURNING id",
+            (username, email, hash_password(password), role, now_iso(), now_iso(), TERMS_VERSION),
+        )["id"]
+    except psycopg2.errors.UniqueViolation:
+        return h.json_out({"message": "Пользователь с таким ником или email уже существует"}, 400)
+    token = secrets.token_hex(32)
+    _db("INSERT INTO tokens(token,user_id,created_at) VALUES(?,?,?)", (_th(token), uid, now_iso()))
+    u = get_user_by_id(uid)
+    return h.json_out({"success": True, "token": token, "user": user_json(u), "data": {"token": token, "user": user_json(u)}})
+
+
+@route("POST", "/api/auth/login")
+def auth_login(h, body, user):
+    password = str(body.get("password") or "")
+    ident = str(body.get("email") or "").strip()
+    ts_token = str(body.get("turnstileToken") or body.get("cf-turnstile-response") or "").strip()
+    if not verify_turnstile(ts_token, h.client_ip()):
+        return h.json_out({"message": "Проверка капчи не пройдена"}, 400)
+    if len(password) > MAX_PW or len(ident) > 254:
+        return h.json_out({"message": "Неверный email или пароль"}, 401)
+    u = _db1("SELECT * FROM users WHERE lower(email)=lower(?) OR lower(username)=lower(?)", (ident, ident))
+    k1, k2 = "ip:" + h.client_ip(), "id:" + ident.lower()
+    if throttled(k1, 20) or throttled(k2, 5):
+        return h.json_out({"message": "Слишком много попыток. Подождите 15 минут"}, 429)
+    pw_ok = check_password(password, u["pass_hash"] if u else _dummy_hash())
+    if not u or not pw_ok:
+        note_fail(k1)
+        note_fail(k2)
+        return h.json_out({"message": "Неверный email или пароль"}, 401)
+    if u["banned"]:
+        return h.json_out({"message": "Аккаунт заблокирован"}, 403)
+    if not u["pass_hash"].startswith("i"):
+        _db("UPDATE users SET pass_hash=? WHERE id=?", (hash_password(password), u["id"]))
+    token = secrets.token_hex(32)
+    _db("INSERT INTO tokens(token,user_id,created_at) VALUES(?,?,?)", (_th(token), u["id"], now_iso()))
+    return h.json_out({"success": True, "token": token, "user": user_json(u), "data": {"token": token, "user": user_json(u)}})
+
+
+@route("GET", "/api/auth/me")
+def auth_me(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    return h.json_out({"success": True, "data": user_json(user), "user": user_json(user)})
+
+
+@route("POST", "/api/auth/logout")
+def auth_logout(h, body, user):
+    token = h.bearer_token()
+    if token:
+        _db("DELETE FROM tokens WHERE token=?", (_th(token),))
+    return h.json_out({"success": True})
+
+
+@route("POST", "/api/auth/loader-token")
+def loader_token(h, body, user):
+    if not require(user) or user.get("_scope") != "web":
+        return h.json_out({"message": "Не авторизован"}, 401)
+    if throttled("ltok:%s" % user["id"], 20, 3600):
+        return h.json_out({"message": "Слишком много запросов"}, 429)
+    note_fail("ltok:%s" % user["id"])
+    token = secrets.token_hex(32)
+    _db("DELETE FROM tokens WHERE user_id=? AND scope='loader'", (user["id"],))
+    _db("INSERT INTO tokens(token,user_id,created_at,scope) VALUES(?,?,?,'loader')", (_th(token), user["id"], now_iso()))
+    return h.json_out({"success": True, "token": token, "expires_in": LOADER_TTL})
+
+
+@route("PUT", "/api/auth/password")
+def auth_password(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    cur_pw = str(body.get("currentPassword") or "")
+    new_pw = str(body.get("newPassword") or "")
+    if throttled("pw:%s" % user["id"], 5, 900):
+        return h.json_out({"message": "Слишком много попыток. Подождите 15 минут"}, 429)
+    if len(cur_pw) > MAX_PW or not check_password(cur_pw, user["pass_hash"]):
+        note_fail("pw:%s" % user["id"])
+        return h.json_out({"message": "Текущий пароль неверен"}, 400)
+    if len(new_pw) < MIN_PW or len(new_pw) > MAX_PW:
+        return h.json_out({"message": "Новый пароль: от %d до %d символов" % (MIN_PW, MAX_PW)}, 400)
+    _db("UPDATE users SET pass_hash=? WHERE id=?", (hash_password(new_pw), user["id"]))
+    _db("DELETE FROM tokens WHERE user_id=? AND token<>?", (user["id"], user["_token"]))
+    return h.json_out({"success": True})
+
+
+@route("POST", "/api/auth/telegram/generate-code")
+def tg_generate(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    return h.json_out({"success": True, "code": "000000", "data": {"code": "000000"}})
+
+
+@route("GET", "/api/auth/telegram/status")
+def tg_status(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    return h.json_out({"success": True, "linked": False, "status": "unlinked", "data": {"linked": False}})
+
+
+@route("DELETE", "/api/auth/telegram/unlink")
+def tg_unlink(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    return h.json_out({"success": True})
+
+
+@route("POST", "/api/auth/forgot-password")
+def forgot(h, body, user):
+    return h.json_out({"success": True, "method": "email"})
+
+
+@route("GET", "/api/balance")
+def balance_get(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    b, dep, pur = get_balance(user["id"])
+    d = {"balance": b, "totalDeposits": dep, "totalPurchases": pur}
+    return h.json_out({"success": True, "data": dict(d), **d})
+
+
+@route("POST", "/api/balance/purchase-product")
+def purchase_product(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    pid = body.get("productId")
+    prod = find_product(pid)
+    if not prod or prod.get("hidden"):
+        return h.json_out({"message": "Товар не найден"}, 400)
+    price = float(prod.get("price") or 0)
+    if is_hwid_reset(prod) and not (user.get("hwid") or "").strip():
+        return h.json_out({"message": "HWID не привязан — сбрасывать нечего"}, 400)
+    ok = _db1(
+        "UPDATE users SET balance=balance-?, total_purchases=total_purchases+?"
+        " WHERE id=? AND balance>=? RETURNING id",
+        (price, price, user["id"], price),
+    )
+    if not ok:
+        b, dep, pur = get_balance(user["id"])
+        return h.json_out(
+            {"message": "Недостаточно средств. Требуется: %.2f ₽, у вас: %.2f ₽" % (price, b)}, 400
+        )
+    grant_product(user["id"], prod, "buy")
+    b, dep, pur = get_balance(user["id"])
+    d = {"balance": b}
+    return h.json_out({"success": True, "message": "Товар успешно приобретен", "data": dict(d), **d})
+
+
+@route("POST", "/api/balance/purchase-cosmetic")
+def purchase_cosmetic(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    cid = body.get("cosmeticId")
+    try:
+        cid = int(cid)
+    except (TypeError, ValueError):
+        return h.json_out({"message": "Некорректный товар"}, 400)
+    if _db1("SELECT 1 FROM inventory WHERE user_id=? AND cosmetic_id=?", (user["id"], cid)):
+        return h.json_out({"message": "Эта косметика уже у вас"}, 400)
+    cos = find_cosmetic(cid)
+    if not cos:
+        return h.json_out({"message": "Косметика не найдена"}, 400)
+    price = float(cos.get("price") or 0)
+    ok = _db1(
+        "UPDATE users SET balance=balance-?, total_purchases=total_purchases+?"
+        " WHERE id=? AND balance>=? RETURNING id",
+        (price, price, user["id"], price),
+    )
+    if not ok:
+        b, dep, pur = get_balance(user["id"])
+        return h.json_out(
+            {"message": "Недостаточно средств. Требуется: %.2f ₽, у вас: %.2f ₽" % (price, b)}, 400
+        )
+    _db(
+        "INSERT INTO inventory(user_id,cosmetic_id,active,granted_at) VALUES(?,?,0,?)"
+        " ON CONFLICT DO NOTHING",
+        (user["id"], cid, now_iso()),
+    )
+    b, dep, pur = get_balance(user["id"])
+    d = {"balance": b}
+    return h.json_out({"success": True, "message": "Косметика приобретена", "data": dict(d), **d})
+
+
+@route("GET", "/api/profile/me")
+def profile_me(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    return h.json_out({"success": True, "data": user_json(user), "user": user_json(user)})
+
+
+@route("PATCH", "/api/profile/me")
+def profile_patch(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    for k in ("display_name", "displayName", "display-name", "username"):
+        if k in body:
+            return h.json_out({"message": "Имя и ник изменить нельзя"}, 403)
+    mapping = {
+        "bio": "bio",
+    }
+    for k, col in mapping.items():
+        if k in body and body[k] is not None:
+            val = str(body[k]).strip()
+            val = re.sub(r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]", "", val)
+            if len(val) > 500:
+                return h.json_out({"message": "Bio максимум 500 символов"}, 400)
+            _db("UPDATE users SET %s=? WHERE id=?" % col, (val, user["id"]))
+    u = get_user_by_id(user["id"])
+    return h.json_out({"success": True, "data": user_json(u), "user": user_json(u)})
+
+
+def _rm_upload(rel):
+    if rel and rel.startswith("/uploads/local/"):
+        _db("DELETE FROM uploads WHERE name=?", (os.path.basename(rel),))
+        p = os.path.join(UPLOADS_LOCAL, os.path.basename(rel))
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+
+
+def _upload_limited(h, user):
+    if throttled("up:%s" % user["id"], 10, 3600):
+        h.json_out({"message": "Слишком много загрузок, попробуйте позже"}, 429)
+        return True
+    note_fail("up:%s" % user["id"])
     return False
 
 
-def save_upload(data: bytes, orig_name: str, kind: str) -> str:
-    ext = os.path.splitext(orig_name or "")[1].lower()
-    if ext == ".jpeg":
-        ext = ".jpg"
-    if ext not in (".png", ".jpg", ".webp", ".gif"):
-        raise ValueError("Allowed formats: PNG, JPG, WEBP, GIF")
-    if not _check_magic(data, ext):
-        raise ValueError("File signature mismatch")
-    mime = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif"}[ext]
-    name = f"{kind}_{secrets.token_hex(12)}{ext}"
-    _db("INSERT INTO uploads(name,mime,data,created_at) VALUES(?,?,?,?)", (name, mime, psycopg2.Binary(data), now_iso()))
-    return "/uploads/local/" + name
-
-
-class Handler(http.server.BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"
-    server_version = "nginx"
-    sys_version = ""
-
-    def log_message(self, fmt, *args):
-        logger.debug("http %s - %s", self.client_address[0], fmt % args)
-
-    def _ip(self):
-        if TRUST_PROXY:
-            fwd = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-            if fwd:
-                return fwd
-        return self.client_address[0]
-
-    def _bearer(self):
-        h = self.headers.get("Authorization", "")
-        if h.startswith("Bearer "):
-            return h[7:].strip()
-        for p in self.headers.get("Cookie", "").split(";"):
-            k, _, v = p.strip().partition("=")
-            if k == "snow_session" and v:
-                return v
+def save_upload(h, body, field):
+    ctype = h.headers.get("Content-Type", "")
+    if not body or "multipart/form-data" not in ctype:
         return None
+    m = re.search(r'boundary="?([^";]+)"?', ctype)
+    if not m:
+        return None
+    boundary = b"--" + m.group(1).encode()
+    for part in body.split(boundary):
+        if b"Content-Disposition" not in part:
+            continue
+        header, _, data = part.partition(b"\r\n\r\n")
+        if not re.search(rb'name="%s"' % field.encode(), header):
+            continue
+        data = data.rstrip(b"\r\n")
+        if not data:
+            continue
+        if len(data) > 2 * 1024 * 1024:
+            return None
+        if data.startswith(b"\x89PNG\r\n\x1a\n"):
+            ext = ".png"
+        elif data.startswith(b"\xff\xd8\xff"):
+            ext = ".jpg"
+        elif data[:6] in (b"GIF87a", b"GIF89a"):
+            ext = ".gif"
+        elif data[:4] == b"RIFF" and data == b"WEBP":
+            ext = ".webp"
+        else:
+            return None
+        rel = "/uploads/local/%s_%s%s" % (field, secrets.token_hex(8), ext)
+        _db("INSERT INTO uploads(name,data) VALUES(?,?)", (os.path.basename(rel), psycopg2.Binary(data)))
+        return rel
+    return None
 
-    def _send(self, code, body: bytes, ctype="application/json; charset=utf-8", extra=None):
-        self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Referrer-Policy", "same-origin")
-        self.send_header("Content-Security-Policy",
-                         "default-src 'self'; "
-                         "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; "
-                         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-                         "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; "
-                         "connect-src 'self' https://api.telegram.org https://challenges.cloudflare.com; "
-                         "frame-src https://challenges.cloudflare.com; "
-                         "frame-ancestors 'none'; base-uri 'self'")
-        self.send_header("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
-        self.send_header("Cache-Control", "no-store")
-        if extra:
-            for k, v in extra.items():
-                self.send_header(k, v)
-        self.end_headers()
-        self.wfile.write(body)
 
-    def _json(self, code, data, extra=None):
-        self._send(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), extra=extra)
+@route("POST", "/api/profile/me/avatar")
+def profile_avatar(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    if _upload_limited(h, user):
+        return
+    rel = save_upload(h, body, "avatar")
+    if not rel:
+        return h.json_out({"message": "Файл не получен"}, 400)
+    _rm_upload(user["avatar"])
+    _db("UPDATE users SET avatar=? WHERE id=?", (rel, user["id"]))
+    u = get_user_by_id(user["id"])
+    return h.json_out({"success": True, "avatar": rel, "data": {"avatar": rel, "user": user_json(u)}, "user": user_json(u)})
 
-    def _err(self, code, msg, **extra):
-        self._json(code, {"detail": msg, "message": msg, "error": msg, **extra})
 
-    def _read_body(self, limit):
+@route("DELETE", "/api/profile/me/avatar")
+def profile_avatar_delete(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    _rm_upload(user["avatar"])
+    _db("UPDATE users SET avatar='' WHERE id=?", (user["id"],))
+    u = get_user_by_id(user["id"])
+    return h.json_out({"success": True, "avatar": "", "data": {"avatar": "", "user": user_json(u)}, "user": user_json(u)})
+
+
+@route("POST", "/api/profile/me/cover")
+def profile_cover(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    if _upload_limited(h, user):
+        return
+    rel = save_upload(h, body, "cover")
+    if not rel:
+        return h.json_out({"message": "Файл не получен"}, 400)
+    _rm_upload(user["cover"])
+    _db("UPDATE users SET cover=? WHERE id=?", (rel, user["id"]))
+    u = get_user_by_id(user["id"])
+    return h.json_out({"success": True, "cover": rel, "data": {"cover": rel, "user": user_json(u)}, "user": user_json(u)})
+
+
+@route("PATCH", "/api/profile/me/presence")
+def profile_presence(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    mode = body.get("mode")
+    return h.json_out({"success": True, "mode": mode, "data": {"mode": mode}})
+
+
+@route("GET", "/api/cosmetics/user/my")
+def cosmetics_my(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    rows = _db("SELECT cosmetic_id,active FROM inventory WHERE user_id=? ORDER BY granted_at", (user["id"],))
+    cat = {int(c["id"]): c for c in fetch_cosmetics()}
+    out = []
+    for r in rows:
+        cid = r["cosmetic_id"]
+        c = dict(cat.get(cid) or {"id": cid, "name": "Косметика #%d" % cid, "type": "unknown", "price": 0})
+        c["cosmetic_id"] = cid
+        c["is_active"] = 1 if r["active"] else 0
+        c["activated"] = bool(r["active"])
+        out.append(c)
+    return h.json_out({"success": True, "data": out, "cosmetics": out, "count": len(out)})
+
+
+@proute("PUT", r"^/api/cosmetics/user/(\d+)/(activate|deactivate)$")
+def cosmetics_toggle(h, mo, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    cid, action = int(mo.group(1)), mo.group(2)
+    if not _db1("SELECT 1 FROM inventory WHERE user_id=? AND cosmetic_id=?", (user["id"], cid)):
+        return h.json_out({"message": "Косметика не куплена"}, 404)
+    if action == "activate":
+        cos = find_cosmetic(cid)
+        ctype = (cos or {}).get("type")
+        if ctype:
+            same = [
+                r["cosmetic_id"]
+                for r in _db(
+                    "SELECT i.cosmetic_id FROM inventory i WHERE i.user_id=? AND i.active=1", (user["id"],)
+                )
+                if (find_cosmetic(r["cosmetic_id"]) or {}).get("type") == ctype
+            ]
+            for other in same:
+                _db("UPDATE inventory SET active=0 WHERE user_id=? AND cosmetic_id=?", (user["id"], other))
+        _db("UPDATE inventory SET active=1 WHERE user_id=? AND cosmetic_id=?", (user["id"], cid))
+    else:
+        _db("UPDATE inventory SET active=0 WHERE user_id=? AND cosmetic_id=?", (user["id"], cid))
+    active = 1 if action == "activate" else 0
+    return h.json_out({"success": True, "data": {"id": cid, "is_active": active}})
+
+
+@proute("GET", r"^/api/profile/([^/]+)$")
+def profile_by_name(h, mo, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    uname = unquote(mo.group(1))[:40]
+    target = _db1("SELECT * FROM users WHERE lower(username)=lower(?)", (uname,))
+    if not target:
+        return h.json_out({"message": "Пользователь не найден"}, 404)
+    pj = public_user_json(target)
+    return h.json_out({"success": True, "data": pj, "user": pj})
+
+
+@proute("GET", r"^/api/profile/([^/]+)/inventory$")
+def profile_inventory(h, mo, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    uname = unquote(mo.group(1))[:40]
+    target = _db1("SELECT id FROM users WHERE lower(username)=lower(?)", (uname,))
+    if not target:
+        return h.json_out({"message": "Пользователь не найден"}, 404)
+    rows = _db("SELECT cosmetic_id FROM inventory WHERE user_id=?", (target["id"],))
+    cat = {int(c["id"]): c for c in fetch_cosmetics()}
+    out = [dict(cat.get(r["cosmetic_id"]) or {"id": r["cosmetic_id"], "name": "Косметика #%d" % r["cosmetic_id"]}) for r in rows]
+    return h.json_out({"success": True, "data": out, "count": len(out)})
+
+
+@route("GET", "/api/friends")
+def friends_list(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    return h.json_out({"success": True, "data": [], "friends": [], "count": 0})
+
+
+@route("GET", "/api/friends/requests")
+def friends_requests(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    return h.json_out({"success": True, "data": [], "requests": [], "incoming": [], "outgoing": [], "count": 0})
+
+
+@route("POST", "/api/friends/requests")
+def friends_add(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    return h.json_out({"success": True, "data": {"status": "pending"}})
+
+
+@proute("POST", r"^/api/friends/requests/[^/]+/accept$")
+def friends_accept(h, mo, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    return h.json_out({"success": True})
+
+
+@proute("DELETE", r"^/api/friends/requests/[^/]+$")
+def friends_reject(h, mo, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    return h.json_out({"success": True})
+
+
+def _has_paid(uid):
+    return bool(_db1("SELECT 1 FROM purchases WHERE user_id=? AND source IN ('buy','key','pay') LIMIT 1", (uid,)))
+
+
+@route("GET", "/api/daily-bonus/status")
+def daily_status(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    last = float(user["last_daily"] or 0)
+    left = max(0, int(last + 86400 - time.time()))
+    d = {
+        "canClaim": left == 0 and _has_paid(user["id"]),
+        "purchasePrice": 99,
+        "paidOpensRemaining": 0,
+        "timeUntilNext": left * 1000,
+        "cards": [],
+    }
+    return h.json_out({"success": True, "data": dict(d), **d})
+
+
+@route("POST", "/api/daily-bonus/claim")
+def daily_claim(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    if not _has_paid(user["id"]):
+        return h.json_out({"message": "Бонус доступен после первой покупки или активации ключа"}, 403)
+    amt = 5 + secrets.randbelow(46)
+    now = time.time()
+    ok = _db1(
+        "UPDATE users SET balance=balance+?, total_deposits=total_deposits+?, last_daily=?"
+        " WHERE id=? AND last_daily<=? RETURNING id",
+        (amt, amt, now, user["id"], now - 86400),
+    )
+    if not ok:
+        return h.json_out({"message": "Бонус уже получен, приходите позже"}, 400)
+    reward = {
+        "rarity": "common",
+        "displayText": "+%d ₽" % amt,
+        "displayDesc": "Ежедневный бонус",
+        "isBurned": False,
+        "type": "balance",
+        "details": {"amount": amt},
+    }
+    return h.json_out({
+        "success": True, "data": dict(reward), "reward": dict(reward),
+        "claimed": True, "balance": get_balance(user["id"])[0],
+    })
+
+
+@route("POST", "/api/keys/activate")
+def keys_activate(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    key = str(body.get("key") or "").strip().upper()
+    k_u, k_ip = "key_u:%s" % user["id"], "key_ip:" + h.client_ip()
+    if throttled(k_u, 10, 900) or throttled(k_ip, 30, 900):
+        return h.json_out({"message": "Слишком много попыток. Подождите 15 минут"}, 429)
+    if not key or len(key) > 64:
+        return h.json_out({"message": "Ключ недействителен или уже использован"}, 400)
+    peek = _db1("SELECT product_id FROM keys WHERE upper(key)=? AND used_by IS NULL", (key,))
+    if peek and is_hwid_reset(find_product(peek["product_id"])) and not (user.get("hwid") or "").strip():
+        return h.json_out({"message": "HWID не привязан — ключ сброса пока не нужен. Ключ не потрачен"}, 400)
+    row = _db1(
+        "UPDATE keys SET used_by=?, used_at=? WHERE upper(key)=? AND used_by IS NULL RETURNING key, product_id",
+        (user["id"], now_iso(), key),
+    )
+    if not row:
+        note_fail(k_u)
+        note_fail(k_ip)
+        return h.json_out({"message": "Ключ недействителен или уже использован"}, 400)
+    prod = find_product(row["product_id"]) or {"id": row["product_id"], "title": "Подписка SnowClient #%s" % row["product_id"], "price": 0}
+    try:
+        grant_product(user["id"], prod, "key")
+    except Exception:
+        _db("UPDATE keys SET used_by=NULL, used_at=NULL WHERE key=?", (row["key"],))
+        raise
+    product = {"id": prod.get("id"), "title": prod.get("title")}
+    return h.json_out({"success": True, "data": {"product": dict(product)}, "product": dict(product)})
+
+
+@route("GET", "/api/creator-configs/my")
+def creator_cfg(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    return h.json_out({"success": True, "hasConfig": False, "data": {"hasConfig": False}})
+
+
+@route("GET", "/api/creator-resource-packs/my")
+def creator_packs(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    return h.json_out({"success": True, "hasPacks": False, "data": {"hasPacks": False}})
+
+
+CRYPTO_TOKEN = os.environ.get("CRYPTOBOT_TOKEN", "").strip()
+CRYPTO_API = os.environ.get("CRYPTOBOT_API", "[https://pay.crypt.bot/api](https://pay.crypt.bot/api)").rstrip("/")
+CRYPTO_ASSETS = {
+    "cryptobot": "USDT,TON,BTC,ETH,LTC,TRX,USDC",
+    "usdt": "USDT", "ton": "TON", "btc": "BTC", "eth": "ETH",
+    "ltc": "LTC", "trx": "TRX", "usdc": "USDC",
+}
+
+
+def crypto_call(method, params=None, post=False):
+    url = CRYPTO_API + "/" + method
+    data = None
+    if post:
+        data = json.dumps(params or {}).encode()
+    elif params:
+        url += "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(
+        url, data=data,
+        headers={
+            "Crypto-Pay-API-Token": CRYPTO_TOKEN, "Content-Type": "application/json",
+            "Accept": "application/json", "User-Agent": "Mozilla/5.0 (SnowClient/1.0)",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            j = json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        raise RuntimeError("cryptobot HTTP %s: %s" % (e.code, e.read()[:300].decode("utf-8", "replace")))
+    if not j.get("ok"):
+        raise RuntimeError("cryptobot: %s" % j.get("error"))
+    return j["result"]
+
+
+def promo_lookup(code, uid=None):
+    code = str(code or "").strip().upper()[:32]
+    if not code:
+        return None, None
+    p = _db1("SELECT * FROM promocodes WHERE code=?", (code,))
+    if not p or not p["active"]:
+        return None, "Промокод не найден"
+    if p["expires_at"] and p["expires_at"] < now_iso():
+        return None, "Срок действия промокода истёк"
+    if p["max_uses"] and p["uses"] >= p["max_uses"]:
+        return None, "Промокод закончился"
+    if uid and _db1("SELECT 1 FROM promo_uses WHERE code=? AND user_id=?", (code, uid)):
+        return None, "Вы уже использовали этот промокод"
+    return p, None
+
+
+def settle_payment(order_id):
+    row = _db1(
+        "UPDATE payments SET status='paid', paid_at=? WHERE order_id=? AND status='pending' RETURNING *",
+        (now_iso(), order_id),
+    )
+    if not row:
+        return False
+    try:
+        prod = dict(find_product(row["product_id"]) or {"id": row["product_id"], "title": "Подписка SnowClient", "duration": None})
+        prod["price"] = row["amount"]
+        grant_product(row["user_id"], prod, "pay")
+    except Exception:
+        _db("UPDATE payments SET status='pending', paid_at=NULL WHERE order_id=?", (order_id,))
+        raise
+    if row["promo"]:
+        d = _db1("SELECT discount FROM promocodes WHERE code=?", (row["promo"],))
+        _db("UPDATE promocodes SET uses=uses+1 WHERE code=?", (row["promo"],))
+        _db(
+            "INSERT INTO promo_uses(code,user_id,order_id,discount,amount,used_at) VALUES(?,?,?,?,?,?)",
+            (row["promo"], row["user_id"], order_id, int(d["discount"]) if d else 0, row["amount"], now_iso()),
+        )
+    return True
+
+
+@route("POST", "/api/payments/create")
+def payments_create(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Сначала войдите в аккаунт"}, 401)
+    if not CRYPTO_TOKEN:
+        return h.json_out({"message": "Оплата криптой временно недоступна. Используйте FunPay"}, 400)
+    k = "pay:%s" % user["id"]
+    if throttled(k, 10, 600):
+        return h.json_out({"message": "Слишком много попыток, подождите немного"}, 429)
+    note_fail(k)
+    prod = find_product(body.get("planId") or body.get("productId"))
+    if not prod or prod.get("hidden"):
+        return h.json_out({"message": "Тариф не найден"}, 400)
+    assets = CRYPTO_ASSETS.get(str(body.get("method") or "cryptobot").strip().lower())
+    if not assets:
+        return h.json_out({"message": "Способ оплаты недоступен"}, 400)
+    price = float(prod.get("price") or 0)
+    promo_code, discount = None, 0
+    if str(body.get("promoCode") or "").strip():
+        p, err = promo_lookup(body.get("promoCode"), user["id"])
+        if not p:
+            return h.json_out({"message": err or "Промокод не найден"}, 400)
+        promo_code, discount = p["code"], int(p["discount"])
+    amount = max(1, int(price * (100 - discount) / 100 + 0.5)) if discount else int(price)
+    order_id = "SNW-" + secrets.token_hex(6).upper()
+    params = {
+        "currency_type": "fiat", "fiat": "RUB", "amount": str(amount),
+        "accepted_assets": assets, "description": prod["title"][:200],
+        "payload": order_id, "expires_in": 3600, "allow_comments": False,
+    }
+    if SITE_URL:
+        params.update({"paid_btn_name": "callback", "paid_btn_url": SITE_URL + "/cabinet"})
+    if "testnet" in CRYPTO_API:
+        params.pop("accepted_assets", None)
+    try:
+        inv = crypto_call("createInvoice", params, post=True)
+    except Exception:
+        traceback.print_exc()
+        return h.json_out({"message": "Не удалось создать счёт, попробуйте позже или купите через FunPay"}, 502)
+    method = str(body.get("method") or "cryptobot").strip().lower()
+    if method == "cryptobot":
+        pay_url = inv.get("bot_invoice_url") or inv.get("web_app_invoice_url") or inv.get("pay_url")
+    else:
+        pay_url = inv.get("web_app_invoice_url") or inv.get("bot_invoice_url") or inv.get("pay_url")
+    _db(
+        "INSERT INTO payments(order_id,user_id,product_id,amount,promo,invoice_id,created_at) VALUES(?,?,?,?,?,?,?)",
+        (order_id, user["id"], int(prod["id"]), amount, promo_code, inv["invoice_id"], now_iso()),
+    )
+    return h.json_out({"success": True, "orderId": order_id, "amount": amount, "payUrl": pay_url})
+
+
+@route("POST", "/api/payments/webhook")
+def payments_webhook(h, body, user, raw_body: bytes = b""):
+    if not CRYPTO_TOKEN or not isinstance(body, dict) or not raw_body:
+        return h.json_out({"ok": False}, 400)
+    sig = (h.headers.get("Crypto-Pay-API-Signature") or "").strip().lower()
+    secret = hashlib.sha256(CRYPTO_TOKEN.encode("utf-8")).digest()
+    expected = hmac.new(secret, raw_body, hashlib.sha256).hexdigest()
+    if not sig or not secrets.compare_digest(sig, expected):
+        return h.json_out({"ok": False}, 403)
+    if body.get("update_type") == "invoice_paid":
+        inv = body.get("payload") or {}
+        order_id = str(inv.get("payload") or "").strip()
+        if order_id:
+            settle_payment(order_id)
+    return h.json_out({"ok": True})
+
+
+@proute("GET", r"^/api/payments/([A-Za-z0-9-]{1,40})$")
+def payments_status(h, mo, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    row = _db1("SELECT * FROM payments WHERE order_id=? AND user_id=?", (mo.group(1), user["id"]))
+    if not row:
+        return h.json_out({"message": "Заказ не найден"}, 404)
+    status = row["status"]
+    if status == "pending":
         try:
-            n = int(self.headers.get("Content-Length", "0"))
+            res = crypto_call("getInvoices", {"invoice_ids": str(row["invoice_id"])})
+            items = res.get("items", []) if isinstance(res, dict) else res
+            st = items[0]["status"] if items else "active"
+            if st == "paid":
+                settle_payment(row["order_id"])
+                status = "paid"
+            elif st == "expired":
+                _db("UPDATE payments SET status='expired' WHERE order_id=? AND status='pending'", (row["order_id"],))
+                status = "expired"
+        except Exception:
+            traceback.print_exc()
+    return h.json_out({"success": True, "status": status, "paid": status == "paid"})
+
+
+@route("POST", "/api/orders/check-promo")
+def check_promo(h, body, user):
+    k = "promo:" + h.client_ip()
+    if throttled(k, 30, 600):
+        return h.json_out({"message": "Слишком много попыток"}, 429)
+    p, err = promo_lookup(body.get("code"), user["id"] if user else None)
+    if not p:
+        note_fail(k)
+        return h.json_out({"success": True, "valid": False, "discount": 0, "message": err or "Промокод не найден"})
+    d = int(p["discount"])
+    return h.json_out({"success": True, "valid": True, "discount": d, "data": {"valid": True, "discount": d}})
+
+
+@route("GET", "/api/users/products")
+def users_products(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    rows = _db("SELECT * FROM purchases WHERE user_id=? ORDER BY purchased_at DESC", (user["id"],))
+    out = [
+        {
+            "id": r["id"],
+            "product_id": r["product_id"],
+            "title": r["title"],
+            "price": r["price"],
+            "source": r["source"],
+            "purchased_at": r["purchased_at"],
+            "expires_at": r["expires_at"],
+        }
+        for r in rows
+    ]
+    return h.json_out({"success": True, "data": out, "count": len(out)})
+
+
+@route("POST", "/api/presence/web/heartbeat")
+def presence_hb(h, body, user):
+    return h.json_out({"success": True, "online": True})
+
+
+@route("POST", "/api/presence/web/offline")
+def presence_off(h, body, user):
+    return h.json_out({"success": True})
+
+
+@proute("GET", r"^/api/presence/")
+def presence_get(h, mo, body, user):
+    d = {"status": "online", "online": True, "mode": "online"}
+    return h.json_out({"success": True, "data": dict(d), **d})
+
+
+@proute("GET", r"^/api/tokens/")
+def tokens_get(h, mo, body, user):
+    return h.json_out({"success": False, "message": "Используйте /api/loader/download"})
+
+
+@proute("GET", r"^/api/freeze/")
+def freeze_get(h, mo, body, user):
+    d = {"active": False, "frozen": False, "until": None}
+    return h.json_out({"success": True, "data": dict(d), **d})
+
+
+def is_admin_role(user):
+    return user is not None and user["role"] == "admin"
+
+
+def require_admin(user):
+    return (
+        is_admin_role(user)
+        and bool(user["totp_enabled"])
+        and time.time() - user["_mfa_at"] < ADMIN_MFA_TTL
+    )
+
+
+def num(v):
+    f = float(v or 0)
+    if not math.isfinite(f) or abs(f) > 1e9:
+        raise ValueError("bad number")
+    return f
+
+
+@route("GET", "/api/admin/users")
+def admin_users(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    rows = _db(
+        "SELECT u.*, COALESCE(p.c, 0) AS purchases_cnt, COALESCE(i.c, 0) AS cosmetics_cnt"
+        " FROM users u"
+        " LEFT JOIN (SELECT user_id, COUNT(*) c FROM purchases GROUP BY user_id) p ON p.user_id = u.id"
+        " LEFT JOIN (SELECT user_id, COUNT(*) c FROM inventory GROUP BY user_id) i ON i.user_id = u.id"
+        " ORDER BY u.id"
+    )
+    out = []
+    for r in rows:
+        out.append({
+            "id": r["id"],
+            "username": r["username"],
+            "email": r["email"],
+            "display_name": r["display_name"],
+            "role": r["role"],
+            "balance": r["balance"],
+            "total_deposits": r["total_deposits"],
+            "total_purchases": r["total_purchases"],
+            "hwid": r.get("hwid") or "",
+            "hwid_bound_at": r.get("hwid_bound_at") or "",
+            "created_at": r["created_at"],
+            "banned": bool(r["banned"]),
+            "purchases": r["purchases_cnt"],
+            "cosmetics": r["cosmetics_cnt"],
+        })
+    return h.json_out({"success": True, "data": out, "count": len(out)})
+
+
+@route("POST", "/api/admin/users/update")
+def admin_update(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    uid = body.get("userId")
+    target = get_user_by_id(uid)
+    if not target:
+        return h.json_out({"message": "Пользователь не найден"}, 404)
+    if target["role"] == "admin" and target["id"] != user["id"]:
+        return h.json_out({"message": "Другого админа менять нельзя"}, 403)
+    audit(
+        user, "update_user",
+        "user=%s fields=%s" % (uid, ",".join(k for k in body if k != "password" and k != "userId"))
+        + (",password" if body.get("password") else ""),
+    )
+    if body.get("reset_hwid"):
+        reset_user_hwid(target["id"])
+    if "role" in body:
+        role = str(body.get("role"))
+        if role not in ("user", "beta_tester", "moderator", "admin"):
+            return h.json_out({"message": "Неизвестная роль"}, 400)
+        if target["id"] == user["id"] and role != "admin":
+            return h.json_out({"message": "Нельзя снять админку с самого себя"}, 400)
+        _db("UPDATE users SET role=? WHERE id=?", (role, uid))
+    if "balance" in body:
+        try:
+            val = num(body.get("balance"))
+        except (TypeError, ValueError):
+            return h.json_out({"message": "Некорректный баланс"}, 400)
+        _db("UPDATE users SET balance=? WHERE id=?", (val, uid))
+    if "password" in body and body.get("password"):
+        if len(str(body["password"])) < 8:
+            return h.json_out({"message": "Пароль минимум 8 символов"}, 400)
+        _db("UPDATE users SET pass_hash=? WHERE id=?", (hash_password(str(body["password"])), uid))
+        _db("DELETE FROM tokens WHERE user_id=? AND token<>?", (uid, user.get("_token")))
+    if "username" in body and body.get("username"):
+        val = str(body["username"]).strip()
+        if not re.fullmatch(r"[A-Za-z0-9_]{3,20}", val):
+            return h.json_out({"message": "Ник: 3-20 символов (латиница, цифры, _)"}, 400)
+        if _db1("SELECT id FROM users WHERE lower(username)=lower(?) AND id<>?", (val, uid)):
+            return h.json_out({"message": "Ник занят"}, 400)
+        _db("UPDATE users SET username=? WHERE id=?", (val, uid))
+    if "email" in body and body.get("email"):
+        val = str(body["email"]).strip().lower()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", val):
+            return h.json_out({"message": "Некорректный email"}, 400)
+        if _db1("SELECT id FROM users WHERE lower(email)=lower(?) AND id<>?", (val, uid)):
+            return h.json_out({"message": "Email занят"}, 400)
+        _db("UPDATE users SET email=? WHERE id=?", (val, uid))
+    u = get_user_by_id(uid)
+    return h.json_out({"success": True, "data": user_json(u), "user": user_json(u)})
+
+
+@route("POST", "/api/admin/users/grant")
+def admin_grant(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    uid = body.get("userId")
+    target = get_user_by_id(uid)
+    if not target:
+        return h.json_out({"message": "Пользователь не найден"}, 404)
+    if "amount" in body:
+        try:
+            amt = num(body.get("amount"))
+        except (TypeError, ValueError):
+            return h.json_out({"message": "Некорректная сумма"}, 400)
+        audit(user, "grant_balance", "user=%s amount=%s" % (uid, amt))
+        _db("UPDATE users SET balance=balance+?, total_deposits=total_deposits+? WHERE id=?", (amt, amt, uid))
+        u = get_user_by_id(uid)
+        return h.json_out({"success": True, "message": "Начислено %.2f ₽" % amt, "data": user_json(u)})
+    if "productId" in body:
+        prod = find_product(body.get("productId"))
+        if not prod:
+            return h.json_out({"message": "Товар не найден"}, 400)
+        audit(user, "grant_product", "user=%s product=%s" % (uid, prod.get("id")))
+        grant_product(target["id"], prod, "admin")
+        msg = "HWID сброшен" if is_hwid_reset(prod) else "Выдан: %s" % prod.get("title")
+        return h.json_out({"success": True, "message": msg})
+    if "cosmeticId" in body:
+        try:
+            cid = int(body.get("cosmeticId"))
+        except (TypeError, ValueError):
+            return h.json_out({"message": "Некорректная косметика"}, 400)
+        audit(user, "grant_cosmetic", "user=%s cosmetic=%s" % (uid, cid))
+        if not _db1("SELECT 1 FROM inventory WHERE user_id=? AND cosmetic_id=?", (uid, cid)):
+            _db(
+                "INSERT INTO inventory(user_id,cosmetic_id,active,granted_at) VALUES(?,?,0,?)",
+                (target["id"], cid, now_iso()),
+            )
+        return h.json_out({"success": True, "message": "Косметика #%d выдана" % cid})
+    return h.json_out({"message": "Нечего выдавать"}, 400)
+
+
+@route("GET", "/api/admin/users/subscriptions")
+def admin_user_subs(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    uid = h.path.split("userId=")[-1].split("&")[0] if "userId=" in h.path else ""
+    try:
+        uid = int(uid)
+    except (TypeError, ValueError):
+        return h.json_out({"message": "Некорректный userId"}, 400)
+    rows = _db(
+        "SELECT id, product_id, title, price, source, purchased_at, expires_at"
+        " FROM purchases WHERE user_id=? ORDER BY id DESC",
+        (uid,),
+    )
+    inv = _db("SELECT cosmetic_id, active, granted_at FROM inventory WHERE user_id=? ORDER BY granted_at DESC", (uid,))
+    return h.json_out({"success": True, "subscriptions": rows, "cosmetics": inv})
+
+
+@route("POST", "/api/admin/subscriptions/update")
+def admin_sub_update(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    try:
+        sub_id = int(body.get("id"))
+    except (TypeError, ValueError):
+        return h.json_out({"message": "Некорректный ID подписки"}, 400)
+    row = _db1("SELECT * FROM purchases WHERE id=?", (sub_id,))
+    if not row:
+        return h.json_out({"message": "Подписка не найдена"}, 404)
+
+    action = str(body.get("action") or "")
+    if action == "delete":
+        _db("DELETE FROM purchases WHERE id=?", (sub_id,))
+        audit(user, "delete_subscription", "sub=%s user=%s title=%s" % (sub_id, row["user_id"], row["title"]))
+        return h.json_out({"success": True, "message": "Подписка удалена"})
+
+    if action == "lifetime":
+        _db("UPDATE purchases SET expires_at=NULL WHERE id=?", (sub_id,))
+        audit(user, "lifetime_subscription", "sub=%s user=%s" % (sub_id, row["user_id"]))
+        return h.json_out({"success": True, "message": "Подписка сделана бессрочной"})
+
+    if action == "add_days":
+        try:
+            days = int(body.get("days"))
+        except (TypeError, ValueError):
+            return h.json_out({"message": "Укажите количество дней"}, 400)
+        if days == 0 or abs(days) > 36500:
+            return h.json_out({"message": "Дни: от -36500 до 36500 (не 0)"}, 400)
+        base_ts = time.time()
+        if row["expires_at"]:
+            try:
+                cur_exp = calendar.timegm(time.strptime(row["expires_at"][:19], "%Y-%m-%dT%H:%M:%S"))
+                if cur_exp > base_ts or days < 0:
+                    base_ts = cur_exp
+            except ValueError:
+                pass
+        new_exp = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(base_ts + days * 86400)) + ".000Z"
+        _db("UPDATE purchases SET expires_at=? WHERE id=?", (new_exp, sub_id))
+        audit(user, "shift_subscription_days", "sub=%s user=%s days=%s" % (sub_id, row["user_id"], days))
+        return h.json_out({"success": True, "message": "Срок изменён (%+d дн.)" % days, "expires_at": new_exp})
+
+    if action == "set_expires":
+        raw_exp = str(body.get("expires_at") or "").strip()
+        if not raw_exp:
+            _db("UPDATE purchases SET expires_at=NULL WHERE id=?", (sub_id,))
+            audit(user, "set_subscription_expires", "sub=%s user=%s expires=NULL" % (sub_id, row["user_id"]))
+            return h.json_out({"success": True, "message": "Установлено навсегда"})
+        try:
+            ts = calendar.timegm(time.strptime(raw_exp[:19], "%Y-%m-%dT%H:%M:%S"))
         except ValueError:
-            return None
-        if n < 0 or n > limit:
-            return None
-        return self.rfile.read(n) if n else b""
+            try:
+                ts = calendar.timegm(time.strptime(raw_exp[:10], "%Y-%m-%d"))
+            except ValueError:
+                return h.json_out({"message": "Неверный формат даты (YYYY-MM-DD)"}, 400)
+        new_exp = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(ts)) + ".000Z"
+        _db("UPDATE purchases SET expires_at=? WHERE id=?", (new_exp, sub_id))
+        audit(user, "set_subscription_expires", "sub=%s user=%s expires=%s" % (sub_id, row["user_id"], new_exp))
+        return h.json_out({"success": True, "message": "Дата окончания обновлена", "expires_at": new_exp})
 
-    def _read_json(self):
-        raw = self._read_body(MAX_JSON)
-        if raw is None:
-            return None
-        if not raw:
-            return {}
-        try:
-            val = json.loads(raw.decode("utf-8"))
-            return val if isinstance(val, dict) else None
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            return None
-
-    def _user(self, method=None, path=None):
-        u = get_user_by_token(self._bearer())
-        if not u:
-            return None
-        if u["_scope"] == "loader" and (method, path) not in LOADER_ALLOWED:
-            return None
-        return u
-
-    def _require_user(self, method=None, path=None):
-        u = self._user(method, path)
-        if not u:
-            self._err(401, "Unauthorized")
-            return None
-        return u
-
-    def _require_admin(self, mfa=True):
-        u = self._require_user()
-        if not u:
-            return None
-        if u["role"] != "admin":
-            self._err(403, "Forbidden")
-            return None
-        if mfa and (time.time() - u["_mfa_at"] > ADMIN_MFA_TTL):
-            self._err(403, "Admin MFA required", mfa_required=True)
-            return None
-        return u
-
-    def _serve_file(self, rel_path, base=ROOT, cache="public, max-age=3600"):
-        p = os.path.realpath(os.path.join(base, rel_path.lstrip("/\\")))
-        if not p.startswith(os.path.realpath(base) + os.sep) or not os.path.isfile(p):
-            self._err(404, "Not found")
-            return
-        ext = os.path.splitext(p)[1].lower()
-        ct = {
-            ".html": "text/html; charset=utf-8",
-            ".css": "text/css; charset=utf-8",
-            ".js": "application/javascript; charset=utf-8",
-            ".svg": "image/svg+xml",
-            ".png": "image/png",
-            ".jpg": "image/jpeg",
-            ".jpeg": "image/jpeg",
-            ".webp": "image/webp",
-            ".gif": "image/gif",
-            ".ico": "image/x-icon",
-            ".json": "application/json; charset=utf-8",
-            ".woff2": "font/woff2",
-        }.get(ext, "application/octet-stream")
-        with open(p, "rb") as f:
-            self._send(200, f.read(), ct, {"Cache-Control": cache})
-
-    def do_HEAD(self):
-        self.do_GET(head_only=True)
-
-    def do_GET(self, head_only=False):
-        try:
-            parts = urlsplit(self.path)
-            path = unquote(parts.path)
-            qs = urllib.parse.parse_qs(parts.query)
-
-            if path == "/health":
-                self._json(200, {"ok": True})
-                return
-
-            if path == "/":
-                self._serve_file("index.html", cache="no-cache")
-                return
-            if path in ("/cabinet", "/cabinet/"):
-                if os.path.isfile(os.path.join(ROOT, "cabinet", "index.html")):
-                    self._serve_file("cabinet/index.html", cache="no-cache")
-                else:
-                    self._serve_file("cabinet.html", cache="no-cache")
-                return
-            if path in ("/admin", "/admin/"):
-                self._serve_file("admin.html", cache="no-cache")
-                return
-            if path in ("/terms", "/privacy"):
-                self._serve_file(path.lstrip("/") + ".html", cache="no-cache")
-                return
-            if path.startswith("/static/"):
-                self._serve_file(path, cache="public, max-age=86400")
-                return
-            if path.startswith("/cabinet/"):
-                self._serve_file(path)
-                return
-            if path.startswith("/uploads/local/"):
-                name = os.path.basename(path)
-                row = _db1("SELECT mime,data FROM uploads WHERE name=?", (name,))
-                if row:
-                    self._send(200, bytes(row["data"]), row["mime"], {"Cache-Control": "public, max-age=86400"})
-                else:
-                    self._serve_file(path, cache="public, max-age=86400")
-                return
-
-            if path == "/api/meta":
-                self._json(200, {
-                    "brand": "SnowClient",
-                    "version": "1.21.11",
-                    "loader": "Fabric",
-                    "terms_version": TERMS_VERSION,
-                    "telegram": os.environ.get("TELEGRAM_URL", ""),
-                    "discord": os.environ.get("DISCORD_URL", ""),
-                    "youtube": os.environ.get("YOUTUBE_URL", ""),
-                })
-                return
-
-            if path == "/api/products":
-                self._json(200, get_products())
-                return
-
-            if path == "/api/cosmetics":
-                self._json(200, get_cosmetics())
-                return
-
-            if path == "/api/auth/me":
-                u = self._require_user("GET", path)
-                if not u:
-                    return
-                self._json(200, user_json(u))
-                return
-
-            if path == "/api/users/search":
-                u = self._require_user()
-                if not u:
-                    return
-                q = (qs.get("q", [""])[0] or "").strip()[:32]
-                if not q:
-                    self._json(200, [])
-                    return
-                rows = _db(
-                    "SELECT * FROM users WHERE banned=0 AND username ILIKE ? LIMIT 20",
-                    ("%" + q.replace("%", "") + "%",),
-                )
-                self._json(200, [public_user_json(r) for r in rows])
-                return
-
-            if path.startswith("/api/users/") and not path.endswith("/friends"):
-                u = self._require_user()
-                if not u:
-                    return
-                uid_s = path.split("/")[-1]
-                target = _db1("SELECT * FROM users WHERE id=?", (int(uid_s),)) if uid_s.isdigit() else _db1("SELECT * FROM users WHERE username=?", (uid_s,))
-                if not target or target["banned"]:
-                    self._err(404, "User not found")
-                    return
-                d = public_user_json(target)
-                d["is_self"] = target["id"] == u["id"]
-                fr = _db1(
-                    "SELECT status,from_user FROM friends WHERE (from_user=? AND to_user=?) OR (from_user=? AND to_user=?)",
-                    (u["id"], target["id"], target["id"], u["id"]),
-                )
-                if fr:
-                    d["friendship_status"] = "friends" if fr["status"] == "accepted" else ("outgoing" if fr["from_user"] == u["id"] else "incoming")
-                self._json(200, d)
-                return
-
-            if path == "/api/friends":
-                u = self._require_user()
-                if not u:
-                    return
-                rows = _db("SELECT * FROM friends WHERE (from_user=? OR to_user=?) AND status='accepted'", (u["id"], u["id"]))
-                out = []
-                for r in rows:
-                    oid = r["to_user"] if r["from_user"] == u["id"] else r["from_user"]
-                    o = get_user_by_id(oid)
-                    if o and not o["banned"]:
-                        d = public_user_json(o)
-                        d["friendship_status"] = "friends"
-                        out.append(d)
-                self._json(200, out)
-                return
-
-            if path == "/api/friends/requests":
-                u = self._require_user()
-                if not u:
-                    return
-                inc, out_l = [], []
-                for r in _db("SELECT * FROM friends WHERE (from_user=? OR to_user=?) AND status='pending'", (u["id"], u["id"])):
-                    if r["to_user"] == u["id"]:
-                        o = get_user_by_id(r["from_user"])
-                        if o:
-                            inc.append({"id": r["id"], "user": public_user_json(o), "created_at": r["created_at"]})
-                    else:
-                        o = get_user_by_id(r["to_user"])
-                        if o:
-                            out_l.append({"id": r["id"], "user": public_user_json(o), "created_at": r["created_at"]})
-                self._json(200, {"incoming": inc, "outgoing": out_l})
-                return
-
-            if path == "/api/inventory":
-                u = self._require_user()
-                if not u:
-                    return
-                rows = _db(
-                    """SELECT c.*, i.active, i.granted_at FROM inventory i
-                       JOIN cosmetics c ON c.id=i.cosmetic_id WHERE i.user_id=?""",
-                    (u["id"],),
-                )
-                res = []
-                for r in rows:
-                    d = dict(r)
-                    d["active"] = bool(d["active"])
-                    res.append(d)
-                self._json(200, res)
-                return
-
-            if path == "/api/purchases":
-                u = self._require_user()
-                if not u:
-                    return
-                rows = _db("SELECT * FROM purchases WHERE user_id=? ORDER BY id DESC LIMIT 50", (u["id"],))
-                self._json(200, [dict(r) for r in rows])
-                return
-
-            if path == "/api/loader/download":
-                u = self._require_user("GET", path)
-                if not u:
-                    return
-                if not has_active_subscription(u):
-                    self._err(403, "Active subscription required")
-                    return
-                p = os.environ.get("LOADER_PATH", os.path.join(ROOT, "releases", "SnowClientLoader.exe"))
-                if not os.path.isfile(p):
-                    self._err(404, "Loader build not published yet")
-                    return
-                if head_only:
-                    sz = os.path.getsize(p)
-                    self.send_response(200)
-                    self.send_header("Content-Type", "application/octet-stream")
-                    self.send_header("Content-Length", str(sz))
-                    self.end_headers()
-                    return
-                with open(p, "rb") as f:
-                    self._send(200, f.read(), "application/octet-stream",
-                               {"Content-Disposition": 'attachment; filename="SnowClientLoader.exe"'})
-                return
-
-            if path == "/api/admin/stats":
-                if not self._require_admin():
-                    return
-                self._json(200, {
-                    "users": _db1("SELECT COUNT(*) c FROM users")["c"],
-                    "banned": _db1("SELECT COUNT(*) c FROM users WHERE banned=1")["c"],
-                    "subscriptions": _db1("SELECT COUNT(DISTINCT user_id) c FROM purchases WHERE expires_at='' OR expires_at>?", (now_iso(),))["c"],
-                    "revenue": _db1("SELECT COALESCE(SUM(total_deposits),0) s FROM users")["s"],
-                    "keys_unused": _db1("SELECT COUNT(*) c FROM keys WHERE used_by IS NULL")["c"],
-                })
-                return
-
-            if path == "/api/admin/users":
-                if not self._require_admin():
-                    return
-                q = (qs.get("q", [""])[0] or "").strip()
-                if q:
-                    rows = _db(
-                        "SELECT * FROM users WHERE username ILIKE ? OR email ILIKE ? OR hwid ILIKE ? ORDER BY id DESC LIMIT 100",
-                        (f"%{q}%", f"%{q}%", f"%{q}%"),
-                    )
-                else:
-                    rows = _db("SELECT * FROM users ORDER BY id DESC LIMIT 100")
-                out = []
-                for r in rows:
-                    d = user_json(r)
-                    d["banned"] = bool(r["banned"])
-                    d["ban_reason"] = r["ban_reason"]
-                    out.append(d)
-                self._json(200, out)
-                return
-
-            if path == "/api/admin/keys":
-                if not self._require_admin():
-                    return
-                rows = _db(
-                    """SELECT k.*, p.title product_title, u.username used_by_name
-                       FROM keys k LEFT JOIN products p ON p.id=k.product_id
-                       LEFT JOIN users u ON u.id=k.used_by ORDER BY k.created_at DESC LIMIT 200"""
-                )
-                self._json(200, [dict(r) for r in rows])
-                return
-
-            if path == "/api/admin/audit":
-                if not self._require_admin():
-                    return
-                rows = _db(
-                    """SELECT a.*, u.username actor_name FROM audit_log a
-                       LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.id DESC LIMIT 200"""
-                )
-                self._json(200, [dict(r) for r in rows])
-                return
-
-            if path.startswith("/api/launcher/pak/"):
-                pak_token = path[len("/api/launcher/pak/"):].strip()
-                if not re.fullmatch(r"[A-Za-z0-9_-]{24,80}", pak_token):
-                    self._err(400, "Invalid pak token")
-                    return
-                sess = _pop_session_pak(pak_token)
-                if not sess:
-                    self._err(403, "Invalid or expired pak token")
-                    return
-                try:
-                    storage_key = bytes.fromhex(os.environ.get("MOD_MASTER_KEY", "").strip())
-                    if len(storage_key) != 32:
-                        self._err(500, "Server crypto misconfiguration")
-                        return
-                    raw_pak = _get_base_pak_bytes()
-                    session_pak = _build_session_rekeyed_pak(raw_pak, storage_key, sess["key"])
-                    self._send(200, session_pak, "application/octet-stream", {
-                        "Cache-Control": "no-store, no-cache, must-revalidate",
-                        "X-Content-Type-Options": "nosniff",
-                    })
-                except Exception as exc:
-                    logger.error("Failed to build session pak: %s", exc, exc_info=True)
-                    self._err(502, "Failed to prepare session resources")
-                return
-
-            # статика из корня проекта (config.js, admin.js, script.js, css, картинки)
-            if (re.fullmatch(r"/[A-Za-z0-9_.-]+", path) and not path.startswith("/.")
-                    and os.path.splitext(path)[1].lower() in _ROOT_STATIC_EXT):
-                self._serve_file(path, cache="no-cache")
-                return
-
-            self._err(404, "Not found")
-        except Exception as e:
-            logger.error("GET %s error: %s", self.path, e)
-            traceback.print_exc()
-            self._err(500, "Internal server error")
-
-    def do_POST(self):
-        try:
-            path = unquote(urlsplit(self.path).path)
-            ip = self._ip()
-
-            if path in UPLOAD_PATHS:
-                u = self._require_user()
-                if not u:
-                    return
-                if not rate_ok(f"up:{u['id']}", 10, 60):
-                    self._err(429, "Too many uploads")
-                    return
-                raw = self._read_body(MAX_UPLOAD)
-                if raw is None:
-                    self._err(413, "Max file size is 3 MB")
-                    return
-                ct = self.headers.get("Content-Type", "")
-                if "multipart/form-data" not in ct or "boundary=" not in ct:
-                    self._err(400, "Multipart form expected")
-                    return
-                boundary = ct.split("boundary=", 1)[1].strip().strip('"').encode()
-                file_bytes, fname = b"", "file.png"
-                for part in raw.split(b"--" + boundary):
-                    if b"Content-Disposition" in part and b'name="file"' in part:
-                        hdr, _, body = part.partition(b"\r\n\r\n")
-                        m = re.search(rb'filename="([^"]+)"', hdr)
-                        if m:
-                            fname = m.group(1).decode("utf-8", "ignore")
-                        file_bytes = body.rstrip(b"\r\n-")
-                        break
-                if not file_bytes:
-                    self._err(400, "No file uploaded")
-                    return
-                kind = "avatar" if path.endswith("/avatar") else "cover"
-                try:
-                    url = save_upload(file_bytes, fname, kind)
-                except ValueError as e:
-                    self._err(400, str(e))
-                    return
-                _db(f"UPDATE users SET {kind}=? WHERE id=?", (url, u["id"]))
-                self._json(200, {"url": url, "user": user_json(get_user_by_id(u["id"]))})
-                return
-
-            body = self._read_json()
-            if body is None:
-                self._err(400, "Invalid JSON")
-                return
-
-            if path == "/api/auth/register":
-                if not rate_ok(f"reg:{ip}", 5, 3600):
-                    self._err(429, "Too many registrations, try later")
-                    return
-                if TURNSTILE_SECRET and not verify_turnstile(body.get("turnstileToken") or body.get("turnstile_token"), ip):
-                    self._err(400, "Капча не пройдена")
-                    return
-                username = (body.get("username") or "").strip()
-                email = (body.get("email") or "").strip().lower()
-                pw = body.get("password") or ""
-                ref = (body.get("ref") or body.get("referral_code") or "").strip()
-                if not re.fullmatch(r"[A-Za-z0-9_]{3,20}", username):
-                    self._err(400, "Username must be 3-20 chars: letters, digits, _")
-                    return
-                if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(email) > 120:
-                    self._err(400, "Invalid email")
-                    return
-                if not (MIN_PW <= len(pw) <= MAX_PW):
-                    self._err(400, f"Password must be {MIN_PW}-{MAX_PW} characters")
-                    return
-                if not (body.get("accept_terms") or body.get("acceptTerms")):
-                    self._err(400, "Необходимо принять условия оферты и политику конфиденциальности")
-                    return
-                if _db1("SELECT id FROM users WHERE LOWER(username)=LOWER(?) OR email=?", (username, email)):
-                    self._err(409, "Username or email already exists")
-                    return
-                my_ref = "SNOW-" + secrets.token_hex(3).upper()
-                try:
-                    _db(
-                        "INSERT INTO users(username,email,pass_hash,ref_code,terms_accepted_at,terms_version,created_at) VALUES(?,?,?,?,?,?,?)",
-                        (username, email, hash_password(pw), my_ref, now_iso(), TERMS_VERSION, now_iso()),
-                    )
-                except psycopg2.IntegrityError:
-                    self._err(409, "Username or email already exists")
-                    return
-                u = _db1("SELECT * FROM users WHERE email=?", (email,))
-                if ref:
-                    owner = _db1("SELECT * FROM users WHERE ref_code=?", (ref,))
-                    if owner and owner["id"] != u["id"]:
-                        _db("UPDATE users SET referred_by=? WHERE id=?", (owner["id"], u["id"]))
-                        _db("UPDATE users SET ref_uses=ref_uses+1 WHERE id=?", (owner["id"],))
-                tok = secrets.token_hex(32)
-                _db("INSERT INTO tokens(token,user_id,created_at,scope) VALUES(?,?,?,'web')", (_th(tok), u["id"], now_iso()))
-                cookie = f"snow_session={tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age={TOKEN_TTL}"
-                self._json(201, {"token": tok, "user": user_json(u)}, {"Set-Cookie": cookie})
-                return
-
-            if path == "/api/auth/login":
-                if not rate_ok(f"login:{ip}", 10, 300):
-                    self._err(429, "Too many login attempts")
-                    return
-                if TURNSTILE_SECRET and not verify_turnstile(body.get("turnstileToken") or body.get("turnstile_token"), ip):
-                    self._err(400, "Капча не пройдена")
-                    return
-                login_val = (body.get("login") or body.get("username") or body.get("email") or "").strip()
-                pw = body.get("password") or ""
-                if not login_val or len(pw) > MAX_PW:
-                    self._err(400, "Missing credentials")
-                    return
-                u = _db1("SELECT * FROM users WHERE LOWER(username)=LOWER(?) OR LOWER(email)=LOWER(?)", (login_val, login_val))
-                ok = check_password(pw, u["pass_hash"] if u else _dummy_hash())
-                if not u or not ok:
-                    self._err(401, "Invalid credentials")
-                    return
-                if u["banned"]:
-                    self._err(403, f"Account banned: {u['ban_reason'] or 'violation'}")
-                    return
-                tok = secrets.token_hex(32)
-                _db("INSERT INTO tokens(token,user_id,created_at,scope) VALUES(?,?,?,'web')", (_th(tok), u["id"], now_iso()))
-                cookie = f"snow_session={tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age={TOKEN_TTL}"
-                self._json(200, {"token": tok, "user": user_json(u)}, {"Set-Cookie": cookie})
-                return
-
-            if path == "/api/auth/logout":
-                tok = self._bearer()
-                if tok:
-                    _db("DELETE FROM tokens WHERE token=?", (_th(tok),))
-                self._json(200, {"ok": True}, {"Set-Cookie": "snow_session=; Path=/; HttpOnly; Max-Age=0"})
-                return
-
-            if path == "/api/auth/accept-terms":
-                u = self._require_user()
-                if not u:
-                    return
-                _db("UPDATE users SET terms_accepted_at=?, terms_version=? WHERE id=?", (now_iso(), TERMS_VERSION, u["id"]))
-                self._json(200, {"ok": True, "terms_version": TERMS_VERSION})
-                return
-
-            if path == "/api/auth/mfa":
-                u = self._require_user()
-                if not u or u["role"] != "admin":
-                    self._err(403, "Forbidden")
-                    return
-                if not rate_ok(f"mfa:{u['id']}", 5, 300):
-                    self._err(429, "Too many attempts")
-                    return
-                pw = body.get("password") or ""
-                if not check_password(pw, u["pass_hash"]):
-                    self._err(401, "Wrong password")
-                    return
-                _db("UPDATE tokens SET mfa_at=? WHERE token=?", (time.time(), u["_token"]))
-                self._json(200, {"ok": True})
-                return
-
-            if path == "/api/profile/me/password":
-                u = self._require_user()
-                if not u:
-                    return
-                old_pw = body.get("old_password") or body.get("current_password") or ""
-                new_pw = body.get("new_password") or ""
-                if not (MIN_PW <= len(new_pw) <= MAX_PW):
-                    self._err(400, f"Password must be {MIN_PW}-{MAX_PW} characters")
-                    return
-                if not check_password(old_pw, u["pass_hash"]):
-                    self._err(401, "Current password is wrong")
-                    return
-                _db("UPDATE users SET pass_hash=? WHERE id=?", (hash_password(new_pw), u["id"]))
-                _db("DELETE FROM tokens WHERE user_id=? AND token<>?", (u["id"], u["_token"]))
-                revoke_remember(u["id"])
-                self._json(200, {"ok": True})
-                return
-
-            if path == "/api/profile/me/hwid/reset":
-                u = self._require_user()
-                if not u:
-                    return
-                if not u["hwid"]:
-                    self._err(400, "HWID is not bound")
-                    return
-                if u["balance"] < 150:
-                    self._err(402, "Insufficient balance (150 ₽ required)")
-                    return
-                _db("UPDATE users SET balance=balance-150, hwid='', hwid_bound_at='' WHERE id=?", (u["id"],))
-                revoke_remember(u["id"])
-                log_audit(u["id"], "hwid_reset_paid", "user", u["id"], "150 RUB")
-                self._json(200, user_json(get_user_by_id(u["id"])))
-                return
-
-            if path == "/api/launcher/auth":
-                if not rate_ok(f"lauth:{ip}", 15, 300):
-                    self._err(429, "Too many attempts")
-                    return
-                login_val = (body.get("username") or body.get("login") or "").strip()
-                pw = body.get("password") or ""
-                hwid = (body.get("hwid") or "").strip()[:64]
-                remember = bool(body.get("remember"))
-                nonce = (body.get("nonce") or "").strip()
-                client_pub = (body.get("client_pub") or "").strip()
-                if not re.fullmatch(r"[0-9a-f]{32}", nonce):
-                    self._err(400, "Invalid or missing session nonce")
-                    return
-                if not client_pub:
-                    self._err(400, "Missing ephemeral client public key")
-                    return
-                if not _consume_nonce(nonce):
-                    self._err(403, "Replay detected")
-                    return
-                req_hash = os.environ.get("LOADER_SHA256", "").strip()
-                got_hash = (body.get("loader_hash") or "").strip()
-                if req_hash and (not got_hash or not secrets.compare_digest(got_hash.lower(), req_hash.lower())):
-                    self._json(426, {"status": "outdated", "message": "Текущая версия лаунчера устарела. Скачайте актуальную версию в личном кабинете."})
-                    return
-                if not login_val or not hwid or len(pw) > MAX_PW:
-                    self._err(400, "Missing credentials or HWID")
-                    return
-                u = _db1("SELECT * FROM users WHERE LOWER(username)=LOWER(?) OR LOWER(email)=LOWER(?)", (login_val, login_val))
-                ok = check_password(pw, u["pass_hash"] if u else _dummy_hash())
-                if not u or not ok:
-                    self._err(401, "Invalid credentials")
-                    return
-                if u["banned"]:
-                    self._err(403, f"Banned: {u['ban_reason'] or 'violation'}")
-                    return
-                if not has_active_subscription(u):
-                    self._err(403, "No active subscription")
-                    return
-                if u["hwid"] and u["hwid"] != hwid:
-                    self._err(403, "HWID mismatch")
-                    return
-                if not u["hwid"]:
-                    _db("UPDATE users SET hwid=?, hwid_bound_at=? WHERE id=?", (hwid, now_iso(), u["id"]))
-                _db("UPDATE users SET launch_count = COALESCE(launch_count, 0) + 1, last_launch_at = ? WHERE id = ?", (now_iso(), u["id"]))
-                rem = issue_remember(u, hwid) if remember else ""
-                chk = issue_check_token(u["id"])
-                try:
-                    payload = build_launcher_success(u, hwid, nonce, client_pub, self.headers.get("Host", ""), rem, chk)
-                except ValueError as e:
-                    self._err(400, str(e))
-                    return
-                self._json(200, payload)
-                return
-
-            if path == "/api/launcher/web-session":
-                if not rate_ok(f"lweb:{ip}", 20, 300):
-                    self._err(429, "Too many attempts")
-                    return
-                tok = (body.get("token") or "").strip()
-                hwid = (body.get("hwid") or "").strip()[:64]
-                nonce = (body.get("nonce") or "").strip()
-                client_pub = (body.get("client_pub") or "").strip()
-                if not re.fullmatch(r"[0-9a-f]{32}", nonce):
-                    self._err(400, "Invalid or missing session nonce")
-                    return
-                if not client_pub:
-                    self._err(400, "Missing ephemeral client public key")
-                    return
-                if not _consume_nonce(nonce):
-                    self._err(403, "Replay detected")
-                    return
-                req_hash = os.environ.get("LOADER_SHA256", "").strip()
-                got_hash = (body.get("loader_hash") or "").strip()
-                if req_hash and (not got_hash or not secrets.compare_digest(got_hash.lower(), req_hash.lower())):
-                    self._json(426, {"status": "outdated", "message": "Текущая версия лаунчера устарела. Скачайте актуальную версию в личном кабинете."})
-                    return
-                if not tok or not hwid:
-                    self._err(400, "Missing token or HWID")
-                    return
-                u = get_user_by_token(tok)
-                if not u:
-                    u = get_user_by_remember(tok, hwid)
-                if not u:
-                    self._err(401, "Invalid or expired session")
-                    return
-                if not has_active_subscription(u):
-                    self._err(403, "No active subscription")
-                    return
-                if u["hwid"] and u["hwid"] != hwid:
-                    self._err(403, "HWID mismatch")
-                    return
-                if not u["hwid"]:
-                    _db("UPDATE users SET hwid=?, hwid_bound_at=? WHERE id=?", (hwid, now_iso(), u["id"]))
-                _db("UPDATE users SET launch_count = COALESCE(launch_count, 0) + 1, last_launch_at = ? WHERE id = ?", (now_iso(), u["id"]))
-                rem = ""
-                if u["_scope"] == "remember":
-                    _db("UPDATE launcher_remember SET used=1 WHERE token=?", (u["_token"],))
-                    rem = issue_remember(u, hwid, u["_expires"])
-                chk = issue_check_token(u["id"])
-                try:
-                    payload = build_launcher_success(u, hwid, nonce, client_pub, self.headers.get("Host", ""), rem, chk)
-                except ValueError as e:
-                    self._err(400, str(e))
-                    return
-                self._json(200, payload)
-                return
-
-            if path == "/api/launcher/check":
-                if not rate_ok(f"lchk:{ip}", 60, 60):
-                    self._err(429, "Too many requests")
-                    return
-                tok = (body.get("token") or "").strip()
-                if not check_launcher_token(tok):
-                    self._err(401, "Session expired")
-                    return
-                self._json(200, {"status": "ok"})
-                return
-
-            if path == "/api/launcher/logout":
-                tok = (body.get("token") or "").strip()
-                chk = (body.get("check_token") or "").strip()
-                if tok:
-                    row = _db1("SELECT user_id FROM launcher_remember WHERE token=?", (_th(tok),))
-                    if row:
-                        revoke_remember(row["user_id"])
-                if chk:
-                    _db("DELETE FROM tokens WHERE token=? AND scope='launcher'", (_th(chk),))
-                self._json(200, {"status": "ok"})
-                return
-
-            if path == "/api/friends/request":
-                u = self._require_user()
-                if not u:
-                    return
-                to_id = body.get("user_id")
-                if not isinstance(to_id, int) or to_id == u["id"]:
-                    self._err(400, "Invalid user")
-                    return
-                target = get_user_by_id(to_id)
-                if not target or target["banned"]:
-                    self._err(404, "User not found")
-                    return
-                ex = _db1(
-                    "SELECT * FROM friends WHERE (from_user=? AND to_user=?) OR (from_user=? AND to_user=?)",
-                    (u["id"], to_id, to_id, u["id"]),
-                )
-                if ex:
-                    if ex["status"] == "pending" and ex["from_user"] == to_id:
-                        _db("UPDATE friends SET status='accepted' WHERE id=?", (ex["id"],))
-                        self._json(200, {"status": "friends"})
-                        return
-                    self._err(409, "Request already exists")
-                    return
-                _db("INSERT INTO friends(from_user,to_user,status,created_at) VALUES(?,?,'pending',?)", (u["id"], to_id, now_iso()))
-                self._json(201, {"status": "outgoing"})
-                return
-
-            if path == "/api/friends/accept":
-                u = self._require_user()
-                if not u:
-                    return
-                fid = body.get("user_id")
-                row = _db1("SELECT * FROM friends WHERE from_user=? AND to_user=? AND status='pending'", (fid, u["id"]))
-                if not row:
-                    self._err(404, "Request not found")
-                    return
-                _db("UPDATE friends SET status='accepted' WHERE id=?", (row["id"],))
-                self._json(200, {"ok": True})
-                return
-
-            if path == "/api/friends/remove":
-                u = self._require_user()
-                if not u:
-                    return
-                oid = body.get("user_id")
-                _db("DELETE FROM friends WHERE (from_user=? AND to_user=?) OR (from_user=? AND to_user=?)", (u["id"], oid, oid, u["id"]))
-                self._json(200, {"ok": True})
-                return
-
-            if path == "/api/shop/buy":
-                u = self._require_user()
-                if not u:
-                    return
-                pid = body.get("product_id")
-                prod = _db1("SELECT * FROM products WHERE id=? AND visible=1", (pid,))
-                if not prod:
-                    self._err(404, "Product not found")
-                    return
-                price = float(prod["price"])
-                if u["balance"] < price:
-                    self._err(402, "Insufficient balance")
-                    return
-                _db("UPDATE users SET balance=balance-? WHERE id=?", (price, u["id"]))
-                grant_product(u["id"], prod, "buy")
-                if u["referred_by"] and price > 0:
-                    bonus = round(price * 0.15, 2)
-                    _db("UPDATE users SET balance=balance+?, ref_earned=ref_earned+? WHERE id=?", (bonus, bonus, u["referred_by"]))
-                self._json(200, {"ok": True, "user": user_json(get_user_by_id(u["id"]))})
-                return
-
-            if path == "/api/keys/activate":
-                u = self._require_user()
-                if not u:
-                    return
-                if not rate_ok(f"key:{u['id']}", 10, 600):
-                    self._err(429, "Too many attempts")
-                    return
-                code = (body.get("key") or body.get("code") or "").strip().upper()
-                k = _db1("SELECT * FROM keys WHERE key=?", (code,))
-                if not k:
-                    self._err(404, "Key not found")
-                    return
-                if k["used_by"]:
-                    self._err(409, "Key already used")
-                    return
-                prod = _db1("SELECT * FROM products WHERE id=?", (k["product_id"],))
-                if not prod:
-                    self._err(400, "Key product missing")
-                    return
-                _db("UPDATE keys SET used_by=?, used_at=? WHERE key=?", (u["id"], now_iso(), code))
-                grant_product(u["id"], prod, "key")
-                self._json(200, {"ok": True, "product": prod["title"], "user": user_json(get_user_by_id(u["id"]))})
-                return
-
-            if path == "/api/admin/keys/generate":
-                adm = self._require_admin()
-                if not adm:
-                    return
-                pid = body.get("product_id")
-                count = min(max(int(body.get("count", 1)), 1), 100)
-                if not _db1("SELECT id FROM products WHERE id=?", (pid,)):
-                    self._err(404, "Product not found")
-                    return
-                created = []
-                for _ in range(count):
-                    k = "SNOW-" + "-".join(secrets.token_hex(2).upper() for _ in range(4))
-                    _db("INSERT INTO keys(key,product_id,created_by,created_at) VALUES(?,?,?,?)", (k, pid, adm["id"], now_iso()))
-                    created.append(k)
-                log_audit(adm["id"], "keys_generate", "product", pid, f"count={count}")
-                self._json(201, {"keys": created})
-                return
-
-            if path.startswith("/api/admin/users/") and path.endswith("/grant-sub"):
-                adm = self._require_admin()
-                if not adm:
-                    return
-                uid = int(path.split("/")[-2])
-                days = int(body.get("days", 30))
-                prod = {"id": 0, "title": f"Admin grant ({days or 'Lifetime'}d)", "price": 0, "duration_days": max(days, 0)}
-                grant_product(uid, prod, "admin")
-                log_audit(adm["id"], "grant_sub", "user", uid, f"days={days}")
-                self._json(200, {"ok": True})
-                return
-
-            if path.startswith("/api/admin/users/") and path.endswith("/grant-cosmetic"):
-                adm = self._require_admin()
-                if not adm:
-                    return
-                uid = int(path.split("/")[-2])
-                cid = int(body.get("cosmetic_id", 0))
-                _db("INSERT INTO inventory(user_id,cosmetic_id,active,granted_at) VALUES(?,?,0,?) ON CONFLICT DO NOTHING", (uid, cid, now_iso()))
-                log_audit(adm["id"], "grant_cosmetic", "user", uid, f"cosmetic={cid}")
-                self._json(200, {"ok": True})
-                return
-
-            if path == "/api/admin/products":
-                adm = self._require_admin()
-                if not adm:
-                    return
-                title = (body.get("title") or "").strip()[:60]
-                if not title:
-                    self._err(400, "Title required")
-                    return
-                _db(
-                    "INSERT INTO products(title,subtitle,price,duration_days,badge,popular,features,sort_order) VALUES(?,?,?,?,?,?,?,?)",
-                    (
-                        title,
-                        (body.get("subtitle") or "")[:120],
-                        float(body.get("price", 0)),
-                        int(body.get("duration_days", 30)),
-                        (body.get("badge") or "")[:20],
-                        1 if body.get("popular") else 0,
-                        json.dumps(body.get("features") or [], ensure_ascii=False),
-                        int(body.get("sort_order", 10)),
-                    ),
-                )
-                _products_cache["t"] = 0
-                log_audit(adm["id"], "product_create", "product", title)
-                self._json(201, {"ok": True})
-                return
-
-            if path == "/api/admin/cosmetics":
-                adm = self._require_admin()
-                if not adm:
-                    return
-                title = (body.get("title") or "").strip()[:60]
-                if not title:
-                    self._err(400, "Title required")
-                    return
-                _db(
-                    "INSERT INTO cosmetics(type,title,description,preview_url,asset_url,rarity,price) VALUES(?,?,?,?,?,?,?)",
-                    (
-                        (body.get("type") or "cape")[:20],
-                        title,
-                        (body.get("description") or "")[:200],
-                        (body.get("preview_url") or "")[:200],
-                        (body.get("asset_url") or "")[:200],
-                        (body.get("rarity") or "common")[:20],
-                        float(body.get("price", 0)),
-                    ),
-                )
-                _cosmetics_cache["t"] = 0
-                log_audit(adm["id"], "cosmetic_create", "cosmetic", title)
-                self._json(201, {"ok": True})
-                return
-
-            self._err(404, "Not found")
-        except Exception as e:
-            logger.error("POST %s error: %s", self.path, e)
-            traceback.print_exc()
-            self._err(500, "Internal server error")
-
-    def do_PATCH(self):
-        try:
-            path = unquote(urlsplit(self.path).path)
-            body = self._read_json()
-            if body is None:
-                self._err(400, "Invalid JSON")
-                return
-
-            if path == "/api/profile/me":
-                u = self._require_user()
-                if not u:
-                    return
-                bio = (body.get("bio") if "bio" in body else u["bio"] or "").strip()[:240]
-                _db("UPDATE users SET bio=? WHERE id=?", (bio, u["id"]))
-                self._json(200, user_json(get_user_by_id(u["id"])))
-                return
-
-            if path == "/api/inventory/equip":
-                u = self._require_user()
-                if not u:
-                    return
-                cid = body.get("cosmetic_id")
-                row = _db1(
-                    "SELECT i.*, c.type FROM inventory i JOIN cosmetics c ON c.id=i.cosmetic_id WHERE i.user_id=? AND i.cosmetic_id=?",
-                    (u["id"], cid),
-                )
-                if not row:
-                    self._err(404, "Not in inventory")
-                    return
-                new_state = 0 if row["active"] else 1
-                if new_state:
-                    _db(
-                        "UPDATE inventory SET active=0 WHERE user_id=? AND cosmetic_id IN (SELECT id FROM cosmetics WHERE type=?)",
-                        (u["id"], row["type"]),
-                    )
-                _db("UPDATE inventory SET active=? WHERE user_id=? AND cosmetic_id=?", (new_state, u["id"], cid))
-                self._json(200, {"ok": True, "active": bool(new_state)})
-                return
-
-            if path.startswith("/api/admin/users/"):
-                adm = self._require_admin()
-                if not adm:
-                    return
-                uid = int(path.split("/")[-1])
-                target = get_user_by_id(uid)
-                if not target:
-                    self._err(404, "User not found")
-                    return
-                if "role" in body and body["role"] in ("user", "beta_tester", "moderator", "admin"):
-                    if uid == adm["id"] and body["role"] != "admin":
-                        self._err(400, "Cannot demote self")
-                        return
-                    _db("UPDATE users SET role=? WHERE id=?", (body["role"], uid))
-                    log_audit(adm["id"], "role_change", "user", uid, body["role"])
-                if "balance" in body:
-                    val = float(body["balance"])
-                    if not math.isfinite(val) or val < 0:
-                        self._err(400, "Invalid balance")
-                        return
-                    _db("UPDATE users SET balance=? WHERE id=?", (round(val, 2), uid))
-                    log_audit(adm["id"], "balance_set", "user", uid, str(val))
-                if "banned" in body:
-                    if uid == adm["id"]:
-                        self._err(400, "Cannot ban self")
-                        return
-                    b = 1 if body["banned"] else 0
-                    reason = (body.get("ban_reason") or "")[:200] if b else ""
-                    _db("UPDATE users SET banned=?, ban_reason=? WHERE id=?", (b, reason, uid))
-                    if b:
-                        _db("DELETE FROM tokens WHERE user_id=?", (uid,))
-                    log_audit(adm["id"], "ban" if b else "unban", "user", uid, reason)
-                if body.get("reset_hwid"):
-                    _db("UPDATE users SET hwid='', hwid_bound_at='' WHERE id=?", (uid,))
-                    revoke_remember(uid)
-                    log_audit(adm["id"], "hwid_reset", "user", uid)
-                self._json(200, {"ok": True})
-                return
-
-            if path.startswith("/api/admin/products/"):
-                adm = self._require_admin()
-                if not adm:
-                    return
-                pid = int(path.split("/")[-1])
-                if "visible" in body:
-                    _db("UPDATE products SET visible=? WHERE id=?", (1 if body["visible"] else 0, pid))
-                if "price" in body:
-                    _db("UPDATE products SET price=? WHERE id=?", (float(body["price"]), pid))
-                _products_cache["t"] = 0
-                self._json(200, {"ok": True})
-                return
-
-            self._err(404, "Not found")
-        except Exception as e:
-            logger.error("PATCH %s error: %s", self.path, e)
-            traceback.print_exc()
-            self._err(500, "Internal server error")
-
-    def do_DELETE(self):
-        try:
-            path = unquote(urlsplit(self.path).path)
-            if path.startswith("/api/admin/keys/"):
-                adm = self._require_admin()
-                if not adm:
-                    return
-                code = path.split("/")[-1]
-                _db("DELETE FROM keys WHERE key=? AND used_by IS NULL", (code,))
-                log_audit(adm["id"], "key_delete", "key", code)
-                self._json(200, {"ok": True})
-                return
-            self._err(404, "Not found")
-        except Exception as e:
-            logger.error("DELETE %s error: %s", self.path, e)
-            traceback.print_exc()
-            self._err(500, "Internal server error")
+    return h.json_out({"message": "Неизвестное действие"}, 400)
 
 
-class ThreadedHTTPServer(http.server.ThreadingHTTPServer):
-    daemon_threads = True
+@route("POST", "/api/admin/users/ban")
+def admin_ban(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    uid = body.get("userId")
+    target = get_user_by_id(uid)
+    if not target:
+        return h.json_out({"message": "Пользователь не найден"}, 404)
+    if target["role"] == "admin":
+        return h.json_out({"message": "Админа заблокировать нельзя"}, 403)
+    banned = 1 if body.get("banned") else 0
+    audit(user, "ban" if banned else "unban", "user=%s" % uid)
+    _db("UPDATE users SET banned=? WHERE id=?", (banned, uid))
+    if banned:
+        _db("DELETE FROM tokens WHERE user_id=?", (uid,))
+        revoke_remember(uid)
+    return h.json_out({"success": True, "banned": bool(banned)})
 
 
-def _ensure_extra_schema():
-    _exec_script("""
-        CREATE TABLE IF NOT EXISTS used_nonces(
-            nonce TEXT PRIMARY KEY,
-            expires_at DOUBLE PRECISION NOT NULL
+@route("POST", "/api/admin/users/delete")
+def admin_delete_user(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    uid = body.get("userId")
+    target = get_user_by_id(uid)
+    if not target:
+        return h.json_out({"message": "Пользователь не найден"}, 404)
+    if target["role"] == "admin" or target["id"] == user["id"]:
+        return h.json_out({"message": "Нельзя удалить администратора"}, 403)
+    audit(user, "delete_user", "user=%s username=%s" % (uid, target["username"]))
+    _rm_upload(target.get("avatar"))
+    _rm_upload(target.get("cover"))
+    _db("DELETE FROM tokens WHERE user_id=?", (uid,))
+    revoke_remember(uid)
+    _db("DELETE FROM inventory WHERE user_id=?", (uid,))
+    _db("DELETE FROM purchases WHERE user_id=?", (uid,))
+    _db("UPDATE keys SET used_by=NULL, used_at=NULL WHERE used_by=?", (uid,))
+    _db("DELETE FROM users WHERE id=?", (uid,))
+    return h.json_out({"success": True})
+
+
+@route("GET", "/api/admin/keys")
+def admin_keys(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    rows = _db(
+        "SELECT k.*, u.username AS used_by_name FROM keys k LEFT JOIN users u ON u.id=k.used_by ORDER BY k.created_at DESC"
+    )
+    out = []
+    for r in rows:
+        p = find_product(r["product_id"]) or {}
+        out.append({
+            "key": r["key"],
+            "product_id": r["product_id"],
+            "product_title": p.get("title") or ("#%s" % r["product_id"]),
+            "used_by": r["used_by_name"],
+            "used_at": r["used_at"],
+            "created_at": r["created_at"],
+        })
+    return h.json_out({"success": True, "data": out})
+
+
+@route("POST", "/api/admin/keys/generate")
+def admin_keys_gen(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    prod = find_product(body.get("productId"))
+    if not prod:
+        return h.json_out({"message": "Выберите товар"}, 400)
+    try:
+        count = max(1, min(100, int(body.get("count") or 1)))
+    except (TypeError, ValueError):
+        return h.json_out({"message": "Некорректное количество"}, 400)
+    audit(user, "generate_keys", "product=%s count=%s" % (prod["id"], count))
+    created = []
+    for _ in range(count):
+        k = "SNOW-" + "-".join(secrets.token_hex(2).upper() for _ in range(3))
+        _db(
+            "INSERT INTO keys(key,product_id,created_by,created_at) VALUES(?,?,?,?)",
+            (k, int(prod["id"]), user["id"], now_iso()),
+        )
+        created.append(k)
+    return h.json_out({"success": True, "keys": created})
+
+
+@route("POST", "/api/admin/keys/delete")
+def admin_keys_del(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    k = str(body.get("key") or "")
+    audit(user, "delete_key", k)
+    _db("DELETE FROM keys WHERE key=?", (k,))
+    return h.json_out({"success": True})
+
+
+@route("GET", "/api/admin/promos")
+def admin_promos(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    rows = _db("SELECT * FROM promocodes ORDER BY created_at DESC")
+    return h.json_out({"success": True, "data": [dict(r) for r in rows]})
+
+
+@route("POST", "/api/admin/promos/create")
+def admin_promos_create(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    code = str(body.get("code") or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9_-]{2,32}", code):
+        return h.json_out({"message": "Код: 2-32 символа (латиница, цифры, _-)"}, 400)
+    try:
+        disc = int(body.get("discount") or 0)
+        max_u = int(body.get("maxUses") or 0)
+        days = int(body.get("days") or 0)
+    except (TypeError, ValueError):
+        return h.json_out({"message": "Некорректные числа"}, 400)
+    if not 1 <= disc <= 99:
+        return h.json_out({"message": "Скидка от 1% до 99%"}, 400)
+    if max_u < 0 or max_u > 1000000 or days < 0 or days > 3650:
+        return h.json_out({"message": "Некорректные лимиты"}, 400)
+    if _db1("SELECT 1 FROM promocodes WHERE code=?", (code,)):
+        return h.json_out({"message": "Такой промокод уже есть"}, 400)
+    exp = (
+        time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() + days * 86400)) + ".000Z"
+        if days > 0 else None
+    )
+    _db(
+        "INSERT INTO promocodes(code,discount,max_uses,expires_at,created_by,created_at) VALUES(?,?,?,?,?,?)",
+        (code, disc, max_u, exp, user["id"], now_iso()),
+    )
+    audit(user, "create_promo", "code=%s discount=%s%%" % (code, disc))
+    return h.json_out({"success": True})
+
+
+@route("POST", "/api/admin/promos/toggle")
+def admin_promos_toggle(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    code = str(body.get("code") or "").strip().upper()
+    active = 1 if body.get("active") else 0
+    _db("UPDATE promocodes SET active=? WHERE code=?", (active, code))
+    audit(user, "promo_active", "code=%s active=%s" % (code, active))
+    return h.json_out({"success": True})
+
+
+@route("POST", "/api/admin/promos/delete")
+def admin_promos_delete(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    code = str(body.get("code") or "").strip().upper()
+    _db("DELETE FROM promocodes WHERE code=?", (code,))
+    audit(user, "delete_promo", code)
+    return h.json_out({"success": True})
+
+
+@route("GET", "/api/admin/payments")
+def admin_payments(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    rows = _db(
+        "SELECT p.*, u.username FROM payments p LEFT JOIN users u ON u.id=p.user_id"
+        " ORDER BY p.created_at DESC LIMIT 200"
+    )
+    out = []
+    for r in rows:
+        pr = find_product(r["product_id"]) or {}
+        d = dict(r)
+        d["product_title"] = pr.get("title") or ("#%s" % r["product_id"])
+        out.append(d)
+    return h.json_out({"success": True, "data": out})
+
+
+def _b32(s):
+    s = s.upper().replace(" ", "")
+    return base64.b32decode(s + "=" * ((8 - len(s) % 8) % 8))
+
+
+def totp_code(secret, t=None):
+    msg = struct.pack(">Q", int((t if t is not None else time.time()) // 30))
+    dig = hmac.new(_b32(secret), msg, hashlib.sha1).digest()
+    off = dig[-1] & 0x0F
+    num_val = ((dig[off] & 0x7F) << 24) | (dig[off + 1] << 16) | (dig[off + 2] << 8) | dig[off + 3]
+    return "%06d" % (num_val % 1000000)
+
+
+def totp_verify(secret, code):
+    code = re.sub(r"\s+", "", str(code or ""))
+    if not re.fullmatch(r"\d{6}", code):
+        return False
+    now = time.time()
+    return any(secrets.compare_digest(totp_code(secret, now + d), code) for d in (-30, 0, 30))
+
+
+def audit(user, action, detail=""):
+    _db(
+        "INSERT INTO audit(ts,admin_id,admin_name,action,detail) VALUES(?,?,?,?,?)",
+        (now_iso(), user["id"], user["username"], action, detail[:500]),
+    )
+
+
+def throttled(key, limit=10, window=900):
+    now = time.time()
+    _db("DELETE FROM rate_limits WHERE ts < ?", (now - 3600,))
+    row = _db1("SELECT COUNT(*) AS cnt FROM rate_limits WHERE rkey=? AND ts >= ?", (key, now - window))
+    return int((row or {}).get("cnt") or 0) >= limit
+
+
+def note_fail(key):
+    _db("INSERT INTO rate_limits(rkey, ts) VALUES(?, ?)", (key, time.time()))
+
+
+@route("GET", "/api/admin/mfa/status")
+def admin_mfa_status(h, body, user):
+    if not is_admin_role(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    return h.json_out({
+        "success": True,
+        "enrolled": bool(user["totp_enabled"]),
+        "verified": require_admin(user),
+    })
+
+
+@route("POST", "/api/admin/mfa/enroll")
+def admin_mfa_enroll(h, body, user):
+    if not is_admin_role(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    if user["totp_enabled"]:
+        return h.json_out({"message": "2FA уже привязана"}, 400)
+    sec = base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+    _db("UPDATE users SET totp_secret=? WHERE id=?", (sec, user["id"]))
+    label = urllib.parse.quote("SnowClient:" + user["username"])
+    uri = "otpauth://totp/%s?secret=%s&issuer=SnowClient" % (label, sec)
+    return h.json_out({"success": True, "secret": sec, "uri": uri})
+
+
+@route("POST", "/api/admin/mfa/verify")
+def admin_mfa_verify(h, body, user):
+    if not is_admin_role(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    k = "mfa:%s" % user["id"]
+    if throttled(k, 5, 300):
+        return h.json_out({"message": "Слишком много неверных кодов. Подождите 5 минут"}, 429)
+    sec = user["totp_secret"] or ""
+    if not sec or not totp_verify(sec, body.get("code")):
+        note_fail(k)
+        return h.json_out({"message": "Неверный 6-значный код"}, 400)
+    if not user["totp_enabled"]:
+        _db("UPDATE users SET totp_enabled=1 WHERE id=?", (user["id"],))
+        audit(user, "mfa_enabled")
+    _db("UPDATE tokens SET mfa_at=? WHERE token=?", (time.time(), user["_token"]))
+    audit(user, "mfa_verified")
+    return h.json_out({"success": True})
+
+
+def _bk_hash(code):
+    return hashlib.sha256(re.sub(r"[\s-]", "", str(code or "")).lower().encode()).hexdigest()
+
+
+def _bk_load(u):
+    try:
+        v = json.loads(u.get("totp_backup") or "[]")
+        return v if isinstance(v, list) else []
+    except (ValueError, TypeError):
+        return []
+
+
+def _mfa_code_ok(u, code, consume=True):
+    sec = u["totp_secret"] or ""
+    if sec and totp_verify(sec, code):
+        return True
+    raw = re.sub(r"[\s-]", "", str(code or ""))
+    if re.fullmatch(r"[0-9a-fA-F]{10}", raw):
+        hs = _bk_load(u)
+        hc = _bk_hash(raw)
+        for x in hs:
+            if secrets.compare_digest(x, hc):
+                if consume:
+                    hs.remove(x)
+                    _db("UPDATE users SET totp_backup=? WHERE id=?", (json.dumps(hs), u["id"]))
+                return True
+    return False
+
+
+def _need_admin_role(h, user):
+    if not is_admin_role(user):
+        h.json_out({"message": "Доступ только для админа"}, 403)
+        return False
+    return True
+
+
+@route("GET", "/api/admin/2fa/status")
+def admin_2fa_status(h, body, user):
+    if not _need_admin_role(h, user):
+        return
+    return h.json_out({
+        "success": True,
+        "enabled": bool(user["totp_enabled"]),
+        "verified": require_admin(user),
+        "backup_left": len(_bk_load(user)),
+    })
+
+
+@route("POST", "/api/admin/2fa/setup")
+def admin_2fa_setup(h, body, user):
+    if not _need_admin_role(h, user):
+        return
+    if user["totp_enabled"]:
+        return h.json_out({"message": "2FA уже включена"}, 400)
+    sec = base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+    _db("UPDATE users SET totp_secret=? WHERE id=?", (sec, user["id"]))
+    label = urllib.parse.quote("SnowClient:" + user["username"])
+    uri = "otpauth://totp/%s?secret=%s&issuer=SnowClient" % (label, sec)
+    return h.json_out({"success": True, "secret": sec, "uri": uri})
+
+
+@route("POST", "/api/admin/2fa/enable")
+def admin_2fa_enable(h, body, user):
+    if not _need_admin_role(h, user):
+        return
+    if user["totp_enabled"]:
+        return h.json_out({"message": "2FA уже включена"}, 400)
+    k = "mfa:%s" % user["id"]
+    if throttled(k, 5, 300):
+        return h.json_out({"message": "Слишком много неверных кодов. Подождите 5 минут"}, 429)
+    sec = user["totp_secret"] or ""
+    if not sec or not totp_verify(sec, body.get("code")):
+        note_fail(k)
+        return h.json_out({"message": "Неверный 6-значный код"}, 400)
+    plain = [secrets.token_hex(5) for _ in range(8)]
+    _db(
+        "UPDATE users SET totp_enabled=1, totp_backup=? WHERE id=?",
+        (json.dumps([_bk_hash(c) for c in plain]), user["id"]),
+    )
+    _db("UPDATE tokens SET mfa_at=? WHERE token=?", (time.time(), user["_token"]))
+    audit(user, "mfa_enabled")
+    return h.json_out({"success": True, "backup_codes": plain})
+
+
+@route("POST", "/api/admin/2fa/verify")
+def admin_2fa_verify(h, body, user):
+    if not _need_admin_role(h, user):
+        return
+    if not user["totp_enabled"]:
+        return h.json_out({"message": "2FA не включена"}, 400)
+    k = "mfa:%s" % user["id"]
+    if throttled(k, 5, 300):
+        return h.json_out({"message": "Слишком много неверных кодов. Подождите 5 минут"}, 429)
+    if not _mfa_code_ok(user, body.get("code")):
+        note_fail(k)
+        return h.json_out({"message": "Неверный код"}, 400)
+    _db("UPDATE tokens SET mfa_at=? WHERE token=?", (time.time(), user["_token"]))
+    audit(user, "mfa_verified")
+    return h.json_out({"success": True})
+
+
+@route("POST", "/api/admin/2fa/disable")
+def admin_2fa_disable(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    k = "mfaoff:%s" % user["id"]
+    if throttled(k, 5, 300):
+        return h.json_out({"message": "Слишком много попыток. Подождите 5 минут"}, 429)
+    pw = str(body.get("password") or "")
+    if not check_password(pw, user["pass_hash"]) or not _mfa_code_ok(user, body.get("code")):
+        note_fail(k)
+        return h.json_out({"message": "Неверный пароль или код"}, 400)
+    _db("UPDATE users SET totp_enabled=0, totp_secret='', totp_backup='[]' WHERE id=?", (user["id"],))
+    audit(user, "mfa_disabled")
+    return h.json_out({"success": True})
+
+
+@route("GET", "/api/admin/products")
+def admin_products(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    return h.json_out({"success": True, "data": fetch_products()})
+
+
+@route("GET", "/api/admin/purchases")
+def admin_purchases(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    rows = _db(
+        "SELECT p.id, p.user_id, u.username, p.product_id, p.title, p.price, p.source,"
+        " p.purchased_at, p.expires_at FROM purchases p LEFT JOIN users u ON u.id=p.user_id"
+        " ORDER BY p.id DESC LIMIT 5000"
+    )
+    return h.json_out({"success": True, "data": [dict(r) for r in rows]})
+
+
+@route("POST", "/api/admin/promos/update")
+def admin_promos_update(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    code = str(body.get("code") or "").strip().upper()
+    action = str(body.get("action") or "")
+    row = _db1("SELECT active FROM promocodes WHERE code=?", (code,))
+    if not row:
+        return h.json_out({"message": "Промокод не найден"}, 404)
+    if action == "toggle":
+        new = 0 if row["active"] else 1
+        _db("UPDATE promocodes SET active=? WHERE code=?", (new, code))
+        audit(user, "promo_active", "code=%s active=%s" % (code, new))
+        return h.json_out({"success": True, "active": new})
+    if action == "delete":
+        _db("DELETE FROM promocodes WHERE code=?", (code,))
+        audit(user, "delete_promo", code)
+        return h.json_out({"success": True})
+    return h.json_out({"message": "Неизвестное действие"}, 400)
+
+
+@route("POST", "/api/admin/promos/uses")
+def admin_promos_uses(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    code = str(body.get("code") or "").strip().upper()
+    rows = _db(
+        "SELECT pu.user_id, u.username, pu.discount, pu.amount, pu.used_at FROM promo_uses pu"
+        " LEFT JOIN users u ON u.id=pu.user_id WHERE pu.code=? ORDER BY pu.used_at DESC LIMIT 500",
+        (code,),
+    )
+    return h.json_out({"success": True, "data": [dict(r) for r in rows]})
+
+
+@route("POST", "/api/admin/users/logout")
+def admin_users_logout(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    try:
+        uid = int(body.get("userId"))
+    except (TypeError, ValueError):
+        return h.json_out({"message": "Некорректный userId"}, 400)
+    target = get_user_by_id(uid)
+    if not target:
+        return h.json_out({"message": "Пользователь не найден"}, 404)
+    if target["role"] == "admin" and target["id"] != user["id"]:
+        return h.json_out({"message": "Нельзя трогать другого админа"}, 403)
+    _db("DELETE FROM tokens WHERE user_id=?", (uid,))
+    revoke_remember(uid)
+    audit(user, "kick_sessions", "user=%s" % uid)
+    return h.json_out({"success": True})
+
+
+@route("POST", "/api/admin/cosmetics/delete")
+def admin_cosmetics_delete(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    try:
+        uid, cid = int(body.get("userId")), int(body.get("cosmeticId"))
+    except (TypeError, ValueError):
+        return h.json_out({"message": "Некорректные данные"}, 400)
+    _db("DELETE FROM inventory WHERE user_id=? AND cosmetic_id=?", (uid, cid))
+    audit(user, "remove_cosmetic", "user=%s cosmetic=%s" % (uid, cid))
+    return h.json_out({"success": True})
+
+
+@route("GET", "/api/admin/audit")
+def admin_audit(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    rows = _db("SELECT * FROM audit ORDER BY id DESC LIMIT 200")
+    return h.json_out({"success": True, "data": [dict(r) for r in rows]})
+
+
+@route("GET", "/api/admin/stats")
+def admin_stats(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    d = {
+        "users": _db1("SELECT COUNT(*) c FROM users")["c"],
+        "purchases": _db1("SELECT COUNT(*) c FROM purchases")["c"],
+        "revenue": _db1("SELECT COALESCE(SUM(price),0) s FROM purchases WHERE source='buy'")["s"],
+        "keysTotal": _db1("SELECT COUNT(*) c FROM keys")["c"],
+        "keysUnused": _db1("SELECT COUNT(*) c FROM keys WHERE used_by IS NULL")["c"],
+        "products": fetch_products(),
+        "cosmetics": fetch_cosmetics(),
+    }
+    return h.json_out({"success": True, "data": d, **d})
+
+
+def migrate_db():
+    _exec_script(
+        """
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS banned INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS last_daily DOUBLE PRECISION NOT NULL DEFAULT 0;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT DEFAULT '';
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_backup TEXT DEFAULT '[]';
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TEXT;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_version TEXT;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS hwid TEXT DEFAULT '';
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS hwid_bound_at TEXT DEFAULT '';
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS launch_count INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS last_launch_at TEXT DEFAULT '';
+        ALTER TABLE tokens ADD COLUMN IF NOT EXISTS mfa_at DOUBLE PRECISION NOT NULL DEFAULT 0;
+        ALTER TABLE tokens ADD COLUMN IF NOT EXISTS scope TEXT NOT NULL DEFAULT 'web';
+        CREATE TABLE IF NOT EXISTS launcher_remember(
+            token TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            hwid TEXT NOT NULL,
+            pw_fp TEXT NOT NULL,
+            expires_at DOUBLE PRECISION NOT NULL,
+            used INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS uploads(
+            name TEXT PRIMARY KEY,
+            data BYTEA NOT NULL
         );
         CREATE TABLE IF NOT EXISTS session_paks(
             token TEXT PRIMARY KEY,
@@ -1885,16 +2680,295 @@ def _ensure_extra_schema():
             verifier TEXT NOT NULL DEFAULT '',
             created_at DOUBLE PRECISION NOT NULL
         );
-    """)
+        ALTER TABLE session_paks ADD COLUMN IF NOT EXISTS verifier TEXT NOT NULL DEFAULT '';
+        CREATE TABLE IF NOT EXISTS used_nonces(
+            nonce TEXT PRIMARY KEY,
+            expires_at DOUBLE PRECISION NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS rate_limits(
+            id SERIAL PRIMARY KEY,
+            rkey TEXT NOT NULL,
+            ts DOUBLE PRECISION NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_rate_limits_rkey_ts ON rate_limits(rkey, ts);
+        CREATE TABLE IF NOT EXISTS audit(
+            id SERIAL PRIMARY KEY,
+            ts TEXT NOT NULL,
+            admin_id INTEGER,
+            admin_name TEXT,
+            action TEXT NOT NULL,
+            detail TEXT
+        );
+        CREATE TABLE IF NOT EXISTS promocodes(
+            code TEXT PRIMARY KEY,
+            discount INTEGER NOT NULL,
+            max_uses INTEGER NOT NULL DEFAULT 0,
+            uses INTEGER NOT NULL DEFAULT 0,
+            expires_at TEXT,
+            active INTEGER NOT NULL DEFAULT 1,
+            created_by INTEGER,
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS promo_uses(
+            code TEXT NOT NULL,
+            user_id INTEGER NOT NULL,
+            order_id TEXT,
+            discount INTEGER,
+            amount DOUBLE PRECISION,
+            used_at TEXT NOT NULL,
+            PRIMARY KEY(code, user_id)
+        );
+        CREATE TABLE IF NOT EXISTS payments(
+            order_id TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL,
+            amount DOUBLE PRECISION NOT NULL,
+            promo TEXT,
+            invoice_id BIGINT,
+            status TEXT NOT NULL DEFAULT 'pending',
+            created_at TEXT NOT NULL,
+            paid_at TEXT
+        );
+        """
+    )
+
+
+MIME = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".ico": "image/x-icon",
+    ".woff2": "font/woff2",
+    ".woff": "font/woff",
+    ".ttf": "font/ttf",
+    ".txt": "text/plain; charset=utf-8",
+    ".xml": "application/xml; charset=utf-8",
+}
+
+SPA_PAGES = ("/", "/login", "/register")
+PAGE_FILES = {
+    "/cabinet": "cabinet.html",
+    "/admin": "admin.html",
+    "/documents": "documents.html",
+}
+PAGE_REDIRECTS = {
+    "/terms": "/documents#terms",
+    "/privacy": "/documents#privacy",
+}
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt, *args):
+        if len(args) >= 2 and str(args[1]) >= "400":
+            logger.warning("%s - %s", self.client_ip(), fmt % args)
+
+    def client_ip(self):
+        if TRUST_PROXY:
+            xff = self.headers.get("X-Forwarded-For", "")
+            if xff:
+                return xff.split(",")[-1].strip()[:64]
+        return self.client_address[0]
+
+    def bearer_token(self):
+        auth = self.headers.get("Authorization", "")
+        if auth.lower().startswith("bearer "):
+            return auth[7:].strip()
+        cookie = self.headers.get("Cookie", "")
+        m = re.search(r"(?:^|;\s*)snow_token=([^;\s]+)", cookie)
+        return m.group(1) if m else ""
+
+    def json_out(self, payload, status=200):
+        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def end_headers(self):
+        origin = self.headers.get("Origin", "")
+        if origin and (not SITE_URL or origin == SITE_URL):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "same-origin")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline' [https://static.cloudflareinsights.com](https://static.cloudflareinsights.com) [https://challenges.cloudflare.com](https://challenges.cloudflare.com); "
+            "style-src 'self' 'unsafe-inline' [https://fonts.googleapis.com](https://fonts.googleapis.com); "
+            "font-src 'self' [https://fonts.gstatic.com](https://fonts.gstatic.com); "
+            "img-src 'self' data: https:; "
+            "connect-src 'self' [https://cloudflareinsights.com](https://cloudflareinsights.com) [https://challenges.cloudflare.com](https://challenges.cloudflare.com); "
+            "frame-src [https://challenges.cloudflare.com](https://challenges.cloudflare.com); "
+            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+        )
+        if self.headers.get("X-Forwarded-Proto") == "https":
+            self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def do_GET(self):
+        self._dispatch("GET")
+
+    def do_POST(self):
+        self._dispatch("POST")
+
+    def do_PUT(self):
+        self._dispatch("PUT")
+
+    def do_PATCH(self):
+        self._dispatch("PATCH")
+
+    def do_DELETE(self):
+        self._dispatch("DELETE")
+
+    def _dispatch(self, method):
+        parsed = urlsplit(self.path)
+        path = parsed.path
+        if method in ("GET", "HEAD") and path in ("/health", "/api/health"):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            if method == "GET":
+                self.wfile.write(b"OK")
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return self.json_out({"message": "Некорректный запрос"}, 400)
+        if length < 0:
+            return self.json_out({"message": "Некорректный запрос"}, 400)
+        limit = MAX_UPLOAD if path in UPLOAD_PATHS else MAX_JSON
+        if length > limit:
+            return self.json_out({"message": "Слишком большой запрос"}, 413)
+        raw_body = self.rfile.read(length) if length > 0 else b""
+        if path.startswith("/api/"):
+            self._api(method, path, raw_body)
+            return
+        if method != "GET":
+            self.send_error(405)
+            return
+        self._static(path)
+
+    def _api(self, method, path, raw_body):
+        ctype = self.headers.get("Content-Type", "")
+        if "multipart/form-data" in ctype:
+            body = raw_body
+        else:
+            try:
+                body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                return self.json_out({"message": "Некорректный JSON"}, 400)
+        user = get_user_by_token(self.bearer_token())
+        if user and user.get("_scope") == "loader" and (method, path) not in LOADER_ALLOWED:
+            return self.json_out({"message": "Токен только для загрузки"}, 403)
+        try:
+            if (method, path) == ("POST", "/api/payments/webhook"):
+                payments_webhook(self, body, user, raw_body)
+                return
+            fn = ROUTES.get((method, path))
+            if fn:
+                fn(self, body, user)
+                return
+            for m, rx, pfn in PREFIX_ROUTES:
+                if m == method:
+                    mo = rx.match(path)
+                    if mo:
+                        pfn(self, mo, body, user)
+                        return
+        except Exception:
+            traceback.print_exc()
+            return self.json_out({"message": "Внутренняя ошибка сервера"}, 500)
+        if method == "GET" and any(path.startswith(p) for p in PROXY_PUBLIC_GET):
+            if path == "/api/products":
+                items = [p for p in fetch_products() if not p.get("hidden")]
+                return self.json_out({"success": True, "data": items, "products": items})
+            if path.startswith("/api/cosmetics/"):
+                items = fetch_cosmetics()
+                return self.json_out({"success": True, "data": items, "cosmetics": items})
+            return self.json_out({"success": True, "data": []})
+        self.json_out({"message": "Not found: %s %s" % (method, path)}, 404)
+
+    def _static(self, path):
+        if len(path) > 1 and path.endswith("/"):
+            path = path.rstrip("/")
+        if path in PAGE_REDIRECTS:
+            self.send_response(302)
+            self.send_header("Location", PAGE_REDIRECTS[path])
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if path in PAGE_FILES:
+            rel = PAGE_FILES[path]
+        elif path in SPA_PAGES or re.fullmatch(r"/profile/[^/]+", path):
+            rel = "index.html"
+        else:
+            rel = unquote(path).lstrip("/")
+        if rel.startswith("uploads/local/"):
+            name = os.path.basename(rel)
+            ext = os.path.splitext(name)[1].lower()
+            row = _db1("SELECT data FROM uploads WHERE name=?", (name,))
+            if row and ext in MIME:
+                data = bytes(row["data"])
+                self.send_response(200)
+                self.send_header("Content-Type", MIME[ext])
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            full = os.path.realpath(os.path.join(UPLOADS_LOCAL, os.path.basename(rel)))
+            base_dir = os.path.realpath(UPLOADS_LOCAL)
+        else:
+            full = os.path.realpath(os.path.join(ROOT, rel))
+            base_dir = os.path.realpath(ROOT)
+        if os.path.commonpath([base_dir, full]) != base_dir or not os.path.isfile(full):
+            self.send_error(404)
+            return
+        ext = os.path.splitext(full)[1].lower()
+        if ext not in MIME:
+            self.send_error(404)
+            return
+        with open(full, "rb") as f:
+            data = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", MIME[ext])
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+
+
+def main():
+    _validate_crypto_env()
+    init_db()
+    migrate_db()
+    os.chdir(ROOT)
+    srv = Server(("0.0.0.0", PORT), Handler)
+    logger.info("SnowClient server started on [http://0.0.0.0](http://0.0.0.0):%d (log=%s)", PORT, SERVER_LOG_PATH)
+    srv.serve_forever()
 
 
 if __name__ == "__main__":
-    _validate_crypto_env()
-    init_db()
-    _ensure_extra_schema()
-    logger.info("SnowClient server starting on 0.0.0.0:%s (log=%s)", PORT, SERVER_LOG_PATH)
-    srv = ThreadedHTTPServer(("0.0.0.0", PORT), Handler)
-    try:
-        srv.serve_forever()
-    except KeyboardInterrupt:
-        logger.info("SnowClient server stopped by KeyboardInterrupt")
+    main()
