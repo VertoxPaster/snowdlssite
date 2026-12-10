@@ -426,6 +426,21 @@ def init_db():
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS loader_token TEXT DEFAULT ''",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS loader_exp INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen INTEGER NOT NULL DEFAULT 0",
+        """
+        DO $$
+        BEGIN
+            IF EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_name = 'tokens' AND column_name = 'expires_ts'
+            ) AND NOT EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_name = 'tokens' AND column_name = 'expires'
+            ) THEN
+                ALTER TABLE tokens RENAME COLUMN expires_ts TO expires;
+            END IF;
+        END $$;
+        """,
+        "ALTER TABLE tokens ADD COLUMN IF NOT EXISTS expires INTEGER NOT NULL DEFAULT 0",
     ]:
         try:
             _run(col_sql, (), False)
