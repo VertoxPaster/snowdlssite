@@ -77,56 +77,9 @@ _NONCE_LOCK = threading.Lock()
 _NONCE_TTL = 180
 
 _SESSION_PAK_TTL = 600
-_LAUNCHER_SESSION_TTL = 30 * 86400
 
 _BASE_PAK_CACHE_LOCK = threading.Lock()
 _BASE_PAK_MEM_CACHE = {"key": None, "data": None}
-
-
-def _rotl64(v: int, s: int) -> int:
-    s &= 63
-    v &= 0xFFFFFFFFFFFFFFFF
-    return (((v << s) | (v >> (64 - s))) & 0xFFFFFFFFFFFFFFFF) if s else v
-
-
-def compute_code_binding_vm_digest(combined_hashes_64: bytes) -> int:
-    """1-в-1 повторяет vmp::ComputeCodeBindingVmDigest из vm_protect.h."""
-    if len(combined_hashes_64) != 64:
-        raise ValueError("combined_hashes_64 must be 64 bytes")
-    r1 = 0x9E3779B97F4A7C15
-    r2 = 0xCBF29CE484222325
-    for idx in range(64):
-        b = combined_hashes_64[idx]
-        # OP_FNV_BYTE
-        r2 = ((r2 ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
-        # OP_ARX_MIX (aux = 13)
-        x = _rotl64(r2 ^ idx, 13)
-        r2 = (x + r1) & 0xFFFFFFFFFFFFFFFF
-        # OP_MUL_MIX
-        prod = (r2 * r1) & 0xFFFFFFFFFFFFFFFF
-        r2 = (prod ^ (prod >> 32)) & 0xFFFFFFFFFFFFFFFF
-    return (r2 ^ r1) & 0xFFFFFFFFFFFFFFFF
-
-
-def _get_code_binding_bytes() -> tuple[bytes, bytes, bytes]:
-    dll_code_hex = os.environ.get("DLL_CODE_SHA256", "").strip().lower()
-    jvm_hex = os.environ.get("JVM_SHA256", "").strip().lower()
-    if len(dll_code_hex) != 64:
-        raise RuntimeError("DLL_CODE_SHA256 must be set to a 64-hex-char SHA-256 string")
-    if len(jvm_hex) != 64:
-        raise RuntimeError("JVM_SHA256 must be set to a 64-hex-char SHA-256 string")
-    dll_code_b = bytes.fromhex(dll_code_hex)
-    jvm_b = bytes.fromhex(jvm_hex)
-    vm_digest = compute_code_binding_vm_digest(dll_code_b + jvm_b)
-    return dll_code_b, jvm_b, struct.pack("<Q", vm_digest)
-
-
-def _check_loader_hash(body: dict) -> bool:
-    expected = os.environ.get("LOADER_SHA256", "").strip().lower()
-    if not expected:
-        return True
-    got = str(body.get("loader_hash") or body.get("loaderHash") or "").strip().lower()
-    return bool(got) and secrets.compare_digest(got, expected)
 
 
 def _store_session_pak(pak_token: str, session_key: bytes, hwid: str) -> None:
@@ -145,7 +98,6 @@ def _pop_session_pak(pak_token: str) -> dict | None:
     if not row or (now - float(row["created_at"]) > _SESSION_PAK_TTL):
         _db("DELETE FROM session_paks WHERE token=?", (pak_token,))
         return None
-    _db("DELETE FROM session_paks WHERE token=?", (pak_token,))
     return {
         "key": bytes.fromhex(row["session_key"]),
         "hwid": row["hwid"],
@@ -290,14 +242,6 @@ def _validate_crypto_env():
         raw = b""
     if len(raw) != 32:
         raise RuntimeError("MOD_MASTER_KEY must be a 64-character hex string (32 bytes)")
-
-    dll_code = os.environ.get("DLL_CODE_SHA256", "").strip().lower()
-    if not re.fullmatch(r"[0-9a-f]{64}", dll_code):
-        logger.warning("DLL_CODE_SHA256 is not set or invalid (must be 64 hex chars from packer.py)")
-
-    jvm_sha = os.environ.get("JVM_SHA256", "").strip().lower()
-    if not re.fullmatch(r"[0-9a-f]{64}", jvm_sha):
-        logger.warning("JVM_SHA256 is not set or invalid (must be 64 hex chars from packer.py)")
 
 
 def _run(sql, params=(), want_rows=True):
@@ -454,7 +398,7 @@ def has_active_subscription(u):
 
 def subscription_info(u) -> dict:
     """Остаток и общий срок подписки в днях для лаунчера."""
-    lifetime = {"sub_lifetime": True, "sub_left": 0, "sub_total": 0, "sub_expires_at": ""}
+    lifetime = {"sub_lifetime": True, "sub_left": 0, "sub_total": 0}
     if u.get("role") in ("admin", "beta_tester", "moderator"):
         return lifetime
     if _db1("SELECT id FROM purchases WHERE user_id=? AND (expires_at IS NULL OR expires_at='') LIMIT 1", (u["id"],)):
@@ -462,7 +406,7 @@ def subscription_info(u) -> dict:
     now = now_iso()
     last = _db1("SELECT expires_at FROM purchases WHERE user_id=? AND expires_at > ? ORDER BY expires_at DESC LIMIT 1", (u["id"], now))
     first = _db1("SELECT purchased_at FROM purchases WHERE user_id=? AND expires_at > ? ORDER BY purchased_at ASC LIMIT 1", (u["id"], now))
-    none = {"sub_lifetime": False, "sub_left": -1, "sub_total": 0, "sub_expires_at": ""}
+    none = {"sub_lifetime": False, "sub_left": -1, "sub_total": 0}
     if not last or not first:
         return none
     try:
@@ -472,12 +416,7 @@ def subscription_info(u) -> dict:
         return none
     left = max(0, -int(-(end - time.time()) // 86400))
     total = max(left, int(round((end - start) / 86400)))
-    return {
-        "sub_lifetime": False,
-        "sub_left": left,
-        "sub_total": total,
-        "sub_expires_at": last["expires_at"],
-    }
+    return {"sub_lifetime": False, "sub_left": left, "sub_total": total}
 
 
 def user_json(u):
@@ -535,7 +474,8 @@ def get_user_by_token(token):
         return None
     token = _th(token)
     row = _db1("SELECT user_id,created_at,mfa_at,scope FROM tokens WHERE token=?", (token,))
-    if not row:
+    if not row or row["scope"] == "launcher":
+        # токен лаунчера годится только для проверки сессии, не для API
         return None
     try:
         born = calendar.timegm(time.strptime(row["created_at"][:19], "%Y-%m-%dT%H:%M:%S"))
@@ -553,57 +493,75 @@ def get_user_by_token(token):
     return u
 
 
-def _issue_launcher_tokens(user_id: int, hwid: str, want_remember: bool) -> tuple[str, str]:
-    """Выпускает check_token (для проверки сессии) и опционально remember_token (для авто-входа)."""
-    now = time.time()
-    _db("DELETE FROM launcher_sessions WHERE expires_at < ?", (now,))
+_products_cache = {"t": 0, "data": None}
+_cosmetics_cache = {"t": 0, "data": None}
 
-    check_token = secrets.token_hex(32)
-    remember_token = secrets.token_hex(32) if want_remember else ""
-    expires_at = now + _LAUNCHER_SESSION_TTL
 
+DEFAULT_AVATAR = "/static/ava.png"
+
+
+def launcher_avatar(u) -> str:
+    """Свой аватар, а если его нет или файл пропал, то стандартный."""
+    rel = u.get("avatar") or ""
+    if rel.startswith("/uploads/local/"):
+        name = os.path.basename(rel)
+        if _db1("SELECT name FROM uploads WHERE name=?", (name,)) or os.path.isfile(os.path.join(UPLOADS_LOCAL, name)):
+            return rel
+    return DEFAULT_AVATAR
+
+
+REMEMBER_TTL = 30 * 86400
+
+
+def _pw_fp(u) -> str:
+    return hashlib.sha256(u["pass_hash"].encode()).hexdigest()
+
+
+def revoke_remember(user_id) -> None:
+    _db("DELETE FROM launcher_remember WHERE user_id=?", (user_id,))
+
+
+def issue_remember(u, hwid: str, expires_at=None) -> str:
+    """Токен автовхода лаунчера. В базе хранится только его хэш."""
+    _db("DELETE FROM launcher_remember WHERE expires_at<?", (time.time(),))
+    raw = secrets.token_urlsafe(36)
     _db(
-        "INSERT INTO launcher_sessions(check_hash, remember_hash, user_id, hwid, created_at, expires_at)"
-        " VALUES(?, ?, ?, ?, ?, ?)",
-        (
-            _th(check_token),
-            _th(remember_token) if remember_token else "",
-            user_id,
-            hwid,
-            now,
-            expires_at,
-        ),
+        "INSERT INTO launcher_remember(token,user_id,hwid,pw_fp,expires_at) VALUES(?,?,?,?,?)",
+        (_th(raw), u["id"], hwid, _pw_fp(u), expires_at or time.time() + REMEMBER_TTL),
     )
-    return check_token, remember_token
+    return raw
 
 
-def _resolve_launcher_remember_token(remember_token: str, hwid: str) -> dict | None:
-    if not remember_token or len(remember_token) > 128:
+def get_user_by_remember(raw: str, hwid: str):
+    if not raw or len(raw) > 128 or not hwid:
         return None
-    now = time.time()
-    r_hash = _th(remember_token)
-    row = _db1(
-        "SELECT id, user_id, hwid, expires_at FROM launcher_sessions WHERE remember_hash=? AND remember_hash<>''",
-        (r_hash,),
-    )
+    row = _db1("SELECT * FROM launcher_remember WHERE token=?", (_th(raw),))
     if not row:
         return None
-    if float(row["expires_at"]) < now:
-        _db("DELETE FROM launcher_sessions WHERE id=?", (row["id"],))
-        return None
-    if row["hwid"] and hwid and not secrets.compare_digest(row["hwid"], hwid):
+    if row["used"]:
+        # старый токен предъявлен повторно: возможно, его скопировали
+        revoke_remember(row["user_id"])
         return None
     u = get_user_by_id(row["user_id"])
-    if not u or u["banned"]:
-        _db("DELETE FROM launcher_sessions WHERE id=?", (row["id"],))
+    if (
+        not u
+        or row["expires_at"] < time.time()
+        or row["pw_fp"] != _pw_fp(u)
+        or row["hwid"] != hwid
+        or (u.get("hwid") or "") != hwid
+    ):
         return None
     u = dict(u)
-    u["_launcher_session_id"] = row["id"]
+    u["_scope"], u["_token"], u["_expires"] = "remember", row["token"], row["expires_at"]
     return u
 
 
-_products_cache = {"t": 0, "data": None}
-_cosmetics_cache = {"t": 0, "data": None}
+def issue_check_token(user_id) -> str:
+    """Токен проверки сессии лаунчера. Удаляется вместе с остальными сессиями пользователя."""
+    raw = secrets.token_hex(32)
+    _db("DELETE FROM tokens WHERE user_id=? AND scope='launcher'", (user_id,))
+    _db("INSERT INTO tokens(token,user_id,created_at,scope) VALUES(?,?,?,'launcher')", (_th(raw), user_id, now_iso()))
+    return raw
 
 
 def fetch_cosmetics():
@@ -764,7 +722,6 @@ def _client_manifest(pak_token: str = "", base_url: str = "") -> dict:
         "stub_sha256": os.environ.get("STUB_SHA256", "").strip().lower(),
         "pak_sha256": "" if pak_token else os.environ.get("PAK_SHA256", "").strip().lower(),
         "dll_sha256": os.environ.get("DLL_SHA256", "").strip().lower(),
-        "jvm_sha256": os.environ.get("JVM_SHA256", "").strip().lower(),
         "urls": {
             "archive": os.environ.get("ARCHIVE_URL", "").strip(),
             "stub": os.environ.get("STUB_URL", "").strip(),
@@ -782,6 +739,27 @@ def _client_manifest(pak_token: str = "", base_url: str = "") -> dict:
 
 def _is_valid_hwid(hwid: str) -> bool:
     return bool(re.fullmatch(r"[A-Za-z0-9_-]{8,128}", hwid))
+
+
+def _check_loader_hash(h, body: dict) -> bool:
+    expected = os.environ.get("LOADER_SHA256", "").strip().lower()
+    if not expected:
+        return True
+    actual = str(body.get("loader_hash") or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", actual) or not secrets.compare_digest(actual, expected):
+        logger.warning(
+            "launcher outdated loader_hash: ip=%s got=%s... expected=%s...",
+            h.client_ip(), actual[:12], expected[:12],
+        )
+        h.json_out(
+            {
+                "status": "outdated",
+                "message": "Текущая версия лаунчера устарела. Скачайте актуальную версию в личном кабинете.",
+            },
+            426,
+        )
+        return False
+    return True
 
 
 def _bind_or_verify_hwid(user_id: int, hwid: str) -> bool:
@@ -821,15 +799,12 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
         serialization.PublicFormat.UncompressedPoint,
     )
 
-    dll_code_b, jvm_b, vm_digest_le = _get_code_binding_bytes()
-    hkdf_info = hwid.encode("utf-8") + dll_code_b + jvm_b + vm_digest_le
-
     shared_secret = server_priv_key.exchange(ec.ECDH(), client_pub_key)
     wrap_key = HKDF(
         algorithm=hashes.SHA256(),
         length=32,
         salt=nonce_hex.encode("utf-8"),
-        info=hkdf_info,
+        info=hwid.encode("utf-8"),
     ).derive(shared_secret)
 
     iv = os.urandom(12)
@@ -895,19 +870,14 @@ def launcher_session_pak(h, body, user):
 def launcher_auth(h, body, user):
     if not isinstance(body, dict):
         return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
-
-    if not _check_loader_hash(body):
-        return h.json_out(
-            {"status": "outdated", "message": "Текущая версия лаунчера устарела. Скачайте актуальную версию в личном кабинете."},
-            426,
-        )
+    if not _check_loader_hash(h, body):
+        return
 
     ident = str(body.get("username") or body.get("email") or "").strip()
     password = str(body.get("password") or "")
     hwid = str(body.get("hwid") or "").strip()
     nonce = str(body.get("nonce") or "").strip().lower()
     client_pub = str(body.get("client_pub") or body.get("clientPub") or "").strip()
-    remember = bool(body.get("remember"))
     logger.info("launcher_auth req: ip=%s ident=%s hwid=%s nonce=%s", h.client_ip(), ident, hwid[:16], nonce[:8])
 
     if not ident or not password:
@@ -966,40 +936,35 @@ def launcher_auth(h, body, user):
 
     pak_token = secrets.token_hex(32)
     _store_session_pak(pak_token, session_vault_key, hwid)
-    check_token, remember_token = _issue_launcher_tokens(u["id"], hwid, remember)
 
     note_launch(u["id"])
+    revoke_remember(u["id"])
+    remember_token = issue_remember(u, hwid) if body.get("remember") is True else ""
     manifest = _client_manifest(pak_token, _resolve_base_url(h))
     logger.info(
         "launcher_auth ok: id=%s user=%s role=%s nonce=%s pak_url=%s",
         u["id"], u["username"], u["role"], nonce[:8], manifest["urls"]["pak"],
     )
-    resp_payload = {
+    return h.json_out({
         "status": "ok",
         "username": u["username"],
         "role": u["role"],
-        "avatar": u.get("avatar") or "",
+        "avatar": launcher_avatar(u),
+        "remember_token": remember_token,
+        "check_token": issue_check_token(u["id"]),
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
-        "check_token": check_token,
         **subscription_info(u),
         **manifest,
-    }
-    if remember_token:
-        resp_payload["remember_token"] = remember_token
-    return h.json_out(resp_payload)
+    })
 
 
 @route("POST", "/api/launcher/web-session")
 def launcher_web_session(h, body, user):
     if not isinstance(body, dict):
         return h.json_out({"status": "error", "message": "Некорректный формат запроса"}, 400)
-
-    if not _check_loader_hash(body):
-        return h.json_out(
-            {"status": "outdated", "message": "Текущая версия лаунчера устарела. Скачайте актуальную версию в личном кабинете."},
-            426,
-        )
+    if not _check_loader_hash(h, body):
+        return
 
     k_ip = "lnc_ws:" + h.client_ip()
     if throttled(k_ip, 20, 900):
@@ -1011,19 +976,16 @@ def launcher_web_session(h, body, user):
     client_pub = str(body.get("client_pub") or body.get("clientPub") or "").strip()
     logger.info("launcher_web_session req: ip=%s hwid=%s nonce=%s", h.client_ip(), hwid[:16], nonce[:8])
 
-    if not _is_valid_hwid(hwid):
-        return h.json_out({"status": "error", "message": "Некорректный HWID устройства"}, 400)
-
-    is_remember = False
-    u = user or get_user_by_token(token)
+    u = get_user_by_token(token)
+    if u and u.get("_scope") != "loader":
+        u = None
     if not u:
-        u = _resolve_launcher_remember_token(token, hwid)
-        if u:
-            is_remember = True
+        u = get_user_by_remember(token, hwid)
     if not u:
         note_fail(k_ip)
-        return h.json_out({"status": "error", "message": "Сессия недействительна"}, 401)
-
+        return h.json_out({"status": "error", "message": "Сессия сайта недействительна"}, 401)
+    if not _is_valid_hwid(hwid):
+        return h.json_out({"status": "error", "message": "Некорректный HWID устройства"}, 400)
     if not re.fullmatch(r"[0-9a-f]{32}", nonce):
         return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
     if not client_pub or len(client_pub) > 256:
@@ -1057,12 +1019,16 @@ def launcher_web_session(h, body, user):
         logger.warning("launcher_web_session bad client_pub: id=%s err=%s", u["id"], e)
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
-    if is_remember and u.get("_launcher_session_id"):
-        _db("DELETE FROM launcher_sessions WHERE id=?", (u["_launcher_session_id"],))
-
     pak_token = secrets.token_hex(32)
     _store_session_pak(pak_token, session_vault_key, hwid)
-    check_token, rotated_remember = _issue_launcher_tokens(u["id"], hwid, is_remember)
+
+    remember_token = ""
+    if u["_scope"] == "remember":
+        # одноразовый: гасим старый и выдаём новый, общий срок не продлевается
+        used = _db1("UPDATE launcher_remember SET used=1 WHERE token=? AND used=0 RETURNING token", (u["_token"],))
+        if not used:
+            return h.json_out({"status": "error", "message": "Войдите заново"}, 401)
+        remember_token = issue_remember(u, hwid, u["_expires"])
 
     note_launch(u["id"])
     manifest = _client_manifest(pak_token, _resolve_base_url(h))
@@ -1070,58 +1036,42 @@ def launcher_web_session(h, body, user):
         "launcher_web_session ok: id=%s user=%s role=%s nonce=%s pak_url=%s",
         u["id"], u["username"], u["role"], nonce[:8], manifest["urls"]["pak"],
     )
-    resp_payload = {
+    return h.json_out({
         "status": "ok",
         "username": u["username"],
         "role": u["role"],
-        "avatar": u.get("avatar") or "",
+        "avatar": launcher_avatar(u),
+        "remember_token": remember_token,
+        "check_token": issue_check_token(u["id"]),
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
-        "check_token": check_token,
         **subscription_info(u),
         **manifest,
-    }
-    if rotated_remember:
-        resp_payload["remember_token"] = rotated_remember
-    return h.json_out(resp_payload)
+    })
 
 
 @route("POST", "/api/launcher/check")
-def launcher_check_session(h, body, user):
-    if not isinstance(body, dict):
-        return h.json_out({"status": "error", "message": "Некорректный запрос"}, 400)
-    token = str(body.get("token") or "").strip()
-    if not token or len(token) > 128:
-        return h.json_out({"status": "error", "message": "Сессия недействительна"}, 401)
-
-    now = time.time()
-    c_hash = _th(token)
-    row = _db1("SELECT id, user_id, expires_at FROM launcher_sessions WHERE check_hash=?", (c_hash,))
-    if not row:
-        return h.json_out({"status": "error", "message": "Сессия отозвана"}, 401)
-    if float(row["expires_at"]) < now:
-        _db("DELETE FROM launcher_sessions WHERE id=?", (row["id"],))
-        return h.json_out({"status": "error", "message": "Сессия истекла"}, 401)
-
-    u = get_user_by_id(row["user_id"])
-    if not u or u["banned"]:
-        _db("DELETE FROM launcher_sessions WHERE id=?", (row["id"],))
-        return h.json_out({"status": "error", "message": "Аккаунт заблокирован"}, 403)
-    if not has_active_subscription(u):
-        return h.json_out({"status": "error", "message": "Подписка неактивна"}, 403)
-
+def launcher_check(h, body, user):
+    raw = str(body.get("token") or "").strip() if isinstance(body, dict) else ""
+    row = None
+    if raw and len(raw) <= 128:
+        row = _db1("SELECT user_id FROM tokens WHERE token=? AND scope='launcher'", (_th(raw),))
+    u = get_user_by_id(row["user_id"]) if row else None
+    if not u or u["banned"] or not has_active_subscription(u):
+        return h.json_out({"status": "revoked"}, 401)
     return h.json_out({"status": "ok"})
 
 
 @route("POST", "/api/launcher/logout")
 def launcher_logout(h, body, user):
-    if isinstance(body, dict):
-        rem_tok = str(body.get("token") or "").strip()
-        chk_tok = str(body.get("check_token") or "").strip()
-        if rem_tok and len(rem_tok) <= 128:
-            _db("DELETE FROM launcher_sessions WHERE remember_hash=?", (_th(rem_tok),))
-        if chk_tok and len(chk_tok) <= 128:
-            _db("DELETE FROM launcher_sessions WHERE check_hash=?", (_th(chk_tok),))
+    check = str(body.get("check_token") or "").strip() if isinstance(body, dict) else ""
+    if check and len(check) <= 128:
+        _db("DELETE FROM tokens WHERE token=? AND scope='launcher'", (_th(check),))
+    raw = str(body.get("token") or "").strip() if isinstance(body, dict) else ""
+    if raw and len(raw) <= 128:
+        row = _db1("SELECT user_id FROM launcher_remember WHERE token=?", (_th(raw),))
+        if row:
+            revoke_remember(row["user_id"])
     return h.json_out({"status": "ok"})
 
 
@@ -1319,7 +1269,6 @@ def auth_password(h, body, user):
         return h.json_out({"message": "Новый пароль: от %d до %d символов" % (MIN_PW, MAX_PW)}, 400)
     _db("UPDATE users SET pass_hash=? WHERE id=?", (hash_password(new_pw), user["id"]))
     _db("DELETE FROM tokens WHERE user_id=? AND token<>?", (user["id"], user["_token"]))
-    _db("DELETE FROM launcher_sessions WHERE user_id=?", (user["id"],))
     return h.json_out({"success": True})
 
 
@@ -1450,6 +1399,7 @@ def profile_patch(h, body, user):
 
 def _rm_upload(rel):
     if rel and rel.startswith("/uploads/local/"):
+        _db("DELETE FROM uploads WHERE name=?", (os.path.basename(rel),))
         p = os.path.join(UPLOADS_LOCAL, os.path.basename(rel))
         try:
             os.remove(p)
@@ -1495,10 +1445,8 @@ def save_upload(h, body, field):
         else:
             return None
         rel = "/uploads/local/%s_%s%s" % (field, secrets.token_hex(8), ext)
-        abs_path = UPLOADS_LOCAL
-        os.makedirs(abs_path, exist_ok=True)
-        with open(os.path.join(abs_path, os.path.basename(rel)), "wb") as f:
-            f.write(data)
+        # храним в базе: диск на Render очищается при каждом деплое
+        _db("INSERT INTO uploads(name,data) VALUES(?,?)", (os.path.basename(rel), psycopg2.Binary(data)))
         return rel
     return None
 
@@ -2062,7 +2010,6 @@ def admin_update(h, body, user):
             return h.json_out({"message": "Пароль минимум 8 символов"}, 400)
         _db("UPDATE users SET pass_hash=? WHERE id=?", (hash_password(str(body["password"])), uid))
         _db("DELETE FROM tokens WHERE user_id=? AND token<>?", (uid, user.get("_token")))
-        _db("DELETE FROM launcher_sessions WHERE user_id=?", (uid,))
     if "username" in body and body.get("username"):
         val = str(body["username"]).strip()
         if not re.fullmatch(r"[A-Za-z0-9_]{3,20}", val):
@@ -2218,7 +2165,7 @@ def admin_ban(h, body, user):
     _db("UPDATE users SET banned=? WHERE id=?", (banned, uid))
     if banned:
         _db("DELETE FROM tokens WHERE user_id=?", (uid,))
-        _db("DELETE FROM launcher_sessions WHERE user_id=?", (uid,))
+        revoke_remember(uid)
     return h.json_out({"success": True, "banned": bool(banned)})
 
 
@@ -2236,7 +2183,7 @@ def admin_delete_user(h, body, user):
     _rm_upload(target.get("avatar"))
     _rm_upload(target.get("cover"))
     _db("DELETE FROM tokens WHERE user_id=?", (uid,))
-    _db("DELETE FROM launcher_sessions WHERE user_id=?", (uid,))
+    revoke_remember(uid)
     _db("DELETE FROM inventory WHERE user_id=?", (uid,))
     _db("DELETE FROM purchases WHERE user_id=?", (uid,))
     _db("UPDATE keys SET used_by=NULL, used_at=NULL WHERE used_by=?", (uid,))
@@ -2468,6 +2415,7 @@ def admin_mfa_verify(h, body, user):
     return h.json_out({"success": True})
 
 
+# ───────── совместимость с admin.js: 2FA (с резервными кодами), товары, покупки и т.д. ─────────
 def _bk_hash(code):
     return hashlib.sha256(re.sub(r"[\s-]", "", str(code or "")).lower().encode()).hexdigest()
 
@@ -2653,7 +2601,7 @@ def admin_users_logout(h, body, user):
     if target["role"] == "admin" and target["id"] != user["id"]:
         return h.json_out({"message": "Нельзя трогать другого админа"}, 403)
     _db("DELETE FROM tokens WHERE user_id=?", (uid,))
-    _db("DELETE FROM launcher_sessions WHERE user_id=?", (uid,))
+    revoke_remember(uid)
     audit(user, "kick_sessions", "user=%s" % uid)
     return h.json_out({"success": True})
 
@@ -2711,23 +2659,24 @@ def migrate_db():
         ALTER TABLE users ADD COLUMN IF NOT EXISTS last_launch_at TEXT DEFAULT '';
         ALTER TABLE tokens ADD COLUMN IF NOT EXISTS mfa_at DOUBLE PRECISION NOT NULL DEFAULT 0;
         ALTER TABLE tokens ADD COLUMN IF NOT EXISTS scope TEXT NOT NULL DEFAULT 'web';
+        CREATE TABLE IF NOT EXISTS launcher_remember(
+            token TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            hwid TEXT NOT NULL,
+            pw_fp TEXT NOT NULL,
+            expires_at DOUBLE PRECISION NOT NULL,
+            used INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS uploads(
+            name TEXT PRIMARY KEY,
+            data BYTEA NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS session_paks(
             token TEXT PRIMARY KEY,
             session_key TEXT NOT NULL,
             hwid TEXT NOT NULL,
             created_at DOUBLE PRECISION NOT NULL
         );
-        CREATE TABLE IF NOT EXISTS launcher_sessions(
-            id SERIAL PRIMARY KEY,
-            check_hash TEXT UNIQUE NOT NULL,
-            remember_hash TEXT NOT NULL DEFAULT '',
-            user_id INTEGER NOT NULL,
-            hwid TEXT NOT NULL DEFAULT '',
-            created_at DOUBLE PRECISION NOT NULL,
-            expires_at DOUBLE PRECISION NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS idx_launcher_sessions_user ON launcher_sessions(user_id);
-        CREATE INDEX IF NOT EXISTS idx_launcher_sessions_rem ON launcher_sessions(remember_hash);
         CREATE TABLE IF NOT EXISTS audit(
             id SERIAL PRIMARY KEY,
             ts TEXT NOT NULL,
@@ -2959,6 +2908,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         else:
             rel = unquote(path).lstrip("/")
         if rel.startswith("uploads/local/"):
+            name = os.path.basename(rel)
+            ext = os.path.splitext(name)[1].lower()
+            row = _db1("SELECT data FROM uploads WHERE name=?", (name,))
+            if row and ext in MIME:
+                data = bytes(row["data"])
+                self.send_response(200)
+                self.send_header("Content-Type", MIME[ext])
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             full = os.path.realpath(os.path.join(UPLOADS_LOCAL, os.path.basename(rel)))
             base_dir = os.path.realpath(UPLOADS_LOCAL)
         else:
