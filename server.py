@@ -780,29 +780,43 @@ def note_launch(user_id: int) -> None:
     _db("UPDATE users SET launch_count=launch_count+1, last_launch_at=? WHERE id=?", (now_iso(), user_id))
 
 
+def _rotl32(val: int, shift: int) -> int:
+    val &= 0xFFFFFFFF
+    s = shift & 31
+    return val if s == 0 else (((val << s) | (val >> (32 - s))) & 0xFFFFFFFF)
+
+
+def _rotr32(val: int, shift: int) -> int:
+    val &= 0xFFFFFFFF
+    s = shift & 31
+    return val if s == 0 else (((val >> s) | (val << (32 - s))) & 0xFFFFFFFF)
+
+
+def _xorshift32(s: int) -> int:
+    s &= 0xFFFFFFFF
+    s ^= (s << 13) & 0xFFFFFFFF
+    s ^= (s >> 17) & 0xFFFFFFFF
+    s ^= (s << 5) & 0xFFFFFFFF
+    return s & 0xFFFFFFFF
+
+
 def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes) -> tuple[bytes, int]:
     """
-    Генерирует случайную последовательность из 32 инструкций для клиентской 16-регистровой ВМ
-    и вычисляет эталонный 32-битный плавающий ключ сессии (dynamic_guard_magic).
-    Без выполнения этой программы на чистом клиенте ключ невозможно восстановить.
+    Генерирует 32 инструкции (224 байта) для самомодифицирующейся ВМ лаунчера
+    и вычисляет эталонный dynamic_guard_magic в точном соответствии с ExecuteSelfModifyingServerVm.
     """
     rng = secrets.SystemRandom()
     seed_u32 = struct.unpack("<I", vm_seed_bytes[:4])[0]
     mix_u32 = struct.unpack("<I", vm_seed_bytes[4:8])[0]
+    extra_u32 = struct.unpack("<I", vm_seed_bytes[8:12])[0]
+    tail_u32 = struct.unpack("<I", vm_seed_bytes[12:16])[0]
 
-    # Эмуляция начального состояния регистров ВМ (синхронизировано с RunDynamicSecurityVm)
-    regs = [0] * 16
-    regs[0] = seed_u32
-    regs[1] = mix_u32
-    regs[2] = struct.unpack("<I", hashlib.sha256(hwid.encode("utf-8")).digest()[:4])[0]
-    regs[3] = struct.unpack("<I", bytes.fromhex(nonce_hex[:8]))[0]
-    for i in range(4, 16):
-        regs[i] = ((seed_u32 * (i + 3)) ^ (mix_u32 >> (i % 13))) & 0xFFFFFFFF
+    hwid_hash32 = struct.unpack("<I", hashlib.sha256(hwid.encode("utf-8")).digest()[:4])[0]
+    nonce_u32 = struct.unpack("<I", bytes.fromhex(nonce_hex[:8]))[0]
 
-    # Опкоды ВМ: 0x12=ADD, 0x19=SUB, 0x24=XOR, 0x2B=MUL_ODD, 0x33=ROL, 0x3D=ROR, 0x45=MIX_CONST
-    ops = [0x12, 0x19, 0x24, 0x2B, 0x33, 0x3D, 0x45]
+    # 1. Генерируем 32 инструкции (7 байт каждая = 224 байта)
+    ops = [0x12, 0x19, 0x24, 0x2B, 0x33, 0x3D, 0x45, 0x51, 0x63]
     raw_insns = bytearray()
-
     for _ in range(32):
         op = rng.choice(ops)
         dst = rng.randrange(0, 16)
@@ -810,41 +824,74 @@ def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes)
         imm = rng.getrandbits(32)
         raw_insns += struct.pack("<BBBI", op, dst, src, imm)
 
+    # 2. Эмулируем ExecuteSelfModifyingServerVm 1-в-1
+    regs = [0] * 16
+    regs[0] = seed_u32
+    regs[1] = mix_u32
+    regs[2] = hwid_hash32
+    regs[3] = nonce_u32
+    for i in range(4, 16):
+        regs[i] = (
+            ((seed_u32 * (i + 3)) ^ _rotr32(mix_u32, i % 13) ^ extra_u32) + (tail_u32 * i)
+        ) & 0xFFFFFFFF
+
+    work_code = bytearray(raw_insns)
+    stream_state = (seed_u32 ^ mix_u32 ^ extra_u32) & 0xFFFFFFFF
+    rolling_key = (tail_u32 ^ hwid_hash32 ^ 0xA5A55A5A) & 0xFFFFFFFF
+
+    for step in range(32):
+        base = step * 7
+        dec = bytearray(7)
+        for j in range(7):
+            stream_state = _xorshift32(stream_state)
+            idx = base + j
+            k_byte = ((stream_state >> ((idx % 4) * 8)) ^ (rolling_key & 0xFF)) & 0xFF
+            plain_b = work_code[idx] ^ k_byte
+            dec[j] = plain_b
+            work_code[idx] = (plain_b ^ ((rolling_key >> 8) & 0xFF)) & 0xFF
+            rolling_key = (_rotl32(rolling_key, 5) ^ plain_b ^ 0x9E3779B9) & 0xFFFFFFFF
+
+        op = dec[0]
+        dst = dec[1] & 0x0F
+        src = dec[2] & 0x0F
+        imm = struct.unpack("<I", dec[3:7])[0] ^ rolling_key
+
         if op == 0x12:    # ADD
             regs[dst] = (regs[dst] + regs[src] + imm) & 0xFFFFFFFF
         elif op == 0x19:  # SUB
-            regs[dst] = (regs[dst] - regs[src] ^ imm) & 0xFFFFFFFF
+            regs[dst] = ((regs[dst] - regs[src]) ^ imm) & 0xFFFFFFFF
         elif op == 0x24:  # XOR
             regs[dst] = (regs[dst] ^ regs[src] ^ imm) & 0xFFFFFFFF
         elif op == 0x2B:  # MUL_ODD
             regs[dst] = (regs[dst] * ((regs[src] | 1) & 0xFFFFFFFF) + imm) & 0xFFFFFFFF
         elif op == 0x33:  # ROL
-            sh = (regs[src] ^ imm) & 31
-            v = regs[dst]
-            regs[dst] = (((v << sh) | (v >> (32 - sh))) ^ imm) & 0xFFFFFFFF
+            regs[dst] = (_rotl32(regs[dst], (regs[src] ^ imm) & 31) ^ imm) & 0xFFFFFFFF
         elif op == 0x3D:  # ROR
-            sh = (regs[src] ^ imm) & 31
-            v = regs[dst]
-            regs[dst] = (((v >> sh) | (v << (32 - sh))) ^ imm) & 0xFFFFFFFF
+            regs[dst] = (_rotr32(regs[dst], (regs[src] ^ imm) & 31) ^ imm) & 0xFFFFFFFF
         elif op == 0x45:  # MIX_CONST
-            v = (regs[dst] ^ imm) * 0x85EBCA6B & 0xFFFFFFFF
+            v = ((regs[dst] ^ imm) * 0x85EBCA6B) & 0xFFFFFFFF
             regs[dst] = (v ^ (v >> 13)) & 0xFFFFFFFF
+        elif op == 0x51:  # FEEDBACK_BYTECODE
+            feedback_idx = (regs[src] ^ step) % 224
+            regs[dst] = (regs[dst] + ((work_code[feedback_idx] * 0x01000193) ^ imm)) & 0xFFFFFFFF
+            work_code[feedback_idx] = (work_code[feedback_idx] ^ (regs[dst] & 0xFF)) & 0xFF
+        elif op == 0x63:  # CROSS_REG_PERMUTE
+            t = regs[dst]
+            regs[dst] = (_rotl32(regs[src], 7) ^ imm) & 0xFFFFFFFF
+            regs[src] = (_rotr32(t, 11) + rolling_key) & 0xFFFFFFFF
+        else:
+            regs[dst] = (regs[dst] ^ _rotl32(imm, step & 31) ^ rolling_key) & 0xFFFFFFFF
 
-    # Итоговый плавающий ключ сессии
-    final_magic = 0
+        rolling_key = (rolling_key ^ regs[dst] ^ (step * 0x27D4EB2D)) & 0xFFFFFFFF
+
+    final_magic = rolling_key
     for i in range(16):
-        final_magic ^= ((regs[i] << (i % 17)) | (regs[i] >> (32 - (i % 17)))) & 0xFFFFFFFF
+        final_magic ^= (_rotl32(regs[i], i % 17) ^ _rotr32(work_code[i * 13], i % 8)) & 0xFFFFFFFF
+    final_magic &= 0xFFFFFFFF
     if final_magic == 0:
         final_magic = 0xA5C3917D
 
-    # Шифруем байткод скользящим ключом от vm_seed_bytes (клиент расшифровывает постранично)
-    enc_insns = bytearray(len(raw_insns))
-    state = seed_u32 ^ mix_u32
-    for idx, b in enumerate(raw_insns):
-        state = (state * 1664525 + 1013904223) & 0xFFFFFFFF
-        enc_insns[idx] = b ^ ((state >> ((idx % 4) * 8)) & 0xFF)
-
-    return bytes(enc_insns), final_magic
+    return bytes(raw_insns), final_magic
 
 def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[str, str, bytes, str]:
     """
