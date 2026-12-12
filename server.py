@@ -6,6 +6,7 @@ import http.server
 import logging
 from logging.handlers import RotatingFileHandler
 import math
+import socket
 import struct
 import json
 import os
@@ -68,18 +69,34 @@ if not logger.handlers:
     logger.addHandler(_sh)
     logger.addHandler(_fh)
 
-_db_lock = threading.RLock()
-_pool = psycopg2.pool.ThreadedConnectionPool(1, 8, DATABASE_URL)
-_pool_sem = threading.BoundedSemaphore(8)
+# Увеличенный пул соединений без глобального GIL-подобного лока на запросы
+_pool = psycopg2.pool.ThreadedConnectionPool(2, 32, DATABASE_URL)
+_pool_sem = threading.BoundedSemaphore(32)
 
 _USED_NONCES = {}
 _NONCE_LOCK = threading.Lock()
 _NONCE_TTL = 180
-
 _SESSION_PAK_TTL = 600
 
 _BASE_PAK_CACHE_LOCK = threading.Lock()
 _BASE_PAK_MEM_CACHE = {"key": None, "data": None}
+
+
+def _get_env_hex32(name: str) -> bytes:
+    val = os.environ.get(name, "").strip()
+    try:
+        raw = bytes.fromhex(val)
+    except ValueError:
+        raw = b""
+    if len(raw) != 32:
+        raise RuntimeError(f"{name} must be a 64-character hex string (32 bytes)")
+    return raw
+
+
+def _validate_crypto_env():
+    _get_env_hex32("MOD_MASTER_KEY")
+    _get_env_hex32("SERVER_HB_PEPPER")
+    _get_env_hex32("SERVER_ENVELOPE_SIGN_KEY")
 
 
 def _store_session_pak(pak_token: str, session_key: bytes, hwid: str) -> None:
@@ -94,9 +111,12 @@ def _store_session_pak(pak_token: str, session_key: bytes, hwid: str) -> None:
 
 def _pop_session_pak(pak_token: str) -> dict | None:
     now = time.time()
-    row = _db1("SELECT session_key, hwid, created_at FROM session_paks WHERE token=?", (pak_token,))
+    # Атомарное извлечение и удаление одноразового токена
+    row = _db1(
+        "DELETE FROM session_paks WHERE token=? RETURNING session_key, hwid, created_at",
+        (pak_token,),
+    )
     if not row or (now - float(row["created_at"]) > _SESSION_PAK_TTL):
-        _db("DELETE FROM session_paks WHERE token=?", (pak_token,))
         return None
     return {
         "key": bytes.fromhex(row["session_key"]),
@@ -115,34 +135,36 @@ def _get_base_pak_bytes() -> bytes:
     expected_sha = os.environ.get("PAK_SHA256", "").strip().lower()
     cache_key = expected_sha if expected_sha else hashlib.sha256(pak_url.encode("utf-8")).hexdigest()[:16]
 
+    # Быстрая проверка без долгого удержания лока во время скачивания по сети
     with _BASE_PAK_CACHE_LOCK:
         if _BASE_PAK_MEM_CACHE["key"] == cache_key and _BASE_PAK_MEM_CACHE["data"]:
             return _BASE_PAK_MEM_CACHE["data"]
 
-        logger.info("Downloading base pak from remote: url=%s", pak_url)
-        headers = {"User-Agent": "Mozilla/5.0 SnowClient-Server/2.0"}
-        gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
-        if gh_token and "github.com" in pak_url:
-            headers["Authorization"] = f"Bearer {gh_token}"
+    logger.info("Downloading base pak from remote: url=%s", pak_url)
+    headers = {"User-Agent": "Mozilla/5.0 SnowClient-Server/2.0"}
+    gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if gh_token and "github.com" in pak_url:
+        headers["Authorization"] = f"Bearer {gh_token}"
 
-        req = urllib.request.Request(pak_url, headers=headers)
-        with urllib.request.urlopen(req, timeout=90) as resp:
-            data = resp.read()
+    req = urllib.request.Request(pak_url, headers=headers)
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        data = resp.read()
 
-        if len(data) < 12 or data[:8] != b"SNOWENC2":
-            raise ValueError(
-                f"Downloaded file is not SNOWENC2 (size={len(data)}, head={data[:24]!r}) — check if GitHub repo is public"
-            )
+    if len(data) < 12 or data[:8] != b"SNOWENC2":
+        raise ValueError(
+            f"Downloaded file is not SNOWENC2 (size={len(data)}, head={data[:24]!r})"
+        )
 
-        if expected_sha:
-            actual_sha = hashlib.sha256(data).hexdigest()
-            if actual_sha != expected_sha:
-                raise ValueError(f"Base pak SHA256 mismatch: expected {expected_sha}, got {actual_sha}")
+    if expected_sha:
+        actual_sha = hashlib.sha256(data).hexdigest()
+        if actual_sha != expected_sha:
+            raise ValueError(f"Base pak SHA256 mismatch: expected {expected_sha}, got {actual_sha}")
 
+    with _BASE_PAK_CACHE_LOCK:
         _BASE_PAK_MEM_CACHE["key"] = cache_key
         _BASE_PAK_MEM_CACHE["data"] = data
-        logger.info("Cached base pak in memory (%d bytes)", len(data))
-        return data
+    logger.info("Cached base pak in memory (%d bytes)", len(data))
+    return data
 
 
 def _build_session_rekeyed_pak(raw: bytes, storage_key: bytes, session_key: bytes) -> bytes:
@@ -232,16 +254,6 @@ def _consume_nonce(nonce_hex: str) -> bool:
                 del _USED_NONCES[k]
         _USED_NONCES[nonce_hex] = now
         return True
-
-
-def _validate_crypto_env():
-    val = os.environ.get("MOD_MASTER_KEY", "").strip()
-    try:
-        raw = bytes.fromhex(val)
-    except ValueError:
-        raw = b""
-    if len(raw) != 32:
-        raise RuntimeError("MOD_MASTER_KEY must be a 64-character hex string (32 bytes)")
 
 
 def _run(sql, params=(), want_rows=True):
@@ -397,7 +409,6 @@ def has_active_subscription(u):
 
 
 def subscription_info(u) -> dict:
-    """Остаток и общий срок подписки в днях для лаунчера."""
     lifetime = {"sub_lifetime": True, "sub_left": 0, "sub_total": 0}
     if u.get("role") in ("admin", "beta_tester", "moderator"):
         return lifetime
@@ -475,7 +486,6 @@ def get_user_by_token(token):
     token = _th(token)
     row = _db1("SELECT user_id,created_at,mfa_at,scope FROM tokens WHERE token=?", (token,))
     if not row or row["scope"] == "launcher":
-        # токен лаунчера годится только для проверки сессии, не для API
         return None
     try:
         born = calendar.timegm(time.strptime(row["created_at"][:19], "%Y-%m-%dT%H:%M:%S"))
@@ -495,13 +505,10 @@ def get_user_by_token(token):
 
 _products_cache = {"t": 0, "data": None}
 _cosmetics_cache = {"t": 0, "data": None}
-
-
 DEFAULT_AVATAR = "/static/ava.png"
 
 
 def launcher_avatar(u) -> str:
-    """Свой аватар, а если его нет или файл пропал, то стандартный."""
     rel = u.get("avatar") or ""
     if rel.startswith("/uploads/local/"):
         name = os.path.basename(rel)
@@ -522,7 +529,6 @@ def revoke_remember(user_id) -> None:
 
 
 def issue_remember(u, hwid: str, expires_at=None) -> str:
-    """Токен автовхода лаунчера. В базе хранится только его хэш."""
     _db("DELETE FROM launcher_remember WHERE expires_at<?", (time.time(),))
     raw = secrets.token_urlsafe(36)
     _db(
@@ -539,7 +545,6 @@ def get_user_by_remember(raw: str, hwid: str):
     if not row:
         return None
     if row["used"]:
-        # старый токен предъявлен повторно: возможно, его скопировали
         revoke_remember(row["user_id"])
         return None
     u = get_user_by_id(row["user_id"])
@@ -557,7 +562,6 @@ def get_user_by_remember(raw: str, hwid: str):
 
 
 def issue_check_token(user_id) -> str:
-    """Токен проверки сессии лаунчера. Удаляется вместе с остальными сессиями пользователя."""
     raw = secrets.token_hex(32)
     _db("DELETE FROM tokens WHERE user_id=? AND scope='launcher'", (user_id,))
     _db("INSERT INTO tokens(token,user_id,created_at,scope) VALUES(?,?,?,'launcher')", (_th(raw), user_id, now_iso()))
@@ -674,7 +678,6 @@ def route(method, path):
     def deco(fn):
         ROUTES[(method, path)] = fn
         return fn
-
     return deco
 
 
@@ -682,7 +685,6 @@ def proute(method, pattern):
     def deco(fn):
         PREFIX_ROUTES.append((method, re.compile(pattern), fn))
         return fn
-
     return deco
 
 
@@ -779,7 +781,29 @@ def note_launch(user_id: int) -> None:
 
 
 def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[str, str, bytes]:
+    """
+    Формирует защищённый крипто-конверт:
+    - session_vault_key (32 байта): ключ расшифровки __routes__ в пакете
+    - server_hb_secret (32 байта): серверная соль/ключ для heartbeat (нет в коде клиента)
+    - jvm_dll_sha256 (32 байта): эталонный SHA-256 jvm.dll с сервера (или нули, если не задан)
+    Общий plaintext = 96 байт.
+    Конверт: iv(12) || tag(16) || ct(96) || serverPub(65) || envMac(32) = 221 байт.
+    """
     session_vault_key = os.urandom(32)
+    hb_pepper = _get_env_hex32("SERVER_HB_PEPPER")
+    sign_key = _get_env_hex32("SERVER_ENVELOPE_SIGN_KEY")
+
+    server_hb_secret = hmac.new(
+        hb_pepper,
+        f"hb-secret:{hwid}:{nonce_hex}".encode("utf-8"),
+        hashlib.sha256,
+    ).digest()
+
+    jvm_sha_hex = os.environ.get("JVM_DLL_SHA256", "").strip().lower()
+    if re.fullmatch(r"[0-9a-f]{64}", jvm_sha_hex):
+        jvm_sha_bytes = bytes.fromhex(jvm_sha_hex)
+    else:
+        jvm_sha_bytes = b"\x00" * 32
 
     try:
         client_pub_bytes = base64.b64decode(client_pub_b64, validate=True)
@@ -804,25 +828,26 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
         algorithm=hashes.SHA256(),
         length=32,
         salt=nonce_hex.encode("utf-8"),
-        info=hwid.encode("utf-8"),
+        info=f"snow-v3:{hwid}".encode("utf-8"),
     ).derive(shared_secret)
 
     iv = os.urandom(12)
-    aad = nonce_hex.encode("utf-8")
-    ct_and_tag = AESGCM(wrap_key).encrypt(iv, session_vault_key, aad)
+    aad = f"{hwid}:{nonce_hex}".encode("utf-8")
+    plaintext = session_vault_key + server_hb_secret + jvm_sha_bytes
+    ct_and_tag = AESGCM(wrap_key).encrypt(iv, plaintext, aad)
 
     ciphertext = ct_and_tag[:-16]
     tag = ct_and_tag[-16:]
 
-    envelope = iv + tag + ciphertext + server_pub_bytes
+    core_blob = iv + tag + ciphertext + server_pub_bytes
+    env_mac = hmac.new(sign_key, core_blob + aad, hashlib.sha256).digest()
+    envelope = core_blob + env_mac
     envelope_b64 = base64.b64encode(envelope).decode("ascii")
 
-    verifier_msg = f"verify:{hwid}:{nonce_hex}".encode("utf-8")
-    session_verifier = hmac.new(session_vault_key, verifier_msg, hashlib.sha256).hexdigest()
-    logger.debug(
-        "make_key_envelope ok (per-session key): hwid=%s nonce=%s env_len=%d verifier=%s...",
-        hwid[:16], nonce_hex[:8], len(envelope), session_verifier[:12],
-    )
+    verifier_msg = f"verify-v3:{hwid}:{nonce_hex}".encode("utf-8")
+    verifier_key = hashlib.sha256(session_vault_key + server_hb_secret).digest()
+    session_verifier = hmac.new(verifier_key, verifier_msg, hashlib.sha256).hexdigest()
+
     return envelope_b64, session_verifier, session_vault_key
 
 
@@ -830,34 +855,27 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
 def launcher_session_pak(h, body, user):
     qs = urllib.parse.parse_qs(urlsplit(h.path).query)
     pak_token = (qs.get("token") or [""])[0].strip()
-    logger.info("launcher_session_pak req: ip=%s token=%s...", h.client_ip(), pak_token[:12])
 
     if not re.fullmatch(r"[0-9a-f]{64}", pak_token):
-        logger.warning("launcher_session_pak bad token format: ip=%s", h.client_ip())
         return h.json_out({"status": "error", "message": "Некорректный токен пакета"}, 400)
 
     try:
-        storage_key = bytes.fromhex(os.environ["MOD_MASTER_KEY"].strip())
+        storage_key = _get_env_hex32("MOD_MASTER_KEY")
         base_raw = _get_base_pak_bytes()
     except Exception as e:
-        logger.exception("Failed to prepare base pak before token pop: %s", e)
-        return h.json_out({"status": "error", "message": f"Ошибка подготовки базового пака: {e}"}, 500)
+        logger.exception("Failed to prepare base pak: %s", e)
+        return h.json_out({"status": "error", "message": "Ошибка подготовки пакета"}, 500)
 
     sess = _pop_session_pak(pak_token)
     if not sess:
-        logger.warning("launcher_session_pak expired/used token: ip=%s token=%s...", h.client_ip(), pak_token[:12])
         return h.json_out({"status": "error", "message": "Токен пакета истёк или уже использован"}, 401)
 
     try:
         rekeyed_blob = _build_session_rekeyed_pak(base_raw, storage_key, sess["key"])
     except Exception as e:
         logger.exception("Failed to rekey SNOWENC2 pak: %s", e)
-        return h.json_out({"status": "error", "message": f"Ошибка сборки сессионного контейнера: {e}"}, 500)
+        return h.json_out({"status": "error", "message": "Ошибка сборки сессионного контейнера"}, 500)
 
-    logger.info(
-        "launcher_session_pak ok: ip=%s token=%s... bytes=%d",
-        h.client_ip(), pak_token[:12], len(rekeyed_blob),
-    )
     h.send_response(200)
     h.send_header("Content-Type", "application/octet-stream")
     h.send_header("Content-Length", str(len(rekeyed_blob)))
@@ -878,7 +896,6 @@ def launcher_auth(h, body, user):
     hwid = str(body.get("hwid") or "").strip()
     nonce = str(body.get("nonce") or "").strip().lower()
     client_pub = str(body.get("client_pub") or body.get("clientPub") or "").strip()
-    logger.info("launcher_auth req: ip=%s ident=%s hwid=%s nonce=%s", h.client_ip(), ident, hwid[:16], nonce[:8])
 
     if not ident or not password:
         return h.json_out({"status": "error", "message": "Введите логин и пароль"}, 400)
@@ -930,8 +947,7 @@ def launcher_auth(h, body, user):
 
     try:
         envelope_b64, session_verifier, session_vault_key = make_key_envelope(hwid, nonce, client_pub)
-    except ValueError as e:
-        logger.warning("launcher_auth bad client_pub: id=%s err=%s", u["id"], e)
+    except ValueError:
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
     pak_token = secrets.token_hex(32)
@@ -941,10 +957,6 @@ def launcher_auth(h, body, user):
     revoke_remember(u["id"])
     remember_token = issue_remember(u, hwid) if body.get("remember") is True else ""
     manifest = _client_manifest(pak_token, _resolve_base_url(h))
-    logger.info(
-        "launcher_auth ok: id=%s user=%s role=%s nonce=%s pak_url=%s",
-        u["id"], u["username"], u["role"], nonce[:8], manifest["urls"]["pak"],
-    )
     return h.json_out({
         "status": "ok",
         "username": u["username"],
@@ -974,7 +986,6 @@ def launcher_web_session(h, body, user):
     hwid = str(body.get("hwid") or "").strip()
     nonce = str(body.get("nonce") or "").strip().lower()
     client_pub = str(body.get("client_pub") or body.get("clientPub") or "").strip()
-    logger.info("launcher_web_session req: ip=%s hwid=%s nonce=%s", h.client_ip(), hwid[:16], nonce[:8])
 
     u = get_user_by_token(token)
     if u and u.get("_scope") != "loader":
@@ -1015,8 +1026,7 @@ def launcher_web_session(h, body, user):
 
     try:
         envelope_b64, session_verifier, session_vault_key = make_key_envelope(hwid, nonce, client_pub)
-    except ValueError as e:
-        logger.warning("launcher_web_session bad client_pub: id=%s err=%s", u["id"], e)
+    except ValueError:
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
     pak_token = secrets.token_hex(32)
@@ -1024,7 +1034,6 @@ def launcher_web_session(h, body, user):
 
     remember_token = ""
     if u["_scope"] == "remember":
-        # одноразовый: гасим старый и выдаём новый, общий срок не продлевается
         used = _db1("UPDATE launcher_remember SET used=1 WHERE token=? AND used=0 RETURNING token", (u["_token"],))
         if not used:
             return h.json_out({"status": "error", "message": "Войдите заново"}, 401)
@@ -1032,10 +1041,6 @@ def launcher_web_session(h, body, user):
 
     note_launch(u["id"])
     manifest = _client_manifest(pak_token, _resolve_base_url(h))
-    logger.info(
-        "launcher_web_session ok: id=%s user=%s role=%s nonce=%s pak_url=%s",
-        u["id"], u["username"], u["role"], nonce[:8], manifest["urls"]["pak"],
-    )
     return h.json_out({
         "status": "ok",
         "username": u["username"],
@@ -1383,9 +1388,7 @@ def profile_patch(h, body, user):
     for k in ("display_name", "displayName", "display-name", "username"):
         if k in body:
             return h.json_out({"message": "Имя и ник изменить нельзя"}, 403)
-    mapping = {
-        "bio": "bio",
-    }
+    mapping = {"bio": "bio"}
     for k, col in mapping.items():
         if k in body and body[k] is not None:
             val = str(body[k]).strip()
@@ -1430,9 +1433,7 @@ def save_upload(h, body, field):
         if not re.search(rb'name="%s"' % field.encode(), header):
             continue
         data = data.rstrip(b"\r\n")
-        if not data:
-            continue
-        if len(data) > 2 * 1024 * 1024:
+        if not data or len(data) > 2 * 1024 * 1024:
             return None
         if data.startswith(b"\x89PNG\r\n\x1a\n"):
             ext = ".png"
@@ -1445,7 +1446,6 @@ def save_upload(h, body, field):
         else:
             return None
         rel = "/uploads/local/%s_%s%s" % (field, secrets.token_hex(8), ext)
-        # храним в базе: диск на Render очищается при каждом деплое
         _db("INSERT INTO uploads(name,data) VALUES(?,?)", (os.path.basename(rel), psycopg2.Binary(data)))
         return rel
     return None
@@ -2415,7 +2415,6 @@ def admin_mfa_verify(h, body, user):
     return h.json_out({"success": True})
 
 
-# ───────── совместимость с admin.js: 2FA (с резервными кодами), товары, покупки и т.д. ─────────
 def _bk_hash(code):
     return hashlib.sha256(re.sub(r"[\s-]", "", str(code or "")).lower().encode()).hexdigest()
 
@@ -2429,7 +2428,6 @@ def _bk_load(u):
 
 
 def _mfa_code_ok(u, code, consume=True):
-    """TOTP или резервный код. Резервный код одноразовый."""
     sec = u["totp_secret"] or ""
     if sec and totp_verify(sec, code):
         return True
@@ -2752,6 +2750,11 @@ PAGE_REDIRECTS = {
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    timeout = 30  # Один зависший сокет клиента не повесит поток
+
+    def setup(self):
+        super().setup()
+        self.request.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
 
     def log_message(self, fmt, *args):
         if len(args) >= 2 and str(args[1]) >= "400":
@@ -2848,8 +2851,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.json_out({"message": "Слишком большой запрос"}, 413)
         raw_body = self.rfile.read(length) if length > 0 else b""
         if path.startswith("/api/"):
-            with _db_lock:
-                self._api(method, path, raw_body)
+            # Никакого глобального _db_lock — параллельная обработка через пул соединений
+            self._api(method, path, raw_body)
             return
         if method != "GET":
             self.send_error(405)
@@ -2942,6 +2945,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 128
+    allow_reuse_address = True
 
 
 def main():
