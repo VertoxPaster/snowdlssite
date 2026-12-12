@@ -835,7 +835,7 @@ def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes)
     for i in range(16):
         final_magic ^= ((regs[i] << (i % 17)) | (regs[i] >> (32 - (i % 17)))) & 0xFFFFFFFF
     if final_magic == 0:
-        final_magic = 0xA5C3917Du
+        final_magic = 0xA5C3917D
 
     # Шифруем байткод скользящим ключом от vm_seed_bytes (клиент расшифровывает постранично)
     enc_insns = bytearray(len(raw_insns))
