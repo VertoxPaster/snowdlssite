@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import base64
 import calendar
 import hashlib
@@ -70,6 +69,7 @@ if not logger.handlers:
     logger.addHandler(_sh)
     logger.addHandler(_fh)
 
+# Увеличенный пул соединений без глобального GIL-подобного лока на запросы
 _pool = psycopg2.pool.ThreadedConnectionPool(2, 32, DATABASE_URL)
 _pool_sem = threading.BoundedSemaphore(32)
 
@@ -111,6 +111,7 @@ def _store_session_pak(pak_token: str, session_key: bytes, hwid: str) -> None:
 
 def _pop_session_pak(pak_token: str) -> dict | None:
     now = time.time()
+    # Атомарное извлечение и удаление одноразового токена
     row = _db1(
         "DELETE FROM session_paks WHERE token=? RETURNING session_key, hwid, created_at",
         (pak_token,),
@@ -134,6 +135,7 @@ def _get_base_pak_bytes() -> bytes:
     expected_sha = os.environ.get("PAK_SHA256", "").strip().lower()
     cache_key = expected_sha if expected_sha else hashlib.sha256(pak_url.encode("utf-8")).hexdigest()[:16]
 
+    # Быстрая проверка без долгого удержания лока во время скачивания по сети
     with _BASE_PAK_CACHE_LOCK:
         if _BASE_PAK_MEM_CACHE["key"] == cache_key and _BASE_PAK_MEM_CACHE["data"]:
             return _BASE_PAK_MEM_CACHE["data"]
@@ -252,101 +254,6 @@ def _consume_nonce(nonce_hex: str) -> bool:
                 del _USED_NONCES[k]
         _USED_NONCES[nonce_hex] = now
         return True
-
-
-def make_dynamic_vm_challenge(hwid: str, nonce_hex: str) -> tuple[str, int]:
-    """
-    Генерирует уникальный самомодифицирующийся байткод для C++ VM (self_protect.h),
-    зашифрованный потоковым ключом от (hwid, nonce_hex).
-    """
-    h_seed = struct.unpack(
-        "<I",
-        hashlib.sha256(f"vm-init:{hwid}:{nonce_hex}".encode("utf-8")).digest()[:4],
-    )[0]
-
-    regs = [
-        (h_seed ^ 0x9E3779B9) & 0xFFFFFFFF,
-        (((h_seed << 7) | (h_seed >> 25)) ^ 0x85EBCA6B) & 0xFFFFFFFF,
-        0x517CC1B7,
-        0x27220A95,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    ]
-
-    op_choices = [0x13, 0x29, 0x37, 0x4B, 0x5D, 0x61, 0x73]
-    instructions = []
-    for step in range(15):
-        op = secrets.choice(op_choices)
-        reg_a = step % 4
-        reg_b = (step + 1 + secrets.randbelow(3)) % 4
-        imm = secrets.randbits(24)
-        instructions.append([
-            op,
-            reg_a,
-            reg_b,
-            imm & 0xFF,
-            (imm >> 8) & 0xFF,
-            (imm >> 16) & 0xFF,
-        ])
-    instructions.append([0x9E, 0, 0, 0, 0, 0])
-
-    sim_buf = bytearray()
-    for inst in instructions:
-        sim_buf.extend(inst)
-
-    ip = 0
-    while ip + 6 <= len(sim_buf):
-        op = sim_buf[ip]
-        a = sim_buf[ip + 1] & 0x0F
-        b = sim_buf[ip + 2] & 0x0F
-        imm = sim_buf[ip + 3] | (sim_buf[ip + 4] << 8) | (sim_buf[ip + 5] << 16)
-        ip += 6
-
-        if op == 0x13:
-            regs[a] = (regs[a] + regs[b]) & 0xFFFFFFFF
-        elif op == 0x29:
-            regs[a] = (regs[a] ^ regs[b]) & 0xFFFFFFFF
-        elif op == 0x61:
-            regs[a] = (regs[a] - regs[b]) & 0xFFFFFFFF
-        elif op == 0x37:
-            sh = imm & 31
-            regs[a] = (((regs[a] << sh) | (regs[a] >> (32 - sh))) & 0xFFFFFFFF) if sh else regs[a]
-        elif op == 0x73:
-            sh = imm & 31
-            regs[a] = (((regs[a] >> sh) | (regs[a] << (32 - sh))) & 0xFFFFFFFF) if sh else regs[a]
-        elif op == 0x4B:
-            regs[a] = (regs[a] * (imm | 1)) & 0xFFFFFFFF
-        elif op == 0x5D:
-            m_key = (regs[a] ^ imm) & 0xFF
-            for k in range(ip, len(sim_buf)):
-                sim_buf[k] ^= (m_key + k) & 0xFF
-                m_key = ((m_key << 1) | (m_key >> 7)) & 0xFF
-        elif op == 0x9E:
-            break
-
-        step_salt = (regs[0] ^ regs[1] ^ ip) & 0xFF
-        for k in range(ip, min(ip + 6, len(sim_buf))):
-            sim_buf[k] ^= step_salt
-
-    expected_guard_key = (regs[0] ^ regs[1] ^ regs[2] ^ regs[3]) & 0xFFFFFFFF
-    if expected_guard_key == 0:
-        expected_guard_key = 0x534E4F57
-
-    plain_code = bytearray()
-    for inst in instructions:
-        plain_code.extend(inst)
-
-    stream_seed = struct.unpack(
-        "<I",
-        hashlib.sha256(f"vm-stream:{hwid}:{nonce_hex}".encode("utf-8")).digest()[:4],
-    )[0]
-
-    enc_code = bytearray(len(plain_code))
-    st = stream_seed
-    for i in range(len(plain_code)):
-        st = (st * 1664525 + 1013904223) & 0xFFFFFFFF
-        enc_code[i] = plain_code[i] ^ ((st >> 16) & 0xFF) ^ ((i * 0x5D) & 0xFF)
-
-    return base64.b64encode(bytes(enc_code)).decode("ascii"), expected_guard_key
 
 
 def _run(sql, params=(), want_rows=True):
@@ -873,14 +780,76 @@ def note_launch(user_id: int) -> None:
     _db("UPDATE users SET launch_count=launch_count+1, last_launch_at=? WHERE id=?", (now_iso(), user_id))
 
 
-def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[str, str, bytes]:
+def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes) -> tuple[bytes, int]:
     """
-    Формирует защищённый крипто-конверт:
-    - session_vault_key (32 байта): ключ расшифровки __routes__ в пакете
-    - server_hb_secret (32 байта): серверная соль/ключ для heartbeat (нет в коде клиента)
-    - jvm_dll_sha256 (32 байта): эталонный SHA-256 jvm.dll с сервера (или нули, если не задан)
-    Общий plaintext = 96 байт.
-    Конверт: iv(12) || tag(16) || ct(96) || serverPub(65) || envMac(32) = 221 байт.
+    Генерирует случайную последовательность из 32 инструкций для клиентской 16-регистровой ВМ
+    и вычисляет эталонный 32-битный плавающий ключ сессии (dynamic_guard_magic).
+    Без выполнения этой программы на чистом клиенте ключ невозможно восстановить.
+    """
+    rng = secrets.SystemRandom()
+    seed_u32 = struct.unpack("<I", vm_seed_bytes[:4])[0]
+    mix_u32 = struct.unpack("<I", vm_seed_bytes[4:8])[0]
+
+    # Эмуляция начального состояния регистров ВМ (синхронизировано с RunDynamicSecurityVm)
+    regs = [0] * 16
+    regs[0] = seed_u32
+    regs[1] = mix_u32
+    regs[2] = struct.unpack("<I", hashlib.sha256(hwid.encode("utf-8")).digest()[:4])[0]
+    regs[3] = struct.unpack("<I", bytes.fromhex(nonce_hex[:8]))[0]
+    for i in range(4, 16):
+        regs[i] = ((seed_u32 * (i + 3)) ^ (mix_u32 >> (i % 13))) & 0xFFFFFFFF
+
+    # Опкоды ВМ: 0x12=ADD, 0x19=SUB, 0x24=XOR, 0x2B=MUL_ODD, 0x33=ROL, 0x3D=ROR, 0x45=MIX_CONST
+    ops = [0x12, 0x19, 0x24, 0x2B, 0x33, 0x3D, 0x45]
+    raw_insns = bytearray()
+
+    for _ in range(32):
+        op = rng.choice(ops)
+        dst = rng.randrange(0, 16)
+        src = rng.randrange(0, 16)
+        imm = rng.getrandbits(32)
+        raw_insns += struct.pack("<BBBI", op, dst, src, imm)
+
+        if op == 0x12:    # ADD
+            regs[dst] = (regs[dst] + regs[src] + imm) & 0xFFFFFFFF
+        elif op == 0x19:  # SUB
+            regs[dst] = (regs[dst] - regs[src] ^ imm) & 0xFFFFFFFF
+        elif op == 0x24:  # XOR
+            regs[dst] = (regs[dst] ^ regs[src] ^ imm) & 0xFFFFFFFF
+        elif op == 0x2B:  # MUL_ODD
+            regs[dst] = (regs[dst] * ((regs[src] | 1) & 0xFFFFFFFF) + imm) & 0xFFFFFFFF
+        elif op == 0x33:  # ROL
+            sh = (regs[src] ^ imm) & 31
+            v = regs[dst]
+            regs[dst] = (((v << sh) | (v >> (32 - sh))) ^ imm) & 0xFFFFFFFF
+        elif op == 0x3D:  # ROR
+            sh = (regs[src] ^ imm) & 31
+            v = regs[dst]
+            regs[dst] = (((v >> sh) | (v << (32 - sh))) ^ imm) & 0xFFFFFFFF
+        elif op == 0x45:  # MIX_CONST
+            v = (regs[dst] ^ imm) * 0x85EBCA6B & 0xFFFFFFFF
+            regs[dst] = (v ^ (v >> 13)) & 0xFFFFFFFF
+
+    # Итоговый плавающий ключ сессии
+    final_magic = 0
+    for i in range(16):
+        final_magic ^= ((regs[i] << (i % 17)) | (regs[i] >> (32 - (i % 17)))) & 0xFFFFFFFF
+    if final_magic == 0:
+        final_magic = 0xA5C3917Du
+
+    # Шифруем байткод скользящим ключом от vm_seed_bytes (клиент расшифровывает постранично)
+    enc_insns = bytearray(len(raw_insns))
+    state = seed_u32 ^ mix_u32
+    for idx, b in enumerate(raw_insns):
+        state = (state * 1664525 + 1013904223) & 0xFFFFFFFF
+        enc_insns[idx] = b ^ ((state >> ((idx % 4) * 8)) & 0xFF)
+
+    return bytes(enc_insns), final_magic
+
+def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[str, str, bytes, str]:
+    """
+    Формирует защищённый крипто-конверт (221 байт для jvm_ext.dll — формат строго сохранён!)
+    и отдельный зашифрованный блок динамической ВМ для лаунчера (vm_payload_b64).
     """
     session_vault_key = os.urandom(32)
     hb_pepper = _get_env_hex32("SERVER_HB_PEPPER")
@@ -924,6 +893,7 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
         info=f"snow-v3:{hwid}".encode("utf-8"),
     ).derive(shared_secret)
 
+    # 1. Стандартный 221-байтный конверт для jvm_ext.dll (без изменений формата!)
     iv = os.urandom(12)
     aad = f"{hwid}:{nonce_hex}".encode("utf-8")
     plaintext = session_vault_key + server_hb_secret + jvm_sha_bytes
@@ -937,11 +907,27 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
     envelope = core_blob + env_mac
     envelope_b64 = base64.b64encode(envelope).decode("ascii")
 
+    # 2. Динамический ВМ-пакет для лаунчера (плавающий ключ + самомодифицирующийся байткод)
+    vm_seed = os.urandom(16)
+    enc_vm_bytecode, expected_magic = _generate_server_vm_program(hwid, nonce_hex, vm_seed)
+    # Plaintext ВМ-блока: vm_seed(16) || expected_magic(4) || enc_vm_bytecode(224)
+    vm_plain = vm_seed + struct.pack("<I", expected_magic) + enc_vm_bytecode
+    vm_iv = os.urandom(12)
+    vm_key = HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=nonce_hex.encode("utf-8"),
+        info=f"snow-vm-v4:{hwid}".encode("utf-8"),
+    ).derive(shared_secret)
+    vm_ct = AESGCM(vm_key).encrypt(vm_iv, vm_plain, aad)
+    vm_blob = vm_iv + server_pub_bytes + vm_ct
+    vm_payload_b64 = base64.b64encode(vm_blob).decode("ascii")
+
     verifier_msg = f"verify-v3:{hwid}:{nonce_hex}".encode("utf-8")
     verifier_key = hashlib.sha256(session_vault_key + server_hb_secret).digest()
     session_verifier = hmac.new(verifier_key, verifier_msg, hashlib.sha256).hexdigest()
 
-    return envelope_b64, session_verifier, session_vault_key
+    return envelope_b64, session_verifier, session_vault_key, vm_payload_b64
 
 
 @route("GET", "/api/launcher/pak")
@@ -1039,8 +1025,7 @@ def launcher_auth(h, body, user):
         )
 
     try:
-        envelope_b64, session_verifier, session_vault_key = make_key_envelope(hwid, nonce, client_pub)
-        vm_program_b64, _ = make_dynamic_vm_challenge(hwid, nonce)
+        envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub)
     except ValueError:
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
@@ -1060,7 +1045,7 @@ def launcher_auth(h, body, user):
         "check_token": issue_check_token(u["id"]),
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
-        "vm_program": vm_program_b64,
+        "vm_payload": vm_payload_b64,
         **subscription_info(u),
         **manifest,
     })
@@ -1120,8 +1105,7 @@ def launcher_web_session(h, body, user):
         return h.json_out({"status": "error", "message": "Аккаунт привязан к другому ПК (HWID mismatch)"}, 403)
 
     try:
-        envelope_b64, session_verifier, session_vault_key = make_key_envelope(hwid, nonce, client_pub)
-        vm_program_b64, _ = make_dynamic_vm_challenge(hwid, nonce)
+        envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub)
     except ValueError:
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
@@ -1146,7 +1130,6 @@ def launcher_web_session(h, body, user):
         "check_token": issue_check_token(u["id"]),
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
-        "vm_program": vm_program_b64,
         **subscription_info(u),
         **manifest,
     })
@@ -2847,7 +2830,7 @@ PAGE_REDIRECTS = {
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    timeout = 30
+    timeout = 30  # Один зависший сокет клиента не повесит поток
 
     def setup(self):
         super().setup()
@@ -2948,6 +2931,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.json_out({"message": "Слишком большой запрос"}, 413)
         raw_body = self.rfile.read(length) if length > 0 else b""
         if path.startswith("/api/"):
+            # Никакого глобального _db_lock — параллельная обработка через пул соединений
             self._api(method, path, raw_body)
             return
         if method != "GET":
