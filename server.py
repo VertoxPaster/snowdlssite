@@ -800,10 +800,47 @@ def _fnv1a_32(data: bytes) -> int:
     return h
 
 
+def _mod_inv_32(a: int) -> int:
+    a &= 0xFFFFFFFF
+    x = a
+    for _ in range(5):
+        x = (x * ((2 - a * x) & 0xFFFFFFFF)) & 0xFFFFFFFF
+    return x
+
+
+def _obf_mask_chain_32(v: int, m1: int, m2: int, m3: int, m4: int = 0x9E3779B9) -> int:
+    v &= 0xFFFFFFFF
+    k1, k2, k3, k4 = m1 & 0xFFFFFFFF, m2 & 0xFFFFFFFF, m3 & 0xFFFFFFFF, m4 & 0xFFFFFFFF
+
+    x1 = ((v + k1) - 2 * (v & k1)) & 0xFFFFFFFF
+    or_part = ((x1 + k2) - (x1 & k2)) & 0xFFFFFFFF
+    x2 = (or_part - (x1 & k2)) & 0xFFFFFFFF
+
+    odd_mul1 = (k3 | 1) & 0xFFFFFFFF
+    odd_inv1 = _mod_inv_32(odd_mul1)
+    odd_mul2 = ((k4 ^ 0x85EBCA6B) | 1) & 0xFFFFFFFF
+    odd_inv2 = _mod_inv_32(odd_mul2)
+
+    m_step1 = (x2 * odd_mul1) & 0xFFFFFFFF
+    x3 = (((m_step1 + k3) - 2 * (m_step1 & k3)) * odd_mul2) & 0xFFFFFFFF
+
+    wide = x3 * ((k4 | 1) | 0x100000001)
+    feedback = ((wide >> 32) ^ (x3 >> 16) ^ (k1 & 0xFFFF)) & 0xFFFFFFFF
+    fb_low = feedback & 0x0000FFFF
+    x4 = ((x3 + fb_low) - 2 * (x3 & fb_low)) & 0xFFFFFFFF
+
+    u4 = ((x4 + fb_low) - 2 * (x4 & fb_low)) & 0xFFFFFFFF
+    u3_mul = (u4 * odd_inv2) & 0xFFFFFFFF
+    u3_xor = ((u3_mul + k3) - 2 * (u3_mul & k3)) & 0xFFFFFFFF
+    u3 = (u3_xor * odd_inv1) & 0xFFFFFFFF
+    u2 = ((u3 + k2) - 2 * (u3 & k2)) & 0xFFFFFFFF
+    return ((u2 + k1) - 2 * (u2 & k1)) & 0xFFFFFFFF
+
+
 def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes) -> tuple[bytes, int]:
     """
     Генерирует 32 инструкции (224 байта) для самомодифицирующейся ВМ лаунчера
-    и вычисляет эталонный expected_magic в точном соответствии с ExecuteSelfModifyingServerVm.
+    и вычисляет эталонный expected_magic в точном соответствии с RunVmBytecodeCore.
     """
     rng = secrets.SystemRandom()
     seed_u32 = struct.unpack("<I", vm_seed_bytes[:4])[0]
@@ -812,8 +849,8 @@ def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes)
     hwid_hash32 = _fnv1a_32(hwid.encode("utf-8"))
     nonce_u32 = struct.unpack("<I", bytes.fromhex(nonce_hex[:8]))[0]
 
-    # 1. Генерируем 32 инструкции (7 байт каждая = 224 байта) строго из DynVmOp
-    ops = (0x12, 0x19, 0x24, 0x2B, 0x33, 0x3D, 0x45)
+    # 1. Генерируем 32 инструкции (7 байт каждая = 224 байта) из всех 8 опкодов DynVmOp
+    ops = (0x12, 0x19, 0x24, 0x2B, 0x33, 0x3D, 0x45, 0x4E)
     raw_insns = bytearray()
     for _ in range(32):
         op = rng.choice(ops)
@@ -822,9 +859,9 @@ def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes)
         imm = rng.getrandbits(32)
         raw_insns += struct.pack("<BBBI", op, dst, src, imm)
 
-    # 2. Эмулируем ExecuteSelfModifyingServerVm 1-в-1 (с anomalyMask = 0)
+    # 2. Эмулируем RunVmBytecodeCore 1-в-1 (с anomalyMask = 0)
     regs = [0] * 16
-    regs[0] = seed_u32
+    regs[0] = _obf_mask_chain_32(seed_u32, 0x811C9DC5, 0x01000193, 0x9E3779B1, 0x85EBCA6B)
     regs[1] = mix_u32
     regs[2] = hwid_hash32
     regs[3] = nonce_u32
@@ -832,10 +869,16 @@ def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes)
         regs[i] = ((seed_u32 * (i + 3)) ^ (mix_u32 >> (i % 13))) & 0xFFFFFFFF
 
     work_code = bytearray(raw_insns)
+    total_bytes = len(work_code)
     stream_state = (seed_u32 ^ mix_u32 ^ hwid_hash32 ^ nonce_u32) & 0xFFFFFFFF
     rolling_key = 0x5A3C96E1
 
-    for ip in range(0, len(work_code) - 6, 7):
+    ip = 0
+    guard_steps = 0
+    max_steps = (total_bytes // 7) * 4 + 16
+
+    while ip + 7 <= total_bytes and guard_steps < max_steps:
+        guard_steps += 1
         insn = [0] * 7
         for k in range(7):
             idx = ip + k
@@ -845,6 +888,8 @@ def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes)
 
             work_code[idx] = ((insn[k] + rolling_key) ^ (rolling_key >> 8)) & 0xFF
             rolling_key = (_rotl32(rolling_key, 5) ^ ((insn[k] * 0x9E3779B1) & 0xFFFFFFFF)) & 0xFFFFFFFF
+
+        ip += 7
 
         op = insn[0]
         dst = insn[1] & 0x0F
@@ -871,6 +916,13 @@ def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes)
         elif op == 0x45:  # POLY_MIX
             v = ((regs[dst] ^ imm) * 0x85EBCA6B) & 0xFFFFFFFF
             regs[dst] = (v ^ (v >> 13)) & 0xFFFFFFFF
+        elif op == 0x4E:  # JMP_IF_BIT
+            bit = imm & 31
+            if ((regs[src] >> bit) & 1) != 0:
+                step_count = (imm >> 8) & 0x0F
+                next_ip = ip + step_count * 7
+                if next_ip <= total_bytes:
+                    ip = next_ip
         else:
             regs[0] = (regs[0] ^ 0xDEAD1337) & 0xFFFFFFFF
 
@@ -1070,8 +1122,6 @@ def launcher_auth(h, body, user):
     _store_session_pak(pak_token, session_vault_key, hwid)
 
     note_launch(u["id"])
-    revoke_remember(u["id"])
-    remember_token = issue_remember(u, hwid) if body.get("remember") is True else ""
     manifest = _client_manifest(pak_token, _resolve_base_url(h))
     return h.json_out({
         "status": "ok",
