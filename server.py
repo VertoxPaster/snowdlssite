@@ -836,8 +836,8 @@ def _obf_mask_chain_32(v: int, m1: int, m2: int, m3: int, m4: int = 0x9E3779B9) 
 
 def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes) -> tuple[bytes, int]:
     """
-    Генерирует 32 инструкции (224 байта) для самомодифицирующейся ВМ лаунчера
-    и вычисляет эталонный expected_magic в точном соответствии с RunVmBytecodeCore.
+    Генерирует 32 инструкции (224 байта) для самомодифицирующейся ВМ лаунчера,
+    вычисляет эталонный expected_magic и шифрует байткод потоковым ключом для RunVmBytecodeCore.
     """
     rng = secrets.SystemRandom()
     seed_u32 = struct.unpack("<I", vm_seed_bytes[:4])[0]
@@ -863,10 +863,9 @@ def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes)
     for i in range(4, 16):
         regs[i] = ((seed_u32 * (i + 3)) ^ (mix_u32 >> (i % 13))) & 0xFFFFFFFF
 
-    work_code = bytearray(raw_insns)
-    total_bytes = len(work_code)
+    total_bytes = len(raw_insns)
+    enc_insns = bytearray(raw_insns)
     stream_state = (seed_u32 ^ mix_u32 ^ hwid_hash32 ^ nonce_u32) & 0xFFFFFFFF
-    rolling_key = 0x5A3C96E1
 
     ip = 0
     guard_steps = 0
@@ -874,15 +873,12 @@ def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes)
 
     while ip + 7 <= total_bytes and guard_steps < max_steps:
         guard_steps += 1
-        insn = [0] * 7
+        insn = raw_insns[ip : ip + 7]
         for k in range(7):
             idx = ip + k
             stream_state = (stream_state * 1664525 + 1013904223) & 0xFFFFFFFF
             key_byte = (stream_state >> ((idx % 4) * 8)) & 0xFF
-            insn[k] = work_code[idx] ^ key_byte
-
-            work_code[idx] = ((insn[k] + rolling_key) ^ (rolling_key >> 8)) & 0xFF
-            rolling_key = (_rotl32(rolling_key, 5) ^ ((insn[k] * 0x9E3779B1) & 0xFFFFFFFF)) & 0xFFFFFFFF
+            enc_insns[idx] = insn[k] ^ key_byte
 
         ip += 7
 
@@ -928,7 +924,7 @@ def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes)
     if final_magic == 0:
         final_magic = 0xA5C3917D
 
-    return bytes(raw_insns), final_magic
+    return bytes(enc_insns), final_magic
 
 
 def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[str, str, bytes, str]:
