@@ -2770,6 +2770,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.serve_file(_safe_join(UPLOADS_LOCAL, path[15:]))
             if path.startswith("/uploads/") or path == "/favicon.ico":
                 return self.serve_file(_safe_join(ROOT, path.lstrip("/")))
+            # Раздача статики (js, css, картинки, шрифты) из корня сайта
+            ext = os.path.splitext(path)[1].lower()
+            if ext in MIME and ext not in (".py", ".txt", ".exe", ".zip") and "/" not in path.lstrip("/"):
+                return self.serve_file(_safe_join(ROOT, path.lstrip("/")))
             self.send_error(404)
         except Exception as e:
             logger.exception("Unhandled exception in _dispatch [%s %s]: %s", method, path, e)
