@@ -9,7 +9,10 @@
     const box = document.createElement('div');
     box.className = 'laptop-part laptop-' + part;
     box.innerHTML = '<span class="laptop-face"></span><span class="laptop-back"></span>';
-    box.firstChild.append(image.cloneNode());
+    const texture = new Image();
+    texture.alt = '';
+    texture.src = part === 'lid' ? '/static/laptop-editor.svg' : '/static/laptop-base.png';
+    box.firstChild.append(texture);
     if (part === 'lid') box.lastChild.textContent = 'SnowClient';
     for (const side of ['left', 'right', 'near', 'far']) {
       const edge = document.createElement('span');
@@ -26,8 +29,24 @@
     model.style.setProperty('--turn', angle + 'deg');
     view.setAttribute('aria-valuenow', Math.round((angle % 360 + 360) % 360) % 360);
   }
+  // Filter textures once at display density before the browser rotates the surfaces.
+  const surfaces = Array.from(model.querySelectorAll('img'), texture => ({
+    texture,
+    canvas: document.createElement('canvas'),
+    keyboard: texture.closest('.laptop-base') !== null
+  }));
   function fit() {
-    model.style.setProperty('--scale', view.clientWidth / 1752);
+    const scale = view.clientWidth / 1752;
+    model.style.setProperty('--scale', scale);
+    for (const { texture, canvas, keyboard } of surfaces) {
+      if (!texture.naturalWidth) continue;
+      const density = scale * window.devicePixelRatio * 1.4;
+      canvas.width = Math.ceil(1160 * density);
+      canvas.height = Math.ceil((keyboard ? 220 : 728) * density);
+      const context = canvas.getContext('2d');
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(texture, 0, 0, canvas.width, canvas.height);
+    }
   }
   fit();
   new ResizeObserver(fit).observe(view);
@@ -38,7 +57,17 @@
   view.title = 'Перетащите для поворота. Двойной щелчок — исходный вид';
   view.tabIndex = 0;
   turn(initial);
-  image.replaceWith(model);
+  Promise.all(Array.from(model.querySelectorAll('img'), texture => texture.decode()))
+    .then(() => {
+      fit();
+      for (const { texture, canvas } of surfaces) texture.replaceWith(canvas);
+      image.replaceWith(model);
+    })
+    .catch(() => {
+      view.removeAttribute('role');
+      view.removeAttribute('tabindex');
+      view.removeAttribute('title');
+    });
   view.addEventListener('pointerdown', e => {
     if (e.button !== 0 || drag) return;
     view.setPointerCapture(e.pointerId);
