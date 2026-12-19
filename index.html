@@ -14,6 +14,8 @@
 <link rel="stylesheet" href="/landing.css?v=december">
 <link rel="stylesheet" href="/frost.css">
 <link rel="stylesheet" href="/december.css">
+<link rel="stylesheet" href="/grid.css">
+<link rel="stylesheet" href="/checkout.css">
 </head>
 <body class="ready landing">
 
@@ -35,23 +37,21 @@
       <li><a href="/documents" data-i18n="nav1">Документы</a></li>
     <li><a href="#start">Как начать</a></li><li><a href="#faq">FAQ</a></li></ul>
 
-    <a class="wordmark" href="#hero" onclick="scrollTo({top:0,behavior:'smooth'});return false;"><svg aria-hidden="true" viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M16 1v30M3 8l26 16M3 24L29 8M11 4l5 5 5-5M11 28l5-5 5 5M3 14l7-1-2-7m16 20-2-7 7-1M3 18l7 1-2 7M24 6l-2 7 7 1"/></svg>SnowClient</a>
+    <a class="wordmark" href="#hero" onclick="scrollTo({top:0,behavior:'smooth'});return false;">SnowClient</a>
 
     <div class="mast-actions">
       <div class="lang-selector" id="langSelector">
         <button class="lang-btn" id="langBtn" type="button" onclick="toggleLangDropdown()">
-          <span id="langFlag">🇷🇺</span>
+          
           <span id="langLabel">RU</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <polyline points="6,9 12,15 18,9"></polyline>
-          </svg>
+          <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#down"/></svg>
         </button>
         <div class="lang-dropdown" id="langDropdown"></div>
       </div>
 
       <button class="nav-auth" id="navAuth" type="button" onclick="onAuthClick()">
         <span class="nav-auth-avatar" id="navAuthAvatar">
-          <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill="currentColor" d="M12 4a4 4 0 0 1 4 4a4 4 0 0 1-4 4a4 4 0 0 1-4-4a4 4 0 0 1 4-4m0 10c4.42 0 8 1.79 8 4v2H4v-2c0-2.21 3.58-4 8-4"/></svg>
+          <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#person"/></svg>
         </span>
         <span class="nav-auth-text">
           <span class="nav-auth-name" id="navAuthName" data-i18n="navLogin">Войти</span>
@@ -60,9 +60,7 @@
       </button>
 
 
-      <button class="hamburger" id="hamburger" type="button" onclick="toggleMobileMenu()" aria-label="Меню">
-        <span></span><span></span><span></span>
-      </button>
+      <button class="hamburger" id="hamburger" type="button" onclick="toggleMobileMenu()" aria-label="Меню"><svg class="line-icon open-menu" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#menu"/></svg><svg class="line-icon close-menu" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#close"/></svg></button>
     </div>
   </div>
 </nav>
@@ -97,7 +95,7 @@
 
     <div class="catalog">
       <div class="pricing-grid" id="pricingGrid"></div>
-      <aside class="redeem"><h3>Уже есть ключ?</h3><p>Активируй его в кабинете на своём аккаунте.</p><a href="/cabinet#keys">Перейти в кабинет ↗</a></aside>
+      <aside class="redeem"><h3>Уже есть ключ?</h3><p>Активируй его в кабинете на своём аккаунте.</p><a href="/cabinet#keys">Перейти в кабинет <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a></aside>
       
     </div>
 
@@ -113,7 +111,7 @@
     <div class="z-stats-top reveal">
       <div class="z-stat-card glass spot">
         <div class="z-stat-ico">
-          <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill="currentColor" d="m3.756 14.75l.127.076l7.182 3.796a2.1 2.1 0 0 0 1.869 0l7.182-3.796l.127-.076c.219.18.292.21.444.452c.485.77.176 1.677-.571 2.124l-7.182 3.796l-.363.149c-.517.154-1.025.076-1.506-.149l-7.182-3.796c-.747-.447-1.055-1.354-.571-2.124c.151-.242.225-.272.444-.452m-.001-3.999l.128.077l7.182 3.796a2.1 2.1 0 0 0 1.869 0l7.182-3.796l.128-.077c.219.18.292.21.444.452c.484.77.175 1.676-.572 2.123l-7.182 3.797l-.363.149c-.517.154-1.025.076-1.506-.149l-7.182-3.797c-.747-.447-1.055-1.353-.572-2.123c.152-.242.225-.272.444-.452m8.437-8.095c.297.029.473.097.742.222l7.183 3.796c1.064.634 1.064 2.019 0 2.652l-7.183 3.797a2.1 2.1 0 0 1-1.869 0L3.883 9.326c-.203-.121-.326-.205-.475-.391c-.61-.762-.325-1.784.475-2.261l7.182-3.796c.362-.169.725-.261 1.127-.222"/></svg>
+          <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#cube"/></svg>
         </div>
         <div>
           <div class="z-stat-lbl">Версия игры</div>
@@ -123,7 +121,7 @@
 
       <div class="z-stat-card glass spot">
         <div class="z-stat-ico">
-          <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill="currentColor" d="M12 4a4 4 0 0 1 4 4a4 4 0 0 1-4 4a4 4 0 0 1-4-4a4 4 0 0 1 4-4m0 10c4.42 0 8 1.79 8 4v2H4v-2c0-2.21 3.58-4 8-4"/></svg>
+          <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#users"/></svg>
         </div>
         <div>
           <div class="z-stat-lbl">Аккаунтов</div>
@@ -133,7 +131,7 @@
 
       <div class="z-stat-card glass spot">
         <div class="z-stat-ico">
-          <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill="currentColor" d="M19.543 9.428a2.998 2.998 0 0 1 0 5.144l-10 6A2.998 2.998 0 0 1 5 18V6a3 3 0 0 1 4.543-2.572Z"/></svg>
+          <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#play"/></svg>
         </div>
         <div>
           <div class="z-stat-lbl">Запусков клиента</div>
@@ -147,9 +145,9 @@
 <section id="start">
  <h2>Как начать</h2>
  <div class="steps">
-  <button onclick="heroRegister()"><small>01 ↗</small><strong>Создай аккаунт</strong>Укажи ник, почту и пароль.</button>
-  <a href="#pricing"><small>02 ↗</small><strong>Выбери тариф</strong>Определи срок подписки и оплати её.</a>
-  <a href="/cabinet#client"><small>03 ↗</small><strong>Скачай лаунчер</strong>Открой раздел «Клиент» в кабинете.</a>
+  <button onclick="heroRegister()"><small>01 <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></small><strong>Создай аккаунт</strong>Укажи ник, почту и пароль.</button>
+  <a href="#pricing"><small>02 <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></small><strong>Выбери тариф</strong>Определи срок подписки и оплати её.</a>
+  <a href="/cabinet#client"><small>03 <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></small><strong>Скачай лаунчер</strong>Открой раздел «Клиент» в кабинете.</a>
  </div>
 </section>
 <section id="reviews">
@@ -168,17 +166,17 @@
   </div>
 </section>
 <section id="faq" class="pair">
- <div><h2>Вопросы</h2><a class="btn btn-outline" href="https://discord.gg/7pJcgXMPKj">Написать в Discord ↗</a></div>
+ <div><h2>Вопросы</h2><a class="btn btn-outline" href="https://discord.gg/7pJcgXMPKj">Написать в Discord <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a></div>
  <div>
-  <details open><summary>Какая версия Minecraft нужна?</summary><p>SnowClient рассчитан на Minecraft 1.21.11 с Fabric.</p></details>
-  <details><summary>Чем отличаются тарифы?</summary><p>В каждом доступен полный набор функций. Отличаются срок подписки и цена.</p></details>
-  <details><summary>Где найти мой UID?</summary><p>Открой обзор в личном кабинете. UID указан рядом с именем профиля.</p></details>
-  <details><summary>Как активировать ключ?</summary><p>Войди в личный кабинет, открой раздел ключей и введи код активации.</p></details>
+  <details open><summary>Какая версия Minecraft нужна?<svg class="line-icon expand" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#plus"/></svg><svg class="line-icon collapse" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#minus"/></svg></summary><p>SnowClient рассчитан на Minecraft 1.21.11 с Fabric.</p></details>
+  <details><summary>Чем отличаются тарифы?<svg class="line-icon expand" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#plus"/></svg><svg class="line-icon collapse" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#minus"/></svg></summary><p>В каждом доступен полный набор функций. Отличаются срок подписки и цена.</p></details>
+  <details><summary>Где найти мой UID?<svg class="line-icon expand" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#plus"/></svg><svg class="line-icon collapse" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#minus"/></svg></summary><p>Открой обзор в личном кабинете. UID указан рядом с именем профиля.</p></details>
+  <details><summary>Как активировать ключ?<svg class="line-icon expand" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#plus"/></svg><svg class="line-icon collapse" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#minus"/></svg></summary><p>Войди в личный кабинет, открой раздел ключей и введи код активации.</p></details>
  </div>
 </section>
 <section class="community">
- <a id="scTelegram" href="https://t.me/Snowdls" target="_blank" rel="noopener"><b>Telegram</b><span>Новости и обновления</span>↗</a>
- <a id="scDiscord" href="https://discord.gg/7pJcgXMPKj" target="_blank" rel="noopener"><b>Discord</b><span>Общение и поддержка</span>↗</a>
+ <a id="scTelegram" href="https://t.me/Snowdls" target="_blank" rel="noopener"><b>Telegram</b><span>Новости и обновления</span><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a>
+ <a id="scDiscord" href="https://discord.gg/7pJcgXMPKj" target="_blank" rel="noopener"><b>Discord</b><span>Общение и поддержка</span><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a>
 </section>
 
 </main>
@@ -192,6 +190,7 @@
       <a href="/documents" id="ftDocs">Документы</a>
     </nav>
     <div class="footer-dash"></div>
+    <div class="payment-strip" aria-label="Способы оплаты"></div>
     <div class="footer-ref-bottom">
       <span id="ftCopy">© 2026 SnowClient</span>
 <span class="footer-legal">
@@ -211,9 +210,7 @@
     <div class="pay-modal-head">
       <h3>Выберите способ оплаты</h3>
       <button class="modal-close" type="button" onclick="closeModal('payment')" aria-label="Закрыть">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-        </svg>
+        <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#close"/></svg>
       </button>
     </div>
 
@@ -225,6 +222,7 @@
 
         <div class="pay-plans-tabs" id="payPlansTabs"></div>
 
+        <div class="chosen-brand" aria-live="polite"></div>
         <div class="pay-total-row">
           <span>К оплате:</span>
           <span>
@@ -235,17 +233,18 @@
 
         <div class="pay-promo-row">
           <input type="text" id="payPromoInput" class="pay-promo-input" placeholder="Введите промокод (не обязательно)" autocomplete="off" />
-          <button type="button" class="btn btn-outline" style="height:40px;padding:0 14px;" onclick="applyPayPromo()">OK</button>
+          <button type="button" class="btn btn-outline" style="height:40px;padding:0 16px;" onclick="applyPayPromo()">OK</button>
         </div>
 
         <button type="button" class="btn btn-primary pay-btn-continue" id="payContinueBtn" onclick="submitPayment()">
-          <span class="spinner"></span>
+          <span class="spinner"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#loading"/></svg></span>
           <span>Продолжить</span>
         </button>
 
         <a href="https://funpay.com/lots/offer?id=78533148" target="_blank" rel="noopener" class="pay-btn-funpay" id="payFunpayBtn">
+          <img class="brand-logo" width="24" height="24" src="/static/payments/funpay.png" alt="">
           <span>Купить через FunPay</span>
-          <span class="pay-funpay-badge">FUNPAY</span>
+          
         </a>
 
         <div class="pay-info-box">
@@ -262,8 +261,8 @@
 </div>
 
 <!-- ═════ AUTH MODAL (ZENITH SPLIT + FULL COMPATIBILITY) ═════ -->
-<div class="modal-overlay auth-page" id="modalAuth">
-  <div class="ap-wrap">
+<div class="modal-overlay auth-page" id="modalAuth" role="region" aria-labelledby="authZTitle">
+  <div class="ap-wrap"><button type="button" class="modal-close" aria-label="Закрыть" onclick="closeModal('auth')"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#close"/></svg></button>
 
     <!-- вкладки нужны для client-auth.js — на странице скрыты -->
     <div class="auth-tabs ap-hidden" id="authTabs" role="tablist">
@@ -272,29 +271,29 @@
       <button class="auth-tab" id="tabRegister" role="tab" type="button" onclick="switchAuthTab('register')">Регистрация</button>
     </div>
 
-    <div class="ap-eyebrow"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8m0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5"/></svg><span id="apEyebrow">Вход в SnowClient</span></div>
+    <div class="ap-eyebrow"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#person"/></svg><span id="apEyebrow">Вход в SnowClient</span></div>
     <h1 class="ap-title" id="authZTitle">С возвращением.</h1>
     <p class="ap-hidden" id="authSub"></p>
 
     <form class="auth-form ap-form" id="authForm" onsubmit="submitAuth(event)" novalidate>
 
       <div class="ap-field field-register" id="fieldUsername">
-        <label for="authUsername"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8m0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5"/></svg><span id="apLblUser">Имя пользователя</span></label>
+        <label for="authUsername"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#person"/></svg><span id="apLblUser">Имя пользователя</span></label>
         <input type="text" id="authUsername" autocomplete="username" maxlength="20" placeholder="Придумайте никнейм" />
       </div>
 
       <div class="ap-field" id="fieldIdent">
-        <label for="authIdent"><svg class="ic-user-id" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8m0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5"/></svg><svg class="ic-mail" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 4l-8 5l-8-5V6l8 5l8-5z"/></svg><span id="authIdentLabel">Никнейм или Email</span></label>
+        <label for="authIdent"><svg class="line-icon ic-user-id" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#person"/></svg><svg class="line-icon ic-mail" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#mail"/></svg><span id="authIdentLabel">Никнейм или Email</span></label>
         <input type="text" id="authIdent" autocomplete="username" placeholder="Введите никнейм или email" />
       </div>
 
       <div class="ap-field" id="fieldPassword">
-        <label for="authPassword"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2M9 6a3 3 0 0 1 6 0v2H9z"/></svg><span id="authPasswordLabel">Пароль</span></label>
+        <label for="authPassword"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#lock"/></svg><span id="authPasswordLabel">Пароль</span></label>
         <input type="password" id="authPassword" autocomplete="current-password" placeholder="Введите пароль" />
       </div>
 
       <div class="ap-field field-register" id="fieldPassword2">
-        <label for="authPassword2"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2M9 6a3 3 0 0 1 6 0v2H9z"/></svg><span id="apLblPass2">Подтвердите пароль</span></label>
+        <label for="authPassword2"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#lock"/></svg><span id="apLblPass2">Подтвердите пароль</span></label>
         <input type="password" id="authPassword2" autocomplete="new-password" placeholder="Повторите пароль" />
       </div>
 
@@ -311,7 +310,7 @@
       <div class="ap-divider"><span id="apContinue">Продолжить</span></div>
 
       <button class="btn auth-submit ap-submit" id="authSubmit" type="submit">
-        <span class="spinner"></span>
+        <span class="spinner"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#loading"/></svg></span>
         <span id="authSubmitLabel" data-i18n="authSubmitLogin">Войти</span>
       </button>
     </form>
@@ -326,7 +325,7 @@
     <div class="modal-header">
       <h3 data-i18n="cabTitle">Личный кабинет</h3>
       <button class="modal-close" type="button" onclick="closeModal('cabinet')" aria-label="Close">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#close"/></svg>
       </button>
     </div>
     <div class="modal-body">
@@ -349,7 +348,7 @@
         <h4 data-i18n="cabKey">Активация ключа</h4>
         <form class="cab-key" onsubmit="activateKey(event)">
           <input type="text" id="cabKeyInput" class="cab-key-input" autocomplete="off" spellcheck="false" data-ph="cabKeyPh" placeholder="SNW-XXXX-XXXX-XXXX" />
-          <button class="btn btn-primary" id="cabKeyBtn" type="submit" style="border-radius:99px;"><span class="spinner"></span><span data-i18n="cabActivate">Активировать</span></button>
+          <button class="btn btn-primary" id="cabKeyBtn" type="submit" style="border-radius:99px;"><span class="spinner"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#loading"/></svg></span><span data-i18n="cabActivate">Активировать</span></button>
         </form>
       </div>
 
@@ -361,13 +360,14 @@
   </div>
 </div>
 
-<div class="toast" id="toast"><span id="toastMsg"></span></div>
+<div class="toast" id="toast"><svg class="line-icon success-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#check"/></svg><svg class="line-icon error-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#alert"/></svg><span id="toastMsg"></span></div>
 
 <script src="config.js"></script>
+<script src="/payment-brands.js"></script>
 
-<script src="script.js"></script>
+<script src="script.js?v=payments2"></script>
 <script src="client-auth.js"></script>
-<script src="icons.js"></script>
+
 
 <script src="reviews.js"></script>
 <script>

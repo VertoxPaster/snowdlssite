@@ -28,6 +28,9 @@ document.addEventListener('DOMContentLoaded', () => {
   setupCardTilt();
   loadSession();
   loadPublicStats();
+  if (location.pathname === '/login' || location.pathname === '/register') {
+    history.replaceState(null, '', '/' + location.search + '#' + location.pathname.slice(1));
+  }
   handleAuthQuery();
   handleAuthHash();
   try { const o = localStorage.getItem('snw_order'); if (o) watchPayment(o); } catch {}
@@ -275,7 +278,7 @@ function buildLangDropdown() {
   const dropdown = document.getElementById('langDropdown');
   dropdown.innerHTML = CONFIG.languages.map(l => `
     <div class="lang-option ${l.code === currentLang ? 'active' : ''}" onclick="setLanguage('${l.code}')">
-      <span class="lang-flag">${l.flag}</span>
+      <svg class="line-icon lang-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#check"/></svg>
       <span>${l.full}</span>
       <span class="lang-code-badge">${l.label}</span>
     </div>
@@ -306,7 +309,7 @@ function setLanguage(lang) {
   const found = CONFIG.languages.find(l => l.code === lang);
 
   document.getElementById('langLabel').textContent = found?.label ?? lang.toUpperCase();
-  document.getElementById('langFlag').textContent  = found?.flag  ?? '';
+  
 
   document.querySelectorAll('.lang-option').forEach((el, i) => {
     el.classList.toggle('active', CONFIG.languages[i]?.code === lang);
@@ -339,11 +342,7 @@ function setLanguage(lang) {
 
   const heroBtnBuy = document.getElementById('heroBtnBuy');
   if (heroBtnBuy) heroBtnBuy.innerHTML = `
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-      <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/>
-      <line x1="3" y1="6" x2="21" y2="6"/>
-      <path d="M16 10a4 4 0 01-8 0"/>
-    </svg>
+    <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#bag"/></svg>
     ${t.buyNowHero}
   `;
   applyHeroShowcaseTexts(lang);
@@ -373,27 +372,12 @@ function setLanguage(lang) {
    FEATURES
 ════════════════════════════════════════ */
 const FEATURE_ICONS = [
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="3" y="3" width="18" height="18" rx="3"/>
-    <path d="M3 9h18M9 21V9"/>
-  </svg>`,
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/>
-  </svg>`,
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <polyline points="22,12 18,12 15,21 9,3 6,12 2,12"/>
-  </svg>`,
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <polyline points="23,4 23,10 17,10"/>
-    <path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/>
-  </svg>`,
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
-  </svg>`,
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-    <polyline points="9,12 11,14 15,10"/>
-  </svg>`
+  `<svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#home"/></svg>`,
+  `<svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#edit"/></svg>`,
+  `<svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#activity"/></svg>`,
+  `<svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#refresh"/></svg>`,
+  `<svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#chat"/></svg>`,
+  `<svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#privacy"/></svg>`
 ];
 
 function buildFeatures() {
@@ -433,7 +417,7 @@ function buildPricing() {
         <img src="/static/dec-${covers[plan.id]}.svg" alt="" width="256" height="260">
         <strong>${dur}</strong>
         <span>${price} ${cur}</span>
-        <i aria-hidden="true">↗</i>
+        <i aria-hidden="true"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></i>
       </button>`;
   }).join('');
 
@@ -451,16 +435,7 @@ let selectedPayMethodId = 'cryptobot';
 let payPromoDiscount    = 0;
 let payAppliedPromo     = '';
 
-const CI = n => `https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/${n}.svg`;
-const coin = (n, label) => `<img src="${CI(n)}" width="28" height="28" alt="${label}" loading="lazy" onerror="this.replaceWith(document.createTextNode('${label}'))">`;
-const PAY_ICONS = {
-  cryptobot: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="20" height="20" rx="6" fill="#38bdf8"/><path d="M7 9l5 7 5-7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  usdt: coin('usdt', 'USDT'),
-  btc:  coin('btc', 'BTC'),
-  eth:  coin('eth', 'ETH'),
-  ltc:  coin('ltc', 'LTC'),
-  ton:  `<svg width="28" height="28" viewBox="0 0 56 56"><circle cx="28" cy="28" r="28" fill="#0098EA"/><path d="M37.6 15.6H18.4c-3.5 0-5.7 3.8-4 6.9l11.8 20.5a2.3 2.3 0 004 0l11.8-20.5c1.8-3.1-.4-6.9-3.9-6.9zM25.6 36.4L18.9 22.8c-.4-.7.1-1.6.9-1.6h5.8v15.2zm11.5-13.6l-6.7 13.6V21.2h5.8c.8 0 1.3.9.9 1.6z" fill="#fff"/></svg>`
-};
+
 
 function handleBuy(planId) {
   openPaymentModal(planId || 'month');
@@ -502,10 +477,11 @@ function renderPaymentModal() {
   if (!methodsGrid || !plansTabs) return;
 
   const methods = CONFIG.payment?.methods || [];
+  PaymentBrands.selected(selectedPayMethodId);
   methodsGrid.innerHTML = methods.map(m => `
-    <button type="button" class="pay-method-card ${m.id === selectedPayMethodId ? 'active' : ''}" onclick="selectPayMethod('${m.id}')">
+    <button type="button" aria-pressed="${m.id === selectedPayMethodId}" class="pay-method-card ${m.id === selectedPayMethodId ? 'active' : ''}" onclick="selectPayMethod('${m.id}')">
       <span class="pay-method-badge" style="background:${m.badgeColor || '#2563eb'}">${esc(m.badge)}</span>
-      <span class="pay-method-ico">${PAY_ICONS[m.id] || '💳'}</span>
+      <span class="pay-method-ico">${PaymentBrands.icon(m.id)}</span>
       <span class="pay-method-name">${esc(m.name)}</span>
     </button>
   `).join('');
@@ -728,6 +704,11 @@ function openModal(key) {
   document.getElementById(id)?.classList.add('open');
   document.body.style.overflow = 'hidden';
   document.body.classList.toggle('auth-open', key === 'auth');
+  if (key === 'auth') {
+    closeMobileMenu();
+    document.getElementById('modalAuth').scrollTop = 0;
+    document.querySelectorAll('body > main,body > footer').forEach(el => el.inert = true);
+  }
 }
 
 function isModalOpen(key) {
@@ -744,6 +725,7 @@ function closeModal(key) {
 
 function authPageClosed() {
   document.body.classList.remove('auth-open');
+  document.querySelectorAll('body > main,body > footer').forEach(el => el.inert = false);
   if (/^#(login|register)$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
 }
 
@@ -913,7 +895,7 @@ function renderAuthUI() {
     btn.classList.remove('logged');
     name.setAttribute('data-i18n', 'navLogin');
     name.textContent = tt('navLogin');
-    av.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+    av.innerHTML = '<svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#person"/></svg>';
     bal.hidden = true;
     if (mob) { mob.setAttribute('data-i18n', 'navLogin'); mob.textContent = tt('navLogin'); }
   }
@@ -1034,6 +1016,15 @@ function initTurnstile() {
     sc.async = true;
     sc.defer = true;
     sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad';
+    sc.addEventListener('error', () => {
+      sc.remove();
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'ts-retry';
+      retry.textContent = currentLang === 'ru' ? 'Cloudflare не загрузился. Повторить' : 'Cloudflare unavailable. Retry';
+      retry.addEventListener('click', () => { box.replaceChildren(); initTurnstile(); });
+      box.replaceChildren(retry);
+    }, {once: true});
     document.head.appendChild(sc);
   }
   updateSubmitState();
@@ -1105,7 +1096,7 @@ function openAuth(tab = 'login') {
     initTurnstile();
   }
 
-  setTimeout(() => document.getElementById(authTab === 'register' ? 'authUsername' : 'authIdent')?.focus(), 350);
+  setTimeout(() => document.getElementById(authTab === 'register' ? 'authUsername' : 'authIdent')?.focus({preventScroll:true}), 350);
 }
 
 function switchAuthTab(tab, instant = false) {

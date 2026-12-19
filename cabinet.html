@@ -14,6 +14,8 @@
 <link rel="stylesheet" href="/matte.css">
 <link rel="stylesheet" href="/frost.css">
 <link rel="stylesheet" href="/december.css">
+<link rel="stylesheet" href="/grid.css">
+<link rel="stylesheet" href="/checkout.css">
 </head>
 <body class="ready account">
 
@@ -31,16 +33,14 @@
       <li><a href="/documents" data-i18n="nav1">Документы</a></li>
     </ul>
 
-    <a class="wordmark" href="/"><svg aria-hidden="true" viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M16 1v30M3 8l26 16M3 24L29 8M11 4l5 5 5-5M11 28l5-5 5 5M3 14l7-1-2-7m16 20-2-7 7-1M3 18l7 1-2 7M24 6l-2 7 7 1"/></svg>SnowClient</a>
+    <a class="wordmark" href="/">SnowClient</a>
 
     <div class="mast-actions">
       <div class="lang-selector" id="langSelector">
         <button class="lang-btn" id="langBtn" type="button" onclick="toggleLangDropdown()">
-          <span id="langFlag">🇷🇺</span>
+          
           <span id="langLabel">RU</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <polyline points="6,9 12,15 18,9"></polyline>
-          </svg>
+          <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#down"/></svg>
         </button>
         <div class="lang-dropdown" id="langDropdown"></div>
       </div>
@@ -74,7 +74,7 @@
           <button class="cab-avatar-btn" id="cabAvatarBtn" type="button" onclick="pickAvatar()" aria-label="Сменить аватар">
             <span class="cab-avatar" id="cabAvatar">?</span>
             <span class="cab-avatar-edit" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#edit"/></svg>
             </span>
           </button>
           <input type="file" id="avatarFile" accept="image/png,image/jpeg,image/gif,image/webp" hidden />
@@ -87,29 +87,30 @@
         
 
         <div class="account-lines">
+         
         <div><small>Почта</small><span id="cabEmail"></span></div>
         <div><small data-i18n="cabLaunches">Запусков клиента</small><b id="cabLaunchCount"></b> <span id="cabLaunchLast"></span></div>
-        <button class="btn btn-outline cab-logout cab-nav-link" type="button" onclick="logout()" data-i18n="cabLogout">Выйти</button>
+        <button class="btn btn-outline cab-logout cab-nav-link" type="button" onclick="logout()"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#logout"/></svg><span data-i18n="cabLogout">Выйти</span></button>
         </div>
         <div class="cab-nav" id="cabNav" role="tablist" aria-orientation="vertical">
           <button class="cab-nav-btn active" type="button" role="tab" id="tab-overview" data-tab="overview" aria-controls="panel-overview" aria-selected="true" tabindex="0" onclick="switchCabTab('overview')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+            <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#home"/></svg>
             <span class="cab-nav-label" data-i18n="cabTabOverview">Обзор</span>
             <kbd class="cab-nav-key" aria-hidden="true">1</kbd>
           </button>
           <button class="cab-nav-btn" type="button" role="tab" id="tab-client" data-tab="client" aria-controls="panel-client" aria-selected="false" tabindex="-1" onclick="switchCabTab('client')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#download"/></svg>
             <span class="cab-nav-label" data-i18n="cabTabClientShort">Скачать клиент</span>
-            <span class="cab-nav-badge" data-badge="client" hidden title="Нужна подписка" data-i18n-title="cabNavLocked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></span>
+            <span class="cab-nav-badge" data-badge="client" hidden title="Нужна подписка" data-i18n-title="cabNavLocked"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#lock"/></svg></span>
             <kbd class="cab-nav-key" aria-hidden="true">2</kbd>
           </button>
           <button class="cab-nav-btn" type="button" role="tab" id="tab-keys" data-tab="keys" aria-controls="panel-keys" aria-selected="false" tabindex="-1" onclick="switchCabTab('keys')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 11-7.778 7.778 5.5 5.5 0 017.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+            <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#key"/></svg>
             <span class="cab-nav-label" data-i18n="cabTabKeysShort">Ключи и оплата</span>
             <kbd class="cab-nav-key" aria-hidden="true">3</kbd>
           </button>
           <button class="cab-nav-btn" type="button" role="tab" id="tab-settings" data-tab="settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" onclick="switchCabTab('settings')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+            <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#settings"/></svg>
             <span class="cab-nav-label" data-i18n="cabTabSettings">Настройки</span>
             <kbd class="cab-nav-key" aria-hidden="true">4</kbd>
           </button>
@@ -124,7 +125,7 @@
         <!-- ВКЛАДКА 1: ОБЗОР (БЕЗ БАЛАНСА И РУБЛЕЙ) -->
         <section class="cab-panel active" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="-1">
           <!-- Скрытый элемент на случай обращения из cabinet.js -->
-          <span id="cabBalance" hidden></span>
+          
 
           <div class="access" id="access">
            <h2 id="cabSubPill"></h2>
@@ -133,14 +134,15 @@
            <a class="without slim" href="/#pricing">Выбрать тариф</a>
            <button class="with slim" onclick="switchCabTab('client')" data-i18n="cabTabClient">Скачать клиент</button>
           </div>
+          <div class="account-payments"><div class="account-credit"><small>Баланс</small><b id="cabBalance"></b></div><div class="payment-strip" aria-label="Способы оплаты"></div></div>
           <div id="overviewSlot"><form class="cab-key" id="cabKeyForm" onsubmit="activateKey(event)">
               <label for="cabKeyInput">Есть ключ?</label><input type="text" id="cabKeyInput" class="cab-key-input" autocomplete="off" spellcheck="false" placeholder="SNW-XXXX-XXXX-XXXX" />
               <button class="btn btn-primary" id="cabKeyBtn" type="submit" style="border-radius:99px;">
-                <span class="spinner"></span>
+                <span class="spinner"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#loading"/></svg></span>
                 <span data-i18n="cabActivate">Активировать</span>
               </button>
             </form></div>
-          <details class="orders" open><summary data-i18n="cabPurchases">Мои подписки и покупки</summary>
+          <details class="orders" open><summary><span data-i18n="cabPurchases">Мои подписки и покупки</span><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#down"/></svg></summary>
           <ul class="cab-purchases" id="cabPurchases"></ul></details>
         </section>
 
@@ -161,12 +163,8 @@
             <div id="clientAllowedBox" hidden>
               <div class="client-dl-row">
                 <button class="btn btn-primary" id="btnDownloadClient" type="button" onclick="downloadClient()" style="border-radius:99px;">
-                  <span class="spinner"></span>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                    <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
-                    <polyline points="7 10 12 15 17 10"/>
-                    <line x1="12" y1="15" x2="12" y2="3"/>
-                  </svg>
+                  <span class="spinner"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#loading"/></svg></span>
+                  <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#download"/></svg>
                   <span data-i18n="clientBtnDownload">Скачать SnowClient.exe</span>
                 </button>
               </div>
@@ -219,7 +217,7 @@
                 <h2 data-i18n="cabFunpayTitle">Покупка подписки</h2>
                 <p class="cab-card-sub" style="margin-bottom:0;" data-i18n="cabFunpayDesc">Выбор тарифа и автоматическая выдача подписки на аккаунт.</p>
               </div>
-              <a class="btn btn-primary" id="cabBuyKeysBtn" href="#buy" style="border-radius:99px;" data-i18n="cabBuySub">Купить подписку →</a>
+              <a class="btn btn-primary" id="cabBuyKeysBtn" href="#buy" style="border-radius:99px;" data-i18n="cabBuySub">Купить подписку <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a>
             </div>
           </div>
         </section>
@@ -235,8 +233,8 @@
                   <div>
                     <div class="cab-avatar-actions">
                       <button class="btn btn-primary" id="avatarUploadBtn" type="button" onclick="pickAvatar()" style="border-radius:99px;">
-                        <span class="spinner"></span>
-                        <span data-i18n="cabAvatarUpload">Загрузить аватар</span>
+                        <span class="spinner"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#loading"/></svg></span>
+                        <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#upload"/></svg><span data-i18n="cabAvatarUpload">Загрузить аватар</span>
                       </button>
                       <button class="btn btn-outline" id="avatarRemoveBtn" type="button" onclick="removeAvatar()" hidden data-i18n="cabAvatarRemove">Удалить</button>
                     </div>
@@ -264,7 +262,7 @@
                   <span data-i18n="cabNewPass">Новый пароль (мин. 6 символов)</span>
                 </label>
                 <button class="btn btn-outline" id="changePassBtn" type="submit">
-                  <span class="spinner"></span>
+                  <span class="spinner"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#loading"/></svg></span>
                   <span data-i18n="cabUpdatePass">Обновить пароль</span>
                 </button>
               </form>
@@ -274,27 +272,27 @@
 
       </div>
     </div>
-  <a class="profile-doc" href="/documents">&#1044;&#1086;&#1082;&#1091;&#1084;&#1077;&#1085;&#1090;&#1099; &#8599;</a>
+  <a class="profile-doc" href="/documents">&#1044;&#1086;&#1082;&#1091;&#1084;&#1077;&#1085;&#1090;&#1099; <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a>
   </div>
 </main>
 
 <!-- Нижняя навигация (мобильные) -->
 <nav class="cab-tabbar" role="tablist" aria-label="Навигация кабинета">
   <button class="cab-tabbar-btn active" type="button" role="tab" data-tab="overview" aria-controls="panel-overview" aria-selected="true" tabindex="0" onclick="switchCabTab('overview')">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+    <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#home"/></svg>
     <span data-i18n="cabTabOverview">Обзор</span>
   </button>
   <button class="cab-tabbar-btn" type="button" role="tab" data-tab="client" aria-controls="panel-client" aria-selected="false" tabindex="-1" onclick="switchCabTab('client')">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#download"/></svg>
     <span data-i18n="cabTabClientShort">Клиент</span>
     <i class="cab-tabbar-dot" data-badge="client" hidden></i>
   </button>
   <button class="cab-tabbar-btn" type="button" role="tab" data-tab="keys" aria-controls="panel-keys" aria-selected="false" tabindex="-1" onclick="switchCabTab('keys')">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 11-7.778 7.778 5.5 5.5 0 017.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+    <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#key"/></svg>
     <span data-i18n="cabTabKeysShort">Ключи</span>
   </button>
   <button class="cab-tabbar-btn" type="button" role="tab" data-tab="settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" onclick="switchCabTab('settings')">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#settings"/></svg>
     <span data-i18n="cabTabSettings">Настройки</span>
   </button>
 </nav>
@@ -305,9 +303,7 @@
     <div class="pay-modal-head">
       <h3>Выберите способ оплаты</h3>
       <button class="modal-close" type="button" onclick="closeModal('payment')" aria-label="Закрыть">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-        </svg>
+        <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#close"/></svg>
       </button>
     </div>
 
@@ -319,6 +315,7 @@
 
         <div class="pay-plans-tabs" id="payPlansTabs"></div>
 
+        <div class="chosen-brand" aria-live="polite"></div>
         <div class="pay-total-row">
           <span>К оплате:</span>
           <span>
@@ -329,17 +326,18 @@
 
         <div class="pay-promo-row">
           <input type="text" id="payPromoInput" class="pay-promo-input" placeholder="Введите промокод (не обязательно)" autocomplete="off" />
-          <button type="button" class="btn btn-outline" style="height:40px;padding:0 14px;" onclick="applyPayPromo()">OK</button>
+          <button type="button" class="btn btn-outline" style="height:40px;padding:0 16px;" onclick="applyPayPromo()">OK</button>
         </div>
 
         <button type="button" class="btn btn-primary pay-btn-continue" id="payContinueBtn" onclick="submitPayment()">
-          <span class="spinner"></span>
+          <span class="spinner"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#loading"/></svg></span>
           <span>Продолжить</span>
         </button>
 
         <a href="https://funpay.com/lots/offer?id=78533148" target="_blank" rel="noopener" class="pay-btn-funpay" id="payFunpayBtn">
+          <img class="brand-logo" width="24" height="24" src="/static/payments/funpay.png" alt="">
           <span>Купить через</span>
-          <span class="pay-funpay-badge">FUNPAY</span>
+          
         </a>
 
         <div class="pay-info-box">
@@ -356,9 +354,10 @@
 </div>
 
 <canvas id="cabConfetti" aria-hidden="true"></canvas>
-<div class="toast" id="toast"><span id="toastMsg"></span></div>
+<div class="toast" id="toast"><svg class="line-icon success-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#check"/></svg><svg class="line-icon error-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#alert"/></svg><span id="toastMsg"></span></div>
 
 <script src="config.js"></script>
+<script src="/payment-brands.js"></script>
 <script>
 /* Мелкий снег — тот же, что на главной (static/snow.js), только без привязки к .top-bg */
 (function () {
@@ -402,7 +401,7 @@
   requestAnimationFrame(frame);
 })();
 </script>
-<script src="cabinet.js"></script>
+<script src="cabinet.js?v=payments2"></script>
 <script src="client-auth.js"></script>
 <script src="bg-waves.js"></script>
 </body>

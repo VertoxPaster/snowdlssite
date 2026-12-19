@@ -90,7 +90,7 @@ function grid(el, cols, o = {}) {
     const pages = Math.max(1, Math.ceil(list.length / size)); pg = Math.min(pg, pages - 1);
     const body = list.slice(pg * size, (pg + 1) * size).map(r => `<tr>${cols.map(c => `<td${c.c ? ` class="${c.c}"` : ''}>${c.v(r)}</td>`).join('')}</tr>`).join('');
     el.innerHTML = `<div class="tw"><table><tr>${cols.map((c, i) => `<th${c.s ? ` class="sort" data-s="${i}"` : ''}>${c.h}${sk === i ? (sd > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr>${body || `<tr><td colspan="${cols.length}" class="mut">Ничего не найдено</td></tr>`}</table></div>` +
-      (pages > 1 ? `<div class="pager"><button class="g s" data-p="-1" ${pg ? '' : 'disabled'}>←</button><span class="mut">${pg + 1} / ${pages} · ${list.length}</span><button class="g s" data-p="1" ${pg < pages - 1 ? '' : 'disabled'}>→</button></div>` : '');
+      (pages > 1 ? `<div class="pager"><button class="g s" data-p="-1" ${pg ? '' : 'disabled'} aria-label="Назад"><svg width="20" height="20" class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#back"/></svg></button><span class="mut">${pg + 1} / ${pages} · ${list.length}</span><button class="g s" data-p="1" ${pg < pages - 1 ? '' : 'disabled'} aria-label="Вперёд"><svg width="20" height="20" class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#forward"/></svg></button></div>` : '');
     o.after?.(list);
   };
   el.addEventListener('click', e => {
@@ -276,7 +276,7 @@ async function userDlg(u) {
   <div class="head">
     <div><h2>${esc(u.username)} <span class="mut">#${u.id}</span> ${u.banned ? '<span class="tag ban">бан</span>' : ''}</h2>
     <div class="mut">${esc(u.email)} · баланс ${money(u.balance)} · с ${fmt(u.created_at)}</div></div>
-    <button type="button" class="g s" data-a="x" aria-label="Закрыть">✕</button>
+    <button type="button" class="g s" data-a="x" aria-label="Закрыть"><svg width="20" height="20" class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#close"/></svg></button>
   </div>
   <div class="row">
     <button type="button" class="g s" data-a="cid">Копировать ID</button>
@@ -355,7 +355,7 @@ async function userDlg(u) {
       const hp = prods.find(p => p.type === 'hwid_reset'); if (!hp) return bad('Товар «Сброс HWID» не найден');
       const j = await act(() => api('/api/admin/keys/generate', 'POST', { productId: hp.id, count: 1 }), null, b);
       const list = j?.keys || [];
-      if (list.length) { lastKeys = list; $('#khout').innerHTML = `<div class="mono">${esc(list[0])}</div><button type="button" class="g s" id="khc" style="margin-top:6px">Копировать ключ</button>`; $('#khc').onclick = () => copy(list[0], 'Ключ скопирован'); toast('Ключ сброса HWID создан'); }
+      if (list.length) { lastKeys = list; $('#khout').innerHTML = `<div class="mono">${esc(list[0])}</div><button type="button" class="g s" id="khc" style="margin-top:8px">Копировать ключ</button>`; $('#khc').onclick = () => copy(list[0], 'Ключ скопирован'); toast('Ключ сброса HWID создан'); }
       return;
     }
     if (a === 'rhwid') { if (!confirm('Сбросить HWID?')) return; r = await act(() => api('/api/admin/users/update', 'POST', { userId: id, reset_hwid: true }), 'HWID сброшен', b); }

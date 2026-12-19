@@ -618,15 +618,15 @@ def reset_user_hwid(user_id):
     _db("UPDATE users SET hwid='', hwid_bound_at='' WHERE id=?", (user_id,))
 
 
-def grant_product(user_id, product, source):
+def grant_product(user_id, product, source, payment_method=None):
     if is_hwid_reset(product):
         reset_user_hwid(user_id)
         _db(
-            "INSERT INTO purchases(user_id,product_id,title,price,source,purchased_at,expires_at)"
-            " VALUES(?,?,?,?,?,?,?)",
+            "INSERT INTO purchases(user_id,product_id,title,price,source,purchased_at,expires_at,payment_method)"
+            " VALUES(?,?,?,?,?,?,?,?)",
             (
                 user_id, int(product.get("id") or 0), product.get("title") or "Сброс HWID",
-                float(product.get("price") or 0), source, now_iso(), EXPIRED_TS,
+                float(product.get("price") or 0), source, now_iso(), EXPIRED_TS, payment_method,
             ),
         )
         return
@@ -651,9 +651,9 @@ def grant_product(user_id, product, source):
             "%Y-%m-%dT%H:%M:%S", time.gmtime(base_ts + int(duration) * 86400)
         ) + ".000Z"
     _db(
-        "INSERT INTO purchases(user_id,product_id,title,price,source,purchased_at,expires_at)"
-        " VALUES(?,?,?,?,?,?,?)",
-        (user_id, int((product or {}).get("id") or 0), title, price, source, now_iso(), expires),
+        "INSERT INTO purchases(user_id,product_id,title,price,source,purchased_at,expires_at,payment_method)"
+        " VALUES(?,?,?,?,?,?,?,?)",
+        (user_id, int((product or {}).get("id") or 0), title, price, source, now_iso(), expires, payment_method),
     )
     role = (product or {}).get("grant_role")
     if role in ("beta_tester", "moderator"):
@@ -1922,7 +1922,7 @@ def settle_payment(order_id):
     try:
         prod = dict(find_product(row["product_id"]) or {"id": row["product_id"], "title": "Подписка SnowClient", "duration": None})
         prod["price"] = row["amount"]
-        grant_product(row["user_id"], prod, "pay")
+        grant_product(row["user_id"], prod, "pay", row.get("payment_method") or "cryptobot")
     except Exception:
         _db("UPDATE payments SET status='pending', paid_at=NULL WHERE order_id=?", (order_id,))
         raise
@@ -1981,8 +1981,8 @@ def payments_create(h, body, user):
     else:
         pay_url = inv.get("web_app_invoice_url") or inv.get("bot_invoice_url") or inv.get("pay_url")
     _db(
-        "INSERT INTO payments(order_id,user_id,product_id,amount,promo,invoice_id,created_at) VALUES(?,?,?,?,?,?,?)",
-        (order_id, user["id"], int(prod["id"]), amount, promo_code, inv["invoice_id"], now_iso()),
+        "INSERT INTO payments(order_id,user_id,product_id,amount,promo,invoice_id,created_at,payment_method) VALUES(?,?,?,?,?,?,?,?)",
+        (order_id, user["id"], int(prod["id"]), amount, promo_code, inv["invoice_id"], now_iso(), method),
     )
     return h.json_out({"success": True, "orderId": order_id, "amount": amount, "payUrl": pay_url})
 
@@ -2054,6 +2054,7 @@ def users_products(h, body, user):
             "title": r["title"],
             "price": r["price"],
             "source": r["source"],
+            "payment_method": r.get("payment_method"),
             "purchased_at": r["purchased_at"],
             "expires_at": r["expires_at"],
         }
@@ -2570,6 +2571,8 @@ CREATE TABLE IF NOT EXISTS session_paks(
 def migrate():
     _exec_script(_EXTRA_TABLES)
     _exec_script("""
+        ALTER TABLE payments ADD COLUMN IF NOT EXISTS payment_method TEXT;
+        ALTER TABLE purchases ADD COLUMN IF NOT EXISTS payment_method TEXT;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS last_daily DOUBLE PRECISION NOT NULL DEFAULT 0;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS banned INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT DEFAULT '';
@@ -2610,8 +2613,8 @@ PAGES = {
     "/documents": "documents.html",
     "/documents/": "documents.html",
     "/": "index.html",
-    "/login": "login.html",
-    "/register": "register.html",
+    "/login": "index.html",
+    "/register": "index.html",
     "/cabinet": "cabinet.html",
     "/dashboard": "cabinet.html",
     "/admin": "admin.html",

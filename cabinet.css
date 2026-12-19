@@ -32,7 +32,7 @@ body { background: #0c0c0e; font-size: 13px; }
 .nav-pill { background: var(--c-rect) !important; border: 1px solid var(--c-line) !important; }
 
 /* ── страница: компактно, без крошек ── */
-.cab-page { padding: 74px 0 24px !important; min-height: 0 !important; }
+.cab-page { padding: 76px 0 24px !important; min-height: 0 !important; }
 .cab-page .container { max-width: 1060px; padding: 0 20px; }
 .cab-crumbs { display: none !important; }
 
@@ -42,7 +42,7 @@ body { background: #0c0c0e; font-size: 13px; }
   grid-template-columns: 210px 1fr !important;
   gap: 12px !important;
   align-items: stretch !important;
-  padding: 14px !important;
+  padding: 16px !important;
   border-radius: 18px !important;
   position: relative; isolation: isolate; overflow: hidden;
   background: rgba(22, 22, 24, .42) !important;
@@ -63,7 +63,7 @@ body { background: #0c0c0e; font-size: 13px; }
   -webkit-backdrop-filter: var(--c-blur) !important; backdrop-filter: var(--c-blur) !important;
   box-shadow: none !important;
 }
-.cab-shell .cab-card, .cab-shell .cab-stat, .cab-shell .cab-step-card { padding: 14px !important; }
+.cab-shell .cab-card, .cab-shell .cab-stat, .cab-shell .cab-step-card { padding: 16px !important; }
 .cab-shell .cab-card h2 { font-size: 13.5px !important; font-weight: 600; margin-bottom: 4px; }
 .cab-shell .cab-card-sub, .cab-shell .client-card-desc, .cab-shell .cab-step-desc,
 .cab-shell .cab-field-hint { font-size: 11.5px !important; color: #9a9aa2 !important; line-height: 1.5; }
@@ -73,7 +73,7 @@ body { background: #0c0c0e; font-size: 13px; }
 .cab-shell .spot::before, .cab-shell .spot::after { display: none !important; }
 
 /* сайдбар */
-.cab-shell .cab-sidebar { position: static !important; padding: 10px !important; gap: 2px; }
+.cab-shell .cab-sidebar { position: static !important; padding: 12px !important; gap: 4px; }
 .cab-shell .cab-side-username { font-size: 12.5px; font-weight: 600; }
 .cab-shell .cab-avatar { width: 40px; height: 40px; border-radius: 11px; }
 .cab-shell .cab-nav-btn {
@@ -87,18 +87,18 @@ body { background: #0c0c0e; font-size: 13px; }
 .cab-shell .cab-side-link { font-size: 12px; height: 32px; border-radius: 10px; }
 
 /* сетки */
-.cab-shell .cab-main { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.cab-shell .cab-main { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .cab-shell .cab-main > .cab-panel { flex: 1; }
-.cab-shell .cab-stats-3 { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; margin-bottom: 10px; }
-.cab-shell .cab-quick { gap: 10px !important; margin-bottom: 10px !important; }
+.cab-shell .cab-stats-3 { grid-template-columns: repeat(2, 1fr) !important; gap: 12px !important; margin-bottom: 12px; }
+.cab-shell .cab-quick { gap: 12px !important; margin-bottom: 12px !important; }
 .cab-shell .cab-quick-btn { height: 44px; padding: 0 12px !important; font-size: 12px; }
 .cab-shell .cab-stat-value, .cab-shell .z-stat-num { font-size: 1.35rem !important; }
 .cab-shell .cab-stat-label { font-size: 11.5px; }
-.cab-shell .cab-steps-grid, .cab-shell .cab-settings-grid { gap: 10px !important; }
+.cab-shell .cab-steps-grid, .cab-shell .cab-settings-grid { gap: 12px !important; }
 .cab-shell .cab-step-title { font-size: 12.5px !important; }
 .cab-shell .cab-step-num { font-size: 1.1rem !important; }
 .cab-shell .client-card-title { font-size: 1.4rem !important; }
-.cab-shell .chip { height: 22px; padding: 0 10px; font-size: 10.5px; }
+.cab-shell .chip { height: 22px; padding: 0 12px; font-size: 10.5px; }
 
 /* поля и кнопки — как в лоадере */
 .cab-shell input, .cab-shell select, .cab-shell textarea, .cab-shell .field input, .cab-shell .cab-key-input {
@@ -132,7 +132,7 @@ body { background: #0c0c0e; font-size: 13px; }
 
 /* ── мобильные ── */
 @media (max-width: 900px) {
-  .cab-shell { grid-template-columns: 1fr !important; padding: 10px !important; min-height: 0; }
+  .cab-shell { grid-template-columns: 1fr !important; padding: 12px !important; min-height: 0; }
   .cab-shell .cab-sidebar { flex-direction: row; overflow-x: auto; }
   .cab-shell .cab-stats-3, .cab-shell .cab-quick { grid-template-columns: 1fr !important; }
   .cab-shell .cab-steps-grid, .cab-shell .cab-settings-grid { grid-template-columns: 1fr !important; }
@@ -158,27 +158,27 @@ body { background: #0c0c0e; font-size: 13px; }
 }
 .cab-hero:hover .cab-hero-img { transform: scale(1.04); }
 .cab-hero-ov { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.62) 100%); }
-.cab-hero-in { position: absolute; left: 16px; right: 16px; bottom: 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cab-hero-in { position: absolute; left: 16px; right: 16px; bottom: 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .cab-hero-brand { font-family: 'Caveat','Segoe Script',cursive; font-weight: 700; font-size: 2.2rem; line-height: .95; color: #fff; text-shadow: 0 2px 16px rgba(0,0,0,.6); }
-.cab-hero-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.cab-hero-badges { display: flex; gap: 8px; flex-wrap: wrap; }
 .cab-hb {
-  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 8px; height: 22px; padding: 0 12px; border-radius: 999px;
   font-size: 10.5px; font-weight: 500; color: #e8e8ec; background: rgba(22,22,24,.45); border: 1px solid rgba(255,255,255,.14);
   -webkit-backdrop-filter: blur(14px) saturate(120%); backdrop-filter: blur(14px) saturate(120%);
 }
 .cab-hb-ok i { width: 6px; height: 6px; border-radius: 50%; background: #7fe0a0; box-shadow: 0 0 8px #7fe0a0; }
 
 /* ── инфо-таблица как в лоадере ── */
-.cab-info { border-radius: 13px; padding: 2px 14px; background: rgba(255,255,255,.06); border: 1px solid var(--c-line); -webkit-backdrop-filter: var(--c-blur); backdrop-filter: var(--c-blur); margin-bottom: 10px; }
+.cab-info { border-radius: 13px; padding: 4px 16px; background: rgba(255,255,255,.06); border: 1px solid var(--c-line); -webkit-backdrop-filter: var(--c-blur); backdrop-filter: var(--c-blur); margin-bottom: 12px; }
 .cab-ir { display: flex; align-items: center; justify-content: space-between; height: 32px; font-size: 11.5px; }
 .cab-ir + .cab-ir { border-top: 1px solid rgba(255,255,255,.06); }
 .cab-ir > span:first-child { color: #9a9aa2; font-weight: 500; }
-.cab-badge { display: inline-flex; align-items: center; height: 21px; padding: 0 10px; border-radius: 999px; font-size: 10px; font-weight: 500; color: #9a9aa2; background: rgba(255,255,255,.055); border: 1px solid var(--c-line); }
+.cab-badge { display: inline-flex; align-items: center; height: 21px; padding: 0 12px; border-radius: 999px; font-size: 10px; font-weight: 500; color: #9a9aa2; background: rgba(255,255,255,.055); border: 1px solid var(--c-line); }
 .cab-badge-b { color: #e4e4e8; background: rgba(255,255,255,.075); border-color: rgba(255,255,255,.14); }
 
 /* ── большая кнопка как «Load» ── */
 .cab-load {
-  display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; height: 44px; margin-bottom: 10px;
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 44px; margin-bottom: 12px;
   border-radius: 11px; border: 1px solid rgba(255,255,255,.12); background: var(--c-blue); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
   transition: background-color .22s, transform .24s cubic-bezier(.2,.9,.3,1.12), box-shadow .24s;
 }

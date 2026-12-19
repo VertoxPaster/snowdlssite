@@ -5,7 +5,7 @@ body.landing {--width:1100px;background:#0a0c0d!important}
 .landing main section {width:min(calc(100% - 40px),var(--width));margin:0 auto;padding:76px 0;scroll-margin-top:54px}
 .landing main .container {width:100%;padding:0}
 
-.landing #hero {width:100%;min-height:clamp(650px,86svh,940px);padding:115px 18px 60px}
+.landing #hero {width:100%;min-height:clamp(650px,86svh,940px);padding:116px 20px 60px}
 
 
 
@@ -13,12 +13,12 @@ body.landing {--width:1100px;background:#0a0c0d!important}
 .landing #hero h1 {font:800 clamp(42px,6.35vw,94px)/.99 Inter,sans-serif;letter-spacing:-.067em;color:white;margin:24px auto;text-shadow:0 6px 40px #0009}
 .intro em {font-style:normal;color:#c1dcc7}
 .landing main p {color:#b4bab7;line-height:1.55;font-size:16px}
-.actions {display:flex;justify-content:center;gap:12px;margin-top:34px}
-.landing main .btn {min-width:176px;padding:15px 22px;font-size:14px;transition:transform .23s,background .23s!important}
+.actions {display:flex;justify-content:center;gap:12px;margin-top:36px}
+.landing main .btn {min-width:176px;padding:16px 24px;font-size:14px;transition:transform .23s,background .23s!important}
 .landing main .btn:hover {transform:translateY(-3px)}
 .landing main h2 {font:750 clamp(36px,5vw,66px)/1.04 Inter,sans-serif!important;letter-spacing:-.06em!important;margin:0;color:#fafafa!important}
-.landing .section-header {text-align:left;margin:0 0 42px;max-width:none}
-.landing .section-subtitle {margin:14px 0 0;max-width:none}
+.landing .section-header {text-align:left;margin:0 0 44px;max-width:none}
+.landing .section-subtitle {margin:16px 0 0;max-width:none}
 .landing :is(.section-eyebrow,.pricing-tree,#telemetry .section-header) {display:none}
 .landing #pricing .pricing-layout {display:block;margin:0}
 .landing #pricingGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;max-width:none;width:100%}
@@ -29,7 +29,7 @@ body.landing {--width:1100px;background:#0a0c0d!important}
 .landing #pricingGrid .pricing-card:hover:before {filter:saturate(1)}
 .landing #pricingGrid .pricing-card:hover {transform:translateY(-6px)}
 .landing #pricingGrid .pricing-badge {top:14px;right:14px;left:auto;transform:none;background:var(--sage);color:#101712;border-radius:12px}
-.landing #telemetry {padding-bottom:30px}
+.landing #telemetry {padding-bottom:32px}
 .landing #telemetry .z-stats-top {margin:0;max-width:none}
 .landing #telemetry .z-stat-card {background:transparent!important;border-width:1px 0!important;border-radius:0!important}
 .pair {display:grid;grid-template-columns:1fr 1fr;gap:7%;align-items:end}
@@ -38,9 +38,9 @@ body.landing {--width:1100px;background:#0a0c0d!important}
 
 
 
-.steps {display:grid;grid-template-columns:repeat(3,1fr);margin-top:50px}
+.steps {display:grid;grid-template-columns:repeat(3,1fr);margin-top:52px}
 .steps>* {background:none;border:0;border-left:1px solid var(--line);padding:16px 24px;text-align:left;font:14px/1.6 Inter,sans-serif;color:#a6abaa;cursor:pointer;transition:background .25s}
-.steps strong {display:block;font-size:21px;color:white;margin:14px 0 4px}
+.steps strong {display:block;font-size:21px;color:white;margin:16px 0 4px}
 .steps>*:hover {background:#91b99b10;border-color:var(--sage)}
 #faq {align-items:start;grid-template-columns:1fr 1.65fr}
 
@@ -95,7 +95,7 @@ body.landing {--width:1100px;background:#0a0c0d!important}
 /* Winter edition */
 body.landing {--sage:#a1dbbe;--primary-light:#b3e4cc;--line:#253337;background:#090f12!important}
 .landing #hero {
- display:flex;align-items:center;text-align:left;padding:110px max(5%, (100% - 1100px)/2) 60px;
+ display:flex;align-items:center;text-align:left;padding:112px max(5%, (100% - 1100px)/2) 60px;
  min-height:clamp(560px,48vw,890px);
  background:linear-gradient(0deg,#090f12,transparent 23%),linear-gradient(90deg,#041017eb,transparent 74%),url(static/winter-hero.jpg) center 42%/cover
 }
@@ -111,11 +111,11 @@ body.landing {--sage:#a1dbbe;--primary-light:#b3e4cc;--line:#253337;background:#
 
 .landing main:before {z-index:2;opacity:.65}
 @media (max-width:760px){
- .landing #hero {align-items:end;justify-content:center;text-align:center;padding:clamp(315px,68vw,460px) 15px 25px;min-height:0;
+ .landing #hero {align-items:end;justify-content:center;text-align:center;padding:clamp(316px,68vw,460px) 16px 24px;min-height:0;
  background:linear-gradient(0deg,#090f12 0%,#090f12 34%,transparent 65%),url(static/winter-hero.jpg) 78% top/auto 68% no-repeat}
  .landing #hero .intro small {font-size:10px}
  .landing #hero h1 {margin:16px auto}
- .landing .actions {justify-content:center;margin-top:22px}
+ .landing .actions {justify-content:center;margin-top:24px}
  .landing .intro p {margin:auto}
 }
 @media(min-width:761px){.landing #hero {justify-content:flex-start}.landing #hero .intro {margin:0}}

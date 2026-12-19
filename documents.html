@@ -11,40 +11,42 @@
   <style>
     .bg-base{background:#08080a!important}.bg-base::after{display:none}
     .cab-snow{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
-    .doc-page{position:relative;z-index:2;padding:130px 0 70px;min-height:100vh}
+    .doc-page{position:relative;z-index:2;padding:132px 0 72px;min-height:100vh}
     .doc-wrap{max-width:1160px;margin:0 auto;padding:0 32px}
     .doc-title{font-size:2.1rem;font-weight:700;letter-spacing:-.02em;color:#f1f1f3;margin:0}
-    .doc-sub{color:#8a8a93;margin:6px 0 24px;font-size:.98rem}
+    .doc-sub{color:#8a8a93;margin:8px 0 24px;font-size:.98rem}
     .doc-layout{display:grid;grid-template-columns:276px 1fr;gap:24px;align-items:start}
     .doc-side,.doc-main{background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);border-radius:20px}
     .doc-side{padding:16px;position:sticky;top:100px}
-    .doc-tab{display:flex;align-items:center;gap:12px;width:100%;height:46px;padding:0 14px;margin-bottom:8px;border:0;border-radius:12px;
+    .doc-tab{display:flex;align-items:center;gap:12px;width:100%;height:46px;padding:0 16px;margin-bottom:8px;border:0;border-radius:12px;
       background:rgba(255,255,255,.04);color:#a2a2ab;font:600 .9rem Inter,sans-serif;cursor:pointer;text-align:left;transition:background .2s,color .2s}
     .doc-tab svg{width:18px;height:18px;flex:none}
     .doc-tab:hover{color:#e6e7ea}
     .doc-tab.active{background:rgba(47,124,246,.14);color:#6aa7ff}
-    .doc-help{margin-top:14px;padding-top:16px;border-top:1px solid rgba(255,255,255,.07)}
-    .doc-help b{display:flex;align-items:center;gap:10px;font-size:.88rem;color:#d4d4da;margin-bottom:12px;font-weight:600}
+    .doc-help{margin-top:16px;padding-top:16px;border-top:1px solid rgba(255,255,255,.07)}
+    .doc-help b{display:flex;align-items:center;gap:12px;font-size:.88rem;color:#d4d4da;margin-bottom:12px;font-weight:600}
     .doc-help b svg{width:16px;height:16px;color:#6aa7ff}
     .doc-help a{display:flex;align-items:center;justify-content:center;height:44px;border-radius:12px;background:rgba(47,124,246,.14);
       color:#6aa7ff;font-weight:600;font-size:.88rem;text-decoration:none;transition:background .2s}
     .doc-help a:hover{background:rgba(47,124,246,.24)}
-    .doc-main{padding:30px 26px 34px}
-    .doc-head{display:flex;gap:18px;align-items:flex-start;padding-bottom:22px;border-bottom:1px solid rgba(255,255,255,.07)}
+    .doc-main{padding:32px 28px 36px}
+    .doc-head{display:flex;gap:20px;align-items:flex-start;padding-bottom:24px;border-bottom:1px solid rgba(255,255,255,.07)}
     .doc-head svg{width:38px;height:38px;color:#4d92ff;flex:none;margin-top:4px}
     .doc-head h2{margin:0;font-size:1.9rem;font-weight:700;letter-spacing:-.02em;color:#f1f1f3}
     .doc-head p{margin:8px 0 0;color:#8a8a93;line-height:1.6;font-size:.95rem;max-width:760px}
-    .doc-head small{display:block;margin-top:10px;color:#6d6d75;font-size:.78rem}
-    .doc-sec{padding-top:26px}
+    .doc-head small{display:block;margin-top:12px;color:#6d6d75;font-size:.78rem}
+    .doc-sec{padding-top:28px}
     .doc-sec h3{margin:0 0 12px;font-size:1.1rem;font-weight:600;color:#ececf0}
     .doc-sec p{margin:0 0 12px;color:#9a9aa3;font-size:.92rem;line-height:1.75}
     .doc-pane{display:none}.doc-pane.active{display:block}
-    @media(max-width:860px){.doc-layout{grid-template-columns:1fr}.doc-side{position:static}.doc-page{padding-top:110px}}
+    @media(max-width:860px){.doc-layout{grid-template-columns:1fr}.doc-side{position:static}.doc-page{padding-top:112px}}
   </style>
   <link rel="stylesheet" href="/redesign.css" />
 <link rel="stylesheet" href="/matte.css">
 <link rel="stylesheet" href="/frost.css">
 <link rel="stylesheet" href="/december.css">
+<link rel="stylesheet" href="/grid.css">
+<link rel="stylesheet" href="/checkout.css">
 </head>
 <body class="ready">
 
@@ -58,7 +60,7 @@
       <li><a href="/#pricing">Тарифы</a></li>
       <li><a href="/documents" style="color:#fff">Документы</a></li>
     </ul>
-    <a class="wordmark" href="/"><svg aria-hidden="true" viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M16 1v30M3 8l26 16M3 24L29 8M11 4l5 5 5-5M11 28l5-5 5 5M3 14l7-1-2-7m16 20-2-7 7-1M3 18l7 1-2 7M24 6l-2 7 7 1"/></svg>SnowClient</a>
+    <a class="wordmark" href="/">SnowClient</a>
     <div class="mast-actions">
       <a class="nav-buy nav-buy-pill" href="/cabinet" style="text-decoration:none">Кабинет</a>
     </div>
@@ -73,15 +75,15 @@
     <div class="doc-layout">
       <aside class="doc-side" aria-label="Документы">
         <button class="doc-tab active" type="button" data-doc="privacy">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6z"/></svg>
+          <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#privacy"/></svg>
           Политика конфиденциальности
         </button>
         <button class="doc-tab" type="button" data-doc="terms">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
+          <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#file"/></svg>
           Пользовательское соглашение
         </button>
         <div class="doc-help">
-          <b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Нужна помощь?</b>
+          <b><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#help"/></svg>Нужна помощь?</b>
           <a href="https://t.me/Snowdls" target="_blank" rel="noopener">Написать в поддержку</a>
         </div>
       </aside>
@@ -90,7 +92,7 @@
         <!-- ПОЛИТИКА КОНФИДЕНЦИАЛЬНОСТИ -->
         <article class="doc-pane active" id="doc-privacy">
           <div class="doc-head">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6z"/></svg>
+            <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#privacy"/></svg>
             <div>
               <h2>Политика конфиденциальности</h2>
               <p>Как обрабатываются данные аккаунта, покупок и обращений в поддержку, когда вы пользуетесь сайтом и программой SnowClient.</p>
@@ -115,7 +117,7 @@
         <!-- ПОЛЬЗОВАТЕЛЬСКОЕ СОГЛАШЕНИЕ -->
         <article class="doc-pane" id="doc-terms">
           <div class="doc-head">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
+            <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#file"/></svg>
             <div>
               <h2>Пользовательское соглашение</h2>
               <p>Правила использования сайта, аккаунта и программы SnowClient. Регистрируясь, вы подтверждаете, что прочитали и принимаете эти условия.</p>

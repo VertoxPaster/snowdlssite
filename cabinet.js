@@ -330,7 +330,7 @@ async function loadPurchases() {
         <li class="cab-purchase" style="--st:${Math.min(i, 8) * 50}ms">
           <div class="cab-purchase-info">
             <div class="cab-purchase-title">${esc(p.title || ('#' + p.product_id))}</div>
-            <div class="cab-purchase-meta">${esc(fmtDate(p.purchased_at))}</div>
+            <div class="cab-purchase-meta">${PaymentBrands.history(p)}<span>${esc(fmtDate(p.purchased_at))}</span></div>
           </div>
           <span class="cab-purchase-badge ${isExpired ? 'expired' : ''}">${esc(badgeText)}</span>
         </li>`;
@@ -528,7 +528,7 @@ function buildLangDropdown() {
   if (!dropdown) return;
   dropdown.innerHTML = CONFIG.languages.map(l => `
     <div class="lang-option ${l.code === currentLang ? 'active' : ''}" onclick="setLanguage('${l.code}')">
-      <span class="lang-flag">${l.flag}</span>
+      <svg class="line-icon lang-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#check"/></svg>
       <span>${l.full}</span>
       <span class="lang-code-badge">${l.label}</span>
     </div>
@@ -550,7 +550,7 @@ function setLanguage(lang) {
   try { localStorage.setItem('snow_lang', lang); } catch {}
   const found = CONFIG.languages.find(l => l.code === lang);
   document.getElementById('langLabel').textContent = found?.label ?? lang.toUpperCase();
-  document.getElementById('langFlag').textContent = found?.flag ?? '';
+  
 
   document.querySelectorAll('.lang-option').forEach((el, i) => {
     el.classList.toggle('active', CONFIG.languages[i]?.code === lang);
@@ -617,16 +617,7 @@ let selectedPayMethodId = 'cryptobot';
 let payPromoDiscount    = 0;
 let payAppliedPromo     = '';
 
-const CI = n => `https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/${n}.svg`;
-const coin = (n, label) => `<img src="${CI(n)}" width="28" height="28" alt="${label}" loading="lazy" onerror="this.replaceWith(document.createTextNode('${label}'))">`;
-const PAY_ICONS = {
-  cryptobot: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="20" height="20" rx="6" fill="#38bdf8"/><path d="M7 9l5 7 5-7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  usdt: coin('usdt', 'USDT'),
-  btc:  coin('btc', 'BTC'),
-  eth:  coin('eth', 'ETH'),
-  ltc:  coin('ltc', 'LTC'),
-  ton:  `<svg width="28" height="28" viewBox="0 0 56 56"><circle cx="28" cy="28" r="28" fill="#0098EA"/><path d="M37.6 15.6H18.4c-3.5 0-5.7 3.8-4 6.9l11.8 20.5a2.3 2.3 0 004 0l11.8-20.5c1.8-3.1-.4-6.9-3.9-6.9zM25.6 36.4L18.9 22.8c-.4-.7.1-1.6.9-1.6h5.8v15.2zm11.5-13.6l-6.7 13.6V21.2h5.8c.8 0 1.3.9.9 1.6z" fill="#fff"/></svg>`
-};
+
 
 function handleBuy(planId) {
   openPaymentModal(planId || 'month');
@@ -668,10 +659,11 @@ function renderPaymentModal() {
   if (!methodsGrid || !plansTabs) return;
 
   const methods = CONFIG.payment?.methods || [];
+  PaymentBrands.selected(selectedPayMethodId);
   methodsGrid.innerHTML = methods.map(m => `
-    <button type="button" class="pay-method-card ${m.id === selectedPayMethodId ? 'active' : ''}" onclick="selectPayMethod('${m.id}')">
+    <button type="button" aria-pressed="${m.id === selectedPayMethodId}" class="pay-method-card ${m.id === selectedPayMethodId ? 'active' : ''}" onclick="selectPayMethod('${m.id}')">
       <span class="pay-method-badge" style="background:${m.badgeColor || '#2563eb'}">${esc(m.badge)}</span>
-      <span class="pay-method-ico">${PAY_ICONS[m.id] || '💳'}</span>
+      <span class="pay-method-ico">${PaymentBrands.icon(m.id)}</span>
       <span class="pay-method-name">${esc(m.name)}</span>
     </button>
   `).join('');

@@ -26,7 +26,7 @@ body{background:#000}
 .rd-bar{height:3px;background:rgba(255,255,255,.14);margin-bottom:24px}
 .rd-bar i{display:block;height:3px;background:#fff}
 .rd-quotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px;margin-top:40px}
-.rd-quotes figure{margin:0;padding-left:18px;border-left:1px solid rgba(255,255,255,.16);color:#c9c9cf;line-height:1.6}
+.rd-quotes figure{margin:0;padding-left:20px;border-left:1px solid rgba(255,255,255,.16);color:#c9c9cf;line-height:1.6}
 .rd-quotes figcaption{margin-top:12px;color:#85858d;font-size:.85rem}
 .rd-empty{padding:32px;border-radius:22px;color:#b4b4bc;text-align:center}
 .rd-empty a{color:#fff}

@@ -1,30 +1,30 @@
-﻿/* Shared masthead */
+/* Shared masthead */
 body #navbar.navbar {position:sticky;top:0;transform:none!important;padding:0;margin:0;width:100%;height:auto;background:#090f12fa;border-bottom:1px solid #ffffff14;z-index:100}
-.mast {width:min(1100px,100% - 40px);margin:auto;height:68px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:22px}
+.mast {width:min(1100px,100% - 40px);margin:auto;height:68px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px}
 .wordmark,.mast-actions,.mast-links {display:flex;align-items:center}
-.wordmark {grid-column:1;grid-row:1;gap:9px;justify-self:start;color:#fff;font:750 21px/1 Inter,sans-serif;letter-spacing:-.05em}
+.wordmark {grid-column:1;grid-row:1;gap:8px;justify-self:start;color:#fff;font:750 21px/1 Inter,sans-serif;letter-spacing:-.05em}
 .wordmark svg {color:#ade4c9}
-.mast-links {grid-column:2;grid-row:1;list-style:none;gap:26px;margin:0;padding:0}
+.mast-links {grid-column:2;grid-row:1;list-style:none;gap:28px;margin:0;padding:0}
 .mast-links a {color:#bac4c6;font:500 14px/1.3 Inter,sans-serif;white-space:nowrap;transition:color .2s}
 .mast-links a:hover,.wordmark:hover,.profile-action:hover {color:#a1dbbe}
 .mast-actions {grid-column:3;justify-content:end;gap:12px}
-#navbar .mast-actions :is(.nav-auth,.lang-btn,.nav-buy,.btn){margin:0;height:38px;min-height:0;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;line-height:1;font-size:13px;border-radius:12px!important;white-space:nowrap}
+#navbar .mast-actions :is(.nav-auth,.lang-btn,.nav-buy,.btn){margin:0;height:38px;min-height:0;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;line-height:1;font-size:13px;border-radius:12px!important;white-space:nowrap}
 #navbar .mast-actions [hidden],#navbar #langFlag {display:none!important}
 #navbar .mast-actions .lang-btn {background:transparent!important;border:none!important;padding:0 4px;box-shadow:none!important}
 #navbar .mast-actions .nav-auth {background:#ffffff09!important;border:1px solid #ffffff28!important}
 #navbar .mast-actions .nav-auth:hover {background:#a1dbbe19!important;border-color:#a1dbbe!important}
 .mast .hamburger {display:none}
-.landing #hero {position:relative;isolation:isolate;padding-top:45px}
-.landing #hero h1 {font-size:clamp(46px,8.2vw,138px)!important;margin:12px 0 18px;font-weight:750}
+.landing #hero {position:relative;isolation:isolate;padding-top:44px}
+.landing #hero h1 {font-size:clamp(46px,8.2vw,138px)!important;margin:12px 0 20px;font-weight:750}
 .landing .intro small {text-transform:uppercase}
 .landing .intro p {font-size:18px;line-height:1.55;max-width:400px}
 .landing main section {padding-block:52px;scroll-margin-top:70px}
 .landing main h2 {font-size:clamp(34px,4vw,48px)!important;letter-spacing:-.045em!important}
-.landing #pricing .section-header {display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:24px}
+.landing #pricing .section-header {display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
 .landing #pricing .section-subtitle {margin:0}
-.landing #pricingGrid .pricing-card {display:grid;grid-template-columns:24% 1fr 18% 22%;gap:20px;align-items:center;padding:0 22px 0 0;background:#111a1e!important}
+.landing #pricingGrid .pricing-card {display:grid;grid-template-columns:24% 1fr 18% 22%;gap:20px;align-items:center;padding:0 24px 0 0;background:#111a1e!important}
 .landing #pricingGrid .pricing-card:before {grid-column:1;grid-row:1;margin:0;min-height:128px;width:100%;height:100%;background-size:cover;mask-image:linear-gradient(90deg,black 65%,transparent)}
-.landing #pricingGrid {grid-template-columns:100%;gap:10px}
+.landing #pricingGrid {grid-template-columns:100%;gap:12px}
 .landing #pricingGrid :is(.pricing-period,.pricing-features,.pricing-badge){display:none}
 .landing #pricingGrid .pricing-duration {font-size:21px;font-weight:600;letter-spacing:-.03em;color:white;text-transform:none;margin:0}
 .landing #pricingGrid .pricing-price {font-size:27px;margin:0;text-align:left;justify-content:start}
@@ -45,23 +45,23 @@ body.account,body.account .bg-base {background:#090f12!important}
 .profile-cover {display:flex;align-items:center;gap:24px;min-height:238px;padding:36px;border-radius:12px;background:linear-gradient(90deg,#081218f5,#07121799 38%,transparent 80%),url(static/winter-village.jpg) center 53%/cover}
 .profile-cover :is(.cab-avatar-btn,.cab-avatar) {width:86px;height:86px;flex-shrink:0;border-radius:12px!important}
 .profile-cover .cab-avatar {font-size:32px;background:#a4d5ba;color:#101d17}
-.identity {min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.identity {min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
 .identity :is(#cabName,#cabEmail) {width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .identity #cabName {font-size:36px;line-height:1.2;letter-spacing:-.04em;color:white}
 .identity #cabEmail {color:#d8e1e4;font-size:14px}
 .identity .account-id {margin:0}
 .identity #cabRole {margin:0}
-.account #cabNav {display:flex;flex-flow:row;gap:8px;padding:12px 0;margin:8px 0 18px;border-bottom:1px solid #ffffff1a}
+.account #cabNav {display:flex;flex-flow:row;gap:8px;padding:12px 0;margin:8px 0 20px;border-bottom:1px solid #ffffff1a}
 .account #cabNav .cab-nav-btn {width:auto;display:flex;justify-content:center;align-items:center;gap:8px;padding:0 16px;height:44px;background:transparent;border:none}
 .account #cabNav .cab-nav-btn:is(:hover,.active) {color:#afe4cb!important;background:#a1dbbe15!important}
 .account #cabNav .cab-nav-label {color:inherit}
 body.account .cab-main.cab-shell {display:block!important;background:none!important;min-height:0!important;border:0!important;box-shadow:none!important;padding:0!important;overflow:visible}
 .account .cab-shell:before {display:none!important}
-.account .cab-shell .cab-stats-3 {display:grid!important;grid-template-columns:1.4fr 1fr!important;gap:14px;margin-bottom:14px}
+.account .cab-shell .cab-stats-3 {display:grid!important;grid-template-columns:1.4fr 1fr!important;gap:16px;margin-bottom:16px}
 body.account .cab-shell :is(.cab-stat,.cab-card) {padding:24px!important;border-radius:12px!important;background:#111a1e!important;border:1px solid #ffffff15!important}
 .account .cab-stat-head {margin-bottom:20px}
 .account .cab-stat-label {font-size:15px;color:#c5d2d3;text-transform:none;letter-spacing:0}
-.profile-action {background:#213532;color:#b8e4ce;padding:13px 18px;border:0;cursor:pointer;margin:0 6px 6px 0;font:600 14px Inter,sans-serif}
+.profile-action {background:#213532;color:#b8e4ce;padding:12px 20px;border:0;cursor:pointer;margin:0 8px 8px 0;font:600 14px Inter,sans-serif}
 .profile-action:hover {background:#305043}
 .doc-page {padding-top:48px!important}
 .doc-wrap {max-width:1100px!important}
@@ -72,22 +72,22 @@ body.account .cab-shell :is(.cab-stat,.cab-card) {padding:24px!important;border-
  .mast .hamburger {display:flex}
  .account .mast-links {display:flex}
  .account .mast-links li:first-child {display:none}
- .account #cabNav .cab-nav-btn {flex:1;padding-inline:6px}
+ .account #cabNav .cab-nav-btn {flex:1;padding-inline:8px}
 }
 @media(max-width:760px){
  .mast {width:calc(100% - 28px);height:60px}
- .wordmark {font-size:18px;gap:5px}
+ .wordmark {font-size:18px;gap:4px}
  .wordmark svg {width:24px}
- .mast-actions {gap:6px}
- #navbar .mast-actions :is(.nav-auth,.nav-buy,.btn) {padding:0 10px}
+ .mast-actions {gap:8px}
+ #navbar .mast-actions :is(.nav-auth,.nav-buy,.btn) {padding:0 12px}
  .account #navbar .mast-actions .nav-buy,.account .mast-links {display:none!important}
  .account .cab-page .container {width:calc(100% - 28px)}
  .account .cab-page {padding:16px 0 36px}
- .profile-cover {padding:20px 16px;min-height:192px;gap:14px;background-position:60% center}
+ .profile-cover {padding:20px 16px;min-height:192px;gap:16px;background-position:60% center}
  .profile-cover :is(.cab-avatar-btn,.cab-avatar) {width:56px;height:56px}
  .identity #cabName {font-size:26px}
  .account #cabNav {gap:0}
- .account #cabNav .cab-nav-btn {height:70px;flex-direction:column;padding:4px 2px;white-space:normal;min-width:0}
+ .account #cabNav .cab-nav-btn {height:70px;flex-direction:column;padding:4px 4px;white-space:normal;min-width:0}
  .account #cabNav .cab-nav-label {font-size:11px;text-align:center;line-height:1.1;white-space:normal}
  .account .cab-shell .cab-stats-3 {grid-template-columns:1fr!important}
  body.account .cab-shell :is(.cab-stat,.cab-card) {padding:16px!important}
@@ -98,7 +98,7 @@ body.account .cab-shell :is(.cab-stat,.cab-card) {padding:24px!important;border-
  .landing #pricingGrid .pricing-card {grid-template-columns:32% 1fr auto;grid-template-rows:auto auto;gap:8px 12px;padding:0 12px 0 0}
  .landing #pricingGrid .pricing-card:before {grid-row:1/3;min-height:124px}
  .landing #pricingGrid .pricing-duration,.landing #pricingGrid .pricing-price {font-size:16px;align-self:end}
- .landing #pricingGrid .btn {grid-column:2/4;align-self:start;padding:10px;font-size:13px}
+ .landing #pricingGrid .btn {grid-column:2/4;align-self:start;padding:12px;font-size:13px}
 }
 @media(max-width:380px){.account #navbar .mast-actions .lang-selector {display:none}}
 body #navbar.navbar {pointer-events:auto}
@@ -108,11 +108,11 @@ body #navbar.navbar {pointer-events:auto}
 .mast-links svg,.mobile-menu a svg {display:none!important}
 .mast-links a:hover {box-shadow:inset 0 -2px #a1dbbe}
 .mast .wordmark svg {flex:none}
-.account .cab-page {padding:26px 0 52px!important}
+.account .cab-page {padding:28px 0 52px!important}
 .account .profile-doc {display:block;margin:24px 0;text-align:right;font-size:14px;color:#a8c9bc;text-decoration:none}
 .account .cab-stat:first-child {display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}
 .account .cab-stat:first-child .cab-stat-head {grid-column:1/-1}
-.account .profile-action {margin:0;padding:14px 6px}
+.account .profile-action {margin:0;padding:16px 8px}
 .landing #pricingGrid .btn svg {display:none!important}
 .doc-main,.doc-head>div,.doc-side {min-width:0;overflow-wrap:anywhere}
 .doc-head svg,.doc-help svg,.doc-page .doc-help a {color:#abdcc3!important}
@@ -122,13 +122,13 @@ body #navbar.navbar {pointer-events:auto}
  .doc-wrap {padding:0 16px}
  .doc-layout {grid-template-columns:minmax(0,1fr)}
  .doc-main {padding:20px 16px}
- .doc-side {padding:10px}
+ .doc-side {padding:12px}
  .doc-tab {height:auto;min-height:44px;padding:8px;white-space:normal;text-align:left}
  .doc-head h2 {font-size:clamp(18px,5vw,24px)}
  .doc-head svg {display:none}
 }
 @media(max-width:760px){
- .account .cab-page {padding-top:14px!important}
+ .account .cab-page {padding-top:16px!important}
  .account #cabNav .cab-nav-badge {display:none}
  .account #cabNav .cab-nav-label {flex:none}
  .account .profile-cover {background-image:linear-gradient(90deg,#081218ef,#07121780 65%,transparent),url(static/winter-village.jpg)}
