@@ -128,7 +128,6 @@ function forget(msg) {
 }
 function logout(msg) { api('/api/auth/logout', 'POST').catch(() => {}); forget(msg); }
 
-// сессию могли завершить с другого устройства: проверяем сами, не дожидаясь клика
 async function watchSession() {
   const t = tok;
   if (!t || document.hidden) return;
@@ -138,7 +137,7 @@ async function watchSession() {
 setInterval(watchSession, 10000);
 document.addEventListener('visibilitychange', watchSession);
 
-// ---------- Cloudflare Turnstile (сервер требует токен при логине)
+// ---------- Cloudflare Turnstile
 let tsToken = '', tsWidget = null;
 const tsKey = () => (typeof CONFIG !== 'undefined' && CONFIG.turnstile && CONFIG.turnstile.siteKey) || '';
 function initTs() {
@@ -177,17 +176,17 @@ function loginScreen() {
   };
 }
 function codeScreen() {
-  view(`<div class="center"><form class="box" id="f"><h1>Подтверждение 2FA</h1><p class="mut">Введите 6-значный код из аутентификатора или резервный код.</p><input name="c" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" required autofocus><button id="go">Подтвердить</button><button type="button" class="g" id="out">Выйти</button></form></div>`);
+  view(`<div class="center"><form class="box" id="f"><h1>Подтверждение 2FA</h1><p class="mut">Введите 6-значный код из аутентификатора.</p><input name="c" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" required autofocus><button id="go">Подтвердить</button><button type="button" class="g" id="out">Выйти</button></form></div>`);
   $('#out').onclick = () => logout();
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const c = e.target.c.value.trim(); if (!c) return;
-    if (await act(() => api('/api/admin/2fa/verify', 'POST', { code: c }), null, $('#go'))) { ss.set(T0, Date.now()); boot(); }
+    if (await act(() => api('/api/admin/mfa/verify', 'POST', { code: c }), null, $('#go'))) { ss.set(T0, Date.now()); boot(); }
     else e.target.c.select();
   };
 }
 async function setupScreen(first = true) {
-  const r = await act(() => api('/api/admin/2fa/setup', 'POST'));
+  const r = await act(() => api('/api/admin/mfa/enroll', 'POST'));
   if (!r) return;
   view(`<div class="center"><form class="box" id="f"><h1>Включите 2FA</h1><p class="mut">${first ? 'Без 2FA админка закрыта. ' : ''}Добавьте ключ в Google Authenticator / Aegis / 1Password.</p>
   <label>Секретный ключ<span class="mono">${esc(r.secret)}</span></label><div class="row"><button type="button" class="g s" id="cs">Скопировать ключ</button><a href="${esc(r.uri)}" style="align-self:center;font-size:13px">Открыть в приложении</a></div>
@@ -196,16 +195,10 @@ async function setupScreen(first = true) {
   $('#out').onclick = () => logout();
   $('#f').onsubmit = async e => {
     e.preventDefault();
-    const j = await act(() => api('/api/admin/2fa/enable', 'POST', { code: e.target.c.value.trim() }), null, $('#go'));
+    const j = await act(() => api('/api/admin/mfa/verify', 'POST', { code: e.target.c.value.trim() }), '2FA включена', $('#go'));
     if (!j) return;
-    const codes = j.backup_codes.join('\n');
-    view(`<div class="center"><div class="box"><h1>Резервные коды</h1><p class="mut">Сохраните — покажутся один раз.</p><div class="mono" style="line-height:2">${j.backup_codes.map(esc).join('<br>')}</div>
-    <div class="row"><button class="g s" id="cc">Копировать</button><button class="g s" id="dc">Скачать .txt</button></div>
-    <label class="chk"><input type="checkbox" id="sv"> Я сохранил коды в надёжном месте</label><button id="ok" disabled>Продолжить</button></div></div>`);
-    $('#cc').onclick = () => copy(codes, 'Коды скопированы');
-    $('#dc').onclick = () => saveFile('backup-codes.txt', codes);
-    $('#sv').onchange = ev => { $('#ok').disabled = !ev.target.checked; };
-    $('#ok').onclick = () => boot();
+    ss.set(T0, Date.now());
+    boot();
   };
 }
 
@@ -232,11 +225,10 @@ function panel() {
 
 async function stats() {
   const n = navId, r = await act(() => api('/api/admin/stats')); if (!r || n !== navId) return;
-  const d = r.data, free = d.keys_total - d.keys_used, pct = d.keys_total ? Math.round(d.keys_used / d.keys_total * 100) : 0;
-  const c = (t, v, s = '') => `<div class="stat"><span class="mut">${t}</span><b>${esc(v)}</b>${s ? `<span class="mut">${esc(s)}</span>` : ''}</div>`;
+  const d = r.data || {};
+  const c = (t, v, s = '') => `<div class="stat"><span class="mut">${t}</span><b>${esc(v ?? 0)}</b>${s ? `<span class="mut">${esc(s)}</span>` : ''}</div>`;
   $('#m').innerHTML = `<div class="head"><h2>Обзор проекта</h2><button class="g s" id="rf">↻ Обновить</button></div>
-  <div class="cards">${c('Пользователей', d.users)}${c('Новых за 7 дней', d.new_week)}${c('Сумма балансов', money(d.balance))}${c('Выдано / куплено подписок', d.purchases)}${c('Ключей всего', d.keys_total)}${c('Ключей активировано', d.keys_used, pct + '%')}${c('Ключей свободно', free)}</div>
-  <div class="box"><span class="mut" style="display:block;margin-bottom:8px">Распределение по ролям</span>${Object.entries(d.roles || {}).map(([k, v]) => `<span class="tag ${k === 'admin' ? 'admin' : ''}">${esc(k)}: ${esc(v)}</span> `).join('')}</div>`;
+  <div class="cards">${c('Пользователей', d.users)}${c('Покупок / подписок', d.purchases)}${c('Выручка (buy)', money(d.revenue))}${c('Свободных ключей', d.free_keys)}${c('Оплаченных заказов', d.paid_orders)}</div>`;
   $('#rf').onclick = stats;
 }
 
@@ -276,43 +268,9 @@ async function usersTab() {
 
 async function userDlg(u) {
   if (!u) return;
-  if (!prods.length) prods = (await act(() => api('/api/admin/products')))?.data || [];
-  const subData = await act(() => api('/api/admin/users/subscriptions?userId=' + u.id));
-  const subs = subData?.subscriptions || [];
-  const cosList = subData?.cosmetics || [];
-
+  if (!prods.length) prods = (await act(() => api('/api/products')))?.data || [];
   const isA = u.role === 'admin', d = $('#dlg');
-  const now = Date.now();
   d.onclose = () => { d.innerHTML = ''; };
-
-  const renderSub = s => {
-    const expMs = s.expires_at ? new Date(s.expires_at).getTime() : null;
-    const isLife = !s.expires_at;
-    const isActive = isLife || expMs > now;
-    const isReset = !!s.expires_at && s.expires_at.startsWith('1970');
-    const badge = isReset
-      ? '<span class="tag warn">Сброс HWID (разовое)</span>'
-      : isLife
-      ? '<span class="tag admin">Lifetime</span>'
-      : (isActive ? `<span class="tag ok">Активна до ${fmt(s.expires_at)}</span>` : `<span class="tag ban">Истекла ${fmt(s.expires_at)}</span>`);
-    const dateVal = s.expires_at ? s.expires_at.slice(0, 10) : '';
-    return `<div class="sub-card" data-sub="${s.id}">
-      <div class="sub-top">
-        <div><b>${esc(s.title || ('Товар #' + s.product_id))}</b> <span class="mut">#${s.id} · ${esc(s.source)}</span></div>
-        ${badge}
-      </div>
-      <div class="sub-actions">
-        <button type="button" class="g s" data-sub-act="extend" data-days="7">+7 дн.</button>
-        <button type="button" class="g s" data-sub-act="extend" data-days="30">+30 дн.</button>
-        <input type="number" placeholder="Дни (+/-)" style="width:88px" data-days-in>
-        <button type="button" class="g s" data-sub-act="extend-custom">Ок</button>
-        <input type="date" value="${esc(dateVal)}" style="width:132px" data-date-in>
-        <button type="button" class="g s" data-sub-act="set_date">Дата</button>
-        ${isLife ? '' : '<button type="button" class="ok s" data-sub-act="lifetime">Lifetime</button>'}
-        <button type="button" class="d s" data-sub-act="delete">Удалить</button>
-      </div>
-    </div>`;
-  };
 
   d.innerHTML = `<form class="stack" id="uf" novalidate>
   <div class="head">
@@ -325,10 +283,9 @@ async function userDlg(u) {
     <button type="button" class="g s" data-a="cem">Копировать Email</button>
   </div><hr>
 
-  <b>Подписки пользователя (${subs.length})</b>
-  ${subs.length ? `<div class="stack" style="gap:8px">${subs.map(renderSub).join('')}</div>` : '<p class="mut">У пользователя пока нет подписок.</p>'}
+  <b>Выдать подписку / товар</b>
   <div class="row">
-    <label>Выдать новую подписку<select id="prod">${prods.map(p => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</select></label>
+    <label>Товар<select id="prod">${prods.map(p => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</select></label>
     <button type="button" data-a="gprod" style="align-self:end" ${prods.length ? '' : 'disabled'}>Выдать подписку</button>
   </div><hr>
 
@@ -345,59 +302,15 @@ async function userDlg(u) {
     <label>Выдать косметику (ID)<input id="cos" type="number" min="1" step="1"></label>
     <button type="button" class="g" data-a="gcos" style="align-self:end">Выдать</button>
   </div>
-  ${cosList.length ? `<div class="row" style="gap:6px">${cosList.map(c => `<span class="tag">#${c.cosmetic_id} <a href="#" data-del-cos="${c.cosmetic_id}" style="color:var(--bad);margin-left:4px" title="Забрать">✕</a></span>`).join('')}</div>` : ''}
 
   <div class="row"><label>HWID устройства<input value="${esc(u.hwid || 'Не привязан')}" readonly></label>${u.hwid ? `<button type="button" class="g" data-a="rhwid" style="align-self:end">Сбросить HWID</button>` : ''}<button type="button" class="g" data-a="khwid" style="align-self:end">Создать ключ сброса HWID</button></div><div id="khout"></div><hr>
-  <div class="row"><button type="button" class="g" data-a="kick">Завершить сессии</button>${isA ? '' : `<button type="button" class="g" data-a="ban">${u.banned ? 'Разбанить' : 'Забанить'}</button><button type="button" class="d" data-a="del">Удалить аккаунт</button>`}</div>
+  <div class="row">${isA ? '' : `<button type="button" class="g" data-a="ban">${u.banned ? 'Разбанить' : 'Забанить'}</button>`}</div>
   </form>`;
   if (!d.open) d.showModal();
 
   const f = $('#uf'), val = k => f.elements[k]?.value ?? '';
   f.onsubmit = e => { e.preventDefault(); f.querySelector('[data-a=save]')?.click(); };
   f.onclick = async e => {
-    const delCos = e.target.closest('[data-del-cos]');
-    if (delCos) {
-      e.preventDefault();
-      const cid = delCos.dataset.delCos;
-      if (!confirm(`Забрать косметику #${cid} у ${u.username}?`)) return;
-      if (await act(() => api('/api/admin/cosmetics/delete', 'POST', { userId: u.id, cosmeticId: cid }), 'Косметика изъята')) {
-        userDlg(u);
-      }
-      return;
-    }
-
-    const subBtn = e.target.closest('[data-sub-act]');
-    if (subBtn) {
-      e.preventDefault();
-      const card = subBtn.closest('[data-sub]');
-      const subId = card.dataset.sub;
-      const sAct = subBtn.dataset.subAct;
-      let payload = { id: subId, action: sAct };
-
-      if (sAct === 'delete') {
-        if (!confirm('Удалить эту подписку у пользователя? Доступ к клиенту сразу закроется (если нет других активных подписок).')) return;
-      } else if (sAct === 'lifetime') {
-        if (!confirm('Сделать эту подписку бессрочной (Lifetime)?')) return;
-      } else if (sAct === 'extend') {
-        payload.days = +subBtn.dataset.days;
-      } else if (sAct === 'extend-custom') {
-        const dv = +card.querySelector('[data-days-in]').value;
-        if (!dv || !Number.isInteger(dv)) return toast('Введите целое число дней', true);
-        payload = { id: subId, action: 'extend', days: dv };
-      } else if (sAct === 'set_date') {
-        const dt = card.querySelector('[data-date-in]').value;
-        payload.expires_at = dt;
-      }
-
-      const res = await act(() => api('/api/admin/subscriptions/update', 'POST', payload), null, subBtn);
-      if (res) {
-        toast(res.message || 'Обновлено');
-        await refreshUsers?.();
-        userDlg(users.find(x => x.id == u.id) || u);
-      }
-      return;
-    }
-
     const b = e.target.closest('[data-a]'); if (!b) return;
     e.preventDefault();
     const a = b.dataset.a, id = u.id, bad = m => toast(m, true);
@@ -429,7 +342,7 @@ async function userDlg(u) {
       r = await act(() => api('/api/admin/users/grant', 'POST', { userId: id, amount: raw }), 'Баланс обновлён', b);
     }
     if (a === 'gprod') {
-      const pid = $('#prod').value, title = $('#prod').selectedOptions[0]?.text;
+      const pid = $('#prod').value;
       if (!pid) return bad('Выберите товар');
       r = await act(() => api('/api/admin/users/grant', 'POST', { userId: id, productId: pid }), 'Подписка выдана', b);
     }
@@ -440,19 +353,13 @@ async function userDlg(u) {
     }
     if (a === 'khwid') {
       const hp = prods.find(p => p.type === 'hwid_reset'); if (!hp) return bad('Товар «Сброс HWID» не найден');
-      const j = await act(() => api('/api/admin/keys', 'POST', { productId: hp.id, count: 1 }), null, b);
-      if (j?.key) { lastKeys = j.keys; $('#khout').innerHTML = `<div class="mono">${esc(j.key)}</div><button type="button" class="g s" id="khc" style="margin-top:6px">Копировать ключ</button>`; $('#khc').onclick = () => copy(j.key, 'Ключ скопирован'); toast('Ключ сброса HWID создан'); }
+      const j = await act(() => api('/api/admin/keys/generate', 'POST', { productId: hp.id, count: 1 }), null, b);
+      const list = j?.keys || [];
+      if (list.length) { lastKeys = list; $('#khout').innerHTML = `<div class="mono">${esc(list[0])}</div><button type="button" class="g s" id="khc" style="margin-top:6px">Копировать ключ</button>`; $('#khc').onclick = () => copy(list[0], 'Ключ скопирован'); toast('Ключ сброса HWID создан'); }
       return;
     }
     if (a === 'rhwid') { if (!confirm('Сбросить HWID?')) return; r = await act(() => api('/api/admin/users/update', 'POST', { userId: id, reset_hwid: true }), 'HWID сброшен', b); }
-    if (a === 'kick') { if (!confirm('Завершить все сессии ' + u.username + '?')) return; r = await act(() => api('/api/admin/users/logout', 'POST', { userId: id }), 'Сессии завершены', b); }
     if (a === 'ban') { if (!confirm(`${u.banned ? 'Разбанить' : 'Забанить'} ${u.username}?`)) return; r = await act(() => api('/api/admin/users/ban', 'POST', { userId: id, banned: !u.banned }), 'Готово', b); }
-    if (a === 'del') {
-      const t = prompt(`Удаление необратимо.\nВведите ник для подтверждения: ${u.username}`);
-      if (t === null) return;
-      if (t.trim() !== u.username) return bad('Ник не совпал — отмена');
-      r = await act(() => api('/api/admin/users/delete', 'POST', { userId: id }), 'Пользователь удалён', b); stay = false;
-    }
     if (!r) return;
     await refreshUsers?.();
     const fresh = users.find(x => x.id == id);
@@ -463,7 +370,7 @@ async function userDlg(u) {
 // ---------- ключи
 async function keysTab() {
   const n = navId;
-  if (!prods.length) prods = (await act(() => api('/api/admin/products')))?.data || [];
+  if (!prods.length) prods = (await act(() => api('/api/products')))?.data || [];
   if (n !== navId) return;
   const titles = prods.map(p => p.title);
   $('#m').innerHTML = `<h2>Генератор и база ключей <span class="mut" id="cnt"></span></h2>
@@ -471,8 +378,7 @@ async function keysTab() {
     <b>Создать новые ключи</b>
     <div class="bar" style="margin:0">
       <select id="kp">${prods.map(p => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</select>
-      <input id="kn" type="number" min="1" max="100" value="1" style="max-width:95px" title="Количество">
-      <input id="kcustom" placeholder="Свой ключ (если 1 шт., необязательно)" style="max-width:260px">
+      <input id="kn" type="number" min="1" max="50" value="1" style="max-width:95px" title="Количество">
       <button id="kg" ${prods.length ? '' : 'disabled'}>Создать</button>
       <button id="kh" class="g" ${prods.some(p => p.type === 'hwid_reset') ? '' : 'disabled'}>Ключ сброса HWID</button>
     </div>
@@ -490,7 +396,7 @@ async function keysTab() {
     { h: 'Ключ', v: k => `<code>${esc(k.key)}</code> <button class="g s" data-c="${esc(k.key)}" title="Копировать">⧉</button>` },
     { h: 'Товар', v: k => esc(k.product_title), s: k => String(k.product_title).toLowerCase() },
     { h: 'Создан', v: k => fmt(k.created_at), s: k => String(k.created_at) },
-    { h: 'Статус', v: k => k.used_by ? '<span class="tag warn">user #' + esc(k.used_by) + ' · ' + fmt(k.used_at) + '</span>' : '<span class="tag ok">свободен</span>', s: k => k.used_by ? 1 : 0 },
+    { h: 'Статус', v: k => k.used_by ? '<span class="tag warn">' + esc(k.used_by) + ' · ' + fmt(k.used_at) + '</span>' : '<span class="tag ok">свободен</span>', s: k => k.used_by ? 1 : 0 },
     { h: '', v: k => k.used_by ? '' : `<button class="s d" data-k="${esc(k.key)}">Удалить</button>` }
   ], { sort: 3, dir: -1, after: l => { cur = l; $('#cnt').textContent = `${l.length} из ${keys.length} · свободно ${keys.filter(k => !k.used_by).length}`; selBar(); } });
   const draw = keep => {
@@ -511,7 +417,7 @@ async function keysTab() {
   $('#t').addEventListener('click', async e => {
     const c = e.target.closest('[data-c]'); if (c) return copy(c.dataset.c, 'Ключ скопирован');
     const del = e.target.closest('[data-k]');
-    if (del && confirm('Удалить ключ ' + del.dataset.k + '?')) { if (await act(() => api('/api/admin/keys/delete', 'POST', { key: del.dataset.k }), 'Удалён', del)) { sel.delete(del.dataset.k); load(); } }
+    if (del && confirm('Удалить ключ ' + del.dataset.k + '?')) { if (await act(() => api('/api/admin/keys', 'DELETE', { key: del.dataset.k }), 'Удалён', del)) { sel.delete(del.dataset.k); load(); } }
   });
   $('#t').addEventListener('change', e => {
     const t = e.target;
@@ -525,61 +431,33 @@ async function keysTab() {
     if (id === 'sd' && confirm(`Удалить выбранные ключи (${sel.size})?`)) {
       e.target.disabled = true; let ok = 0;
       for (const key of [...sel]) {
-        try { await api('/api/admin/keys/delete', 'POST', { key }); sel.delete(key); ok++; }
+        try { await api('/api/admin/keys', 'DELETE', { key }); sel.delete(key); ok++; }
         catch (er) { toast(`${key}: ${er.message}`, true); break; }
       }
       toast(`Удалено: ${ok}`); load();
     }
   });
   $('#kg').onclick = async e => {
-    const cnt = +$('#kn').value, pid = $('#kp').value, custom = $('#kcustom').value.trim();
+    const cnt = +$('#kn').value, pid = $('#kp').value;
     if (!pid) return toast('Выберите товар', true);
-    if (!Number.isInteger(cnt) || cnt < 1 || cnt > 100) return toast('Количество: от 1 до 100', true);
-    const j = await act(() => api('/api/admin/keys', 'POST', { productId: pid, count: cnt, ...(cnt === 1 && custom ? { key: custom } : {}) }), null, e.target);
-    if (j) { lastKeys = j.keys; $('#kcustom').value = ''; showNew(); toast(`Создано ключей: ${j.keys.length}`); load(); }
+    if (!Number.isInteger(cnt) || cnt < 1 || cnt > 50) return toast('Количество: от 1 до 50', true);
+    const j = await act(() => api('/api/admin/keys/generate', 'POST', { productId: pid, count: cnt }), null, e.target);
+    if (j) { lastKeys = j.keys || []; showNew(); toast(`Создано ключей: ${lastKeys.length}`); load(); }
   };
   $('#kh').onclick = async e => {
     const hp = prods.find(p => p.type === 'hwid_reset'); if (!hp) return toast('Товар «Сброс HWID» не найден', true);
-    const j = await act(() => api('/api/admin/keys', 'POST', { productId: hp.id, count: 1 }), null, e.target);
-    if (j) { lastKeys = j.keys; showNew(); toast('Ключ сброса HWID создан'); load(); }
+    const j = await act(() => api('/api/admin/keys/generate', 'POST', { productId: hp.id, count: 1 }), null, e.target);
+    if (j) { lastKeys = j.keys || []; showNew(); toast('Ключ сброса HWID создан'); load(); }
   };
   showNew(); await load();
 }
 
-// ---------- подписки и покупки (общий список с быстрым удалением)
+// ---------- подписки и покупки
 async function purchases() {
-  const n = navId, r = await act(() => api('/api/admin/purchases')); if (!r || n !== navId) return;
-  let all = r.data;
-  const srcs = [...new Set(all.map(p => p.source))].filter(Boolean).sort();
-  $('#m').innerHTML = `<div class="head"><h2>Все подписки и покупки</h2><button class="g s" id="ex">CSV</button></div><div class="bar"><input id="q" placeholder="Поиск: пользователь, товар  ( / )" autocomplete="off"><select id="fs">${opts(srcs, 'Все источники')}</select></div><p class="mut sum" id="sum"></p><div id="t"></div>`;
-  let cur = [];
-  const now = Date.now();
-  const g = grid($('#t'), [
-    { h: 'ID', v: p => p.id, s: p => +p.id },
-    { h: 'Пользователь', v: p => `<b>${esc(p.username || '—')}</b>`, s: p => String(p.username).toLowerCase() },
-    { h: 'Подписка / Товар', v: p => esc(p.title), s: p => String(p.title).toLowerCase() },
-    { h: 'Цена', v: p => money(p.price), s: p => +p.price },
-    { h: 'Источник', v: p => `<span class="tag">${esc(p.source)}</span>`, s: p => String(p.source) },
-    { h: 'Выдана', v: p => fmt(p.purchased_at), s: p => String(p.purchased_at) },
-    { h: 'Истекает', v: p => p.expires_at ? fmt(p.expires_at) + (new Date(p.expires_at) < now ? ' <span class="tag ban">истёк</span>' : ' <span class="tag ok">активна</span>') : '<span class="tag admin">Lifetime</span>', s: p => String(p.expires_at ?? '9999') },
-    { h: '', v: p => `<button class="d s" data-del-sub="${p.id}">Удалить</button>` }
-  ], { sort: 0, dir: -1, after: l => { cur = l; $('#sum').textContent = `Записей: ${l.length} · оборот: ${money(l.reduce((s, p) => s + (+p.price || 0), 0))}`; } });
-  const draw = () => { const q = $('#q').value.trim().toLowerCase(), s = $('#fs').value; g.set(all.filter(p => (!q || [p.username, p.title].join(' ').toLowerCase().includes(q)) && (!s || p.source === s))); };
-  $('#q').oninput = debounce(draw); $('#fs').onchange = draw;
-  $('#ex').onclick = () => exportCsv('purchases', ['ID', 'Пользователь', 'Товар', 'Цена', 'Источник', 'Дата', 'Истекает'], cur.map(p => [+p.id, p.username, p.title, +p.price, p.source, p.purchased_at, p.expires_at ?? 'Lifetime']));
-  $('#t').addEventListener('click', async e => {
-    const b = e.target.closest('[data-del-sub]');
-    if (!b) return;
-    const id = b.dataset.delSub;
-    if (!confirm(`Удалить подписку #${id}?`)) return;
-    if (await act(() => api('/api/admin/subscriptions/update', 'POST', { id, action: 'delete' }), 'Подписка удалена', b)) {
-      all = all.filter(x => x.id != id);
-      draw();
-    }
-  });
-  draw();
+  $('#m').innerHTML = `<div class="head"><h2>Все подписки и покупки</h2></div><p class="mut">Маршрут <code>/api/admin/purchases</code> в текущем <code>server.py</code> не реализован.</p>`;
 }
 
+// ---------- промокоды
 async function promosTab() {
   const n = navId, r = await act(() => api('/api/admin/promos')); if (!r || n !== navId) return;
   let all = r.data;
@@ -587,13 +465,12 @@ async function promosTab() {
   <div class="box stack" style="margin-bottom:16px">
     <b>Создать промокод</b>
     <div class="row">
-      <label>Код (пусто — сгенерировать)<input id="pc" maxlength="32" autocomplete="off"></label>
+      <label>Код<input id="pc" maxlength="24" autocomplete="off"></label>
       <label>Скидка, %<input id="pd" type="number" min="1" max="99" value="10"></label>
       <label>Лимит использований (0 = ∞)<input id="pm" type="number" min="0" value="0"></label>
       <label>Срок, дней (0 = бессрочно)<input id="pe" type="number" min="0" value="0"></label>
     </div>
     <div><button id="pg">Создать</button></div>
-    <span class="mut">Использование засчитывается после реальной оплаты. Один пользователь — один раз.</span>
   </div>
   <div class="bar"><input id="q" placeholder="Поиск по коду" autocomplete="off"><button class="g s" id="rf">↻</button></div>
   <div id="t"></div>`;
@@ -606,33 +483,21 @@ async function promosTab() {
     { h: 'Код', v: p => `<code>${esc(p.code)}</code>`, s: p => p.code },
     { h: 'Скидка', v: p => '-' + p.discount + '%', s: p => +p.discount },
     { h: 'Использован', v: p => `<b>${p.uses}</b>${p.max_uses ? ' / ' + p.max_uses : ' / ∞'}`, s: p => +p.uses },
-    { h: 'Принёс', v: p => money(p.revenue), s: p => +p.revenue },
     { h: 'Статус', v: state },
     { h: 'Истекает', v: p => p.expires_at ? fmt(p.expires_at) : 'бессрочно', s: p => String(p.expires_at ?? '9999') },
     { h: 'Создан', v: p => fmt(p.created_at), s: p => String(p.created_at) },
-    { h: '', v: p => `<button class="g s" data-who="${esc(p.code)}">Кто использовал</button> <button class="g s" data-tg="${esc(p.code)}">${p.active ? 'Выкл' : 'Вкл'}</button> <button class="d s" data-rm="${esc(p.code)}">Удалить</button>` }
-  ], { sort: 6, dir: -1 });
+    { h: '', v: p => `<button class="d s" data-rm="${esc(p.code)}">Удалить</button>` }
+  ], { sort: 5, dir: -1 });
   const draw = () => { const q = $('#q').value.trim().toLowerCase(); g.set(all.filter(p => !q || p.code.toLowerCase().includes(q))); };
   const load = async () => { const j = await act(() => api('/api/admin/promos')); if (!j || n !== navId) return; all = j.data; draw(); };
   $('#q').oninput = debounce(draw); $('#rf').onclick = load;
   $('#pg').onclick = async e => {
-    const j = await act(() => api('/api/admin/promos', 'POST', { code: $('#pc').value.trim(), discount: +$('#pd').value, maxUses: +$('#pm').value, days: +$('#pe').value }), null, e.target);
+    const j = await act(() => api('/api/admin/promos/create', 'POST', { code: $('#pc').value.trim(), discount: +$('#pd').value, maxUses: +$('#pm').value, days: +$('#pe').value }), null, e.target);
     if (j) { $('#pc').value = ''; toast('Создан: ' + j.code); copy(j.code, 'Код ' + j.code + ' скопирован'); load(); }
   };
   $('#t').addEventListener('click', async e => {
-    const who = e.target.closest('[data-who]'), tg = e.target.closest('[data-tg]'), rm = e.target.closest('[data-rm]');
-    if (tg && await act(() => api('/api/admin/promos/update', 'POST', { code: tg.dataset.tg, action: 'toggle' }), null, tg)) load();
-    if (rm && confirm('Удалить промокод ' + rm.dataset.rm + '?') && await act(() => api('/api/admin/promos/update', 'POST', { code: rm.dataset.rm, action: 'delete' }), 'Удалён', rm)) load();
-    if (who) {
-      const j = await act(() => api('/api/admin/promos/uses', 'POST', { code: who.dataset.who }), null, who); if (!j) return;
-      const d = $('#dlg');
-      d.innerHTML = `<h2>Использования: ${esc(who.dataset.who)}</h2>
-        <div class="tw"><table><tr><th>Пользователь</th><th>Скидка</th><th>Оплачено</th><th>Когда</th></tr>${
-          j.data.map(u => `<tr><td><b>${esc(u.username || '#' + u.user_id)}</b></td><td>-${u.discount}%</td><td>${money(u.amount)}</td><td>${fmt(u.used_at)}</td></tr>`).join('')
-          || '<tr><td colspan="4" class="mut">Пока никто не использовал</td></tr>'}</table></div>
-        <div style="margin-top:12px"><button class="g" id="dx">Закрыть</button></div>`;
-      $('#dx', d).onclick = () => d.close(); d.showModal();
-    }
+    const rm = e.target.closest('[data-rm]');
+    if (rm && confirm('Удалить промокод ' + rm.dataset.rm + '?') && await act(() => api('/api/admin/promos', 'DELETE', { code: rm.dataset.rm }), 'Удалён', rm)) load();
   });
   draw();
 }
@@ -640,18 +505,18 @@ async function promosTab() {
 // ---------- журнал
 async function audit() {
   const n = navId, r = await act(() => api('/api/admin/audit')); if (!r || n !== navId) return;
-  const all = r.data, acts = [...new Set(all.map(a => a.action))].filter(Boolean).sort(), adm = [...new Set(all.map(a => a.admin_name))].filter(Boolean).sort();
+  const all = r.data, acts = [...new Set(all.map(a => a.action))].filter(Boolean).sort(), adm = [...new Set(all.map(a => a.admin))].filter(Boolean).sort();
   $('#m').innerHTML = `<div class="head"><h2>Журнал действий админов <span class="mut" id="cnt"></span></h2><button class="g s" id="ex">CSV</button></div><div class="bar"><input id="q" placeholder="Поиск по деталям  ( / )" autocomplete="off"><select id="fa">${opts(acts, 'Все действия')}</select><select id="fm">${opts(adm, 'Все админы')}</select></div><div id="t"></div>`;
   let cur = [];
   const g = grid($('#t'), [
     { h: 'Время', v: a => fmt(a.ts), s: a => String(a.ts) },
-    { h: 'Админ', v: a => `<b>${esc(a.admin_name)}</b>`, s: a => String(a.admin_name).toLowerCase() },
+    { h: 'Админ', v: a => `<b>${esc(a.admin)}</b>`, s: a => String(a.admin).toLowerCase() },
     { h: 'Действие', v: a => `<span class="tag admin">${esc(a.action)}</span>`, s: a => String(a.action) },
     { h: 'Детали', v: a => esc(a.detail), c: 'wrap' }
   ], { sort: 0, dir: -1, size: 50, after: l => { cur = l; $('#cnt').textContent = `${l.length} из ${all.length}`; } });
-  const draw = () => { const q = $('#q').value.trim().toLowerCase(), x = $('#fa').value, m = $('#fm').value; g.set(all.filter(a => (!q || String(a.detail ?? '').toLowerCase().includes(q)) && (!x || a.action === x) && (!m || a.admin_name === m))); };
+  const draw = () => { const q = $('#q').value.trim().toLowerCase(), x = $('#fa').value, m = $('#fm').value; g.set(all.filter(a => (!q || String(a.detail ?? '').toLowerCase().includes(q)) && (!x || a.action === x) && (!m || a.admin === m))); };
   $('#q').oninput = debounce(draw); $('#fa').onchange = $('#fm').onchange = draw;
-  $('#ex').onclick = () => exportCsv('audit', ['Время', 'Админ', 'Действие', 'Детали'], cur.map(a => [a.ts, a.admin_name, a.action, a.detail ?? '']));
+  $('#ex').onclick = () => exportCsv('audit', ['Время', 'Админ', 'Действие', 'Детали'], cur.map(a => [a.ts, a.admin, a.action, a.detail ?? '']));
   draw();
 }
 
@@ -659,14 +524,8 @@ async function audit() {
 function sec() {
   const t0 = +ss.get(T0) || Date.now(), end = new Date(t0 + SESSION_MS);
   $('#m').innerHTML = `<h2>Безопасность</h2>
-  <div class="box stack" style="max-width:440px;margin-bottom:16px"><b>Активная сессия</b><p class="mut">Вход: ${fmt(new Date(t0 - new Date().getTimezoneOffset() * 6e4).toISOString())} · автовыход: ${fmt(new Date(end - new Date().getTimezoneOffset() * 6e4).toISOString())}<br>Автоблокировка при бездействии через 15 минут.</p><button class="g" id="all">Завершить все мои сессии</button></div>
-  <form class="box stack" id="f" style="max-width:440px"><b>Двухфакторная аутентификация (2FA) ✓</b><p class="mut">Для отключения введите пароль и текущий код 2FA.</p><input name="p" type="password" placeholder="Пароль" autocomplete="current-password" required><input name="c" inputmode="numeric" placeholder="Код 2FA" autocomplete="off" required><button class="d" id="go">Отключить 2FA</button></form>`;
-  $('#all').onclick = async e => { if (confirm('Завершить все ваши сессии на всех устройствах?') && await act(() => api('/api/admin/users/logout', 'POST', { userId: me.id }), null, e.target)) logout('Сессии завершены'); };
-  $('#f').onsubmit = async e => {
-    e.preventDefault();
-    if (!confirm('Отключить 2FA? Админка закроется, пока не включите снова.')) return;
-    if (await act(() => api('/api/admin/2fa/disable', 'POST', { password: e.target.p.value, code: e.target.c.value.trim() }), '2FA отключена', $('#go'))) boot();
-  };
+  <div class="box stack" style="max-width:440px;margin-bottom:16px"><b>Активная сессия</b><p class="mut">Вход: ${fmt(new Date(t0 - new Date().getTimezoneOffset() * 6e4).toISOString())} · автовыход: ${fmt(new Date(end - new Date().getTimezoneOffset() * 6e4).toISOString())}<br>Автоблокировка при бездействии через 15 минут.</p><button class="g" id="out_sec">Выйти</button></div>`;
+  $('#out_sec').onclick = () => logout();
 }
 
 async function boot() {
@@ -677,12 +536,13 @@ async function boot() {
     return $('#re').onclick = () => boot();
   }
   if (me.role !== 'admin') { view('<div class="center"><div class="box"><h1>Нет доступа</h1><p class="mut">Этот аккаунт не является администратором.</p><button id="out">Выйти</button></div></div>'); return $('#out').onclick = () => logout(); }
-  const s = await act(() => api('/api/admin/2fa/status')); if (!s) return;
-  if (!s.enabled) return setupScreen();
+  const s = await act(() => api('/api/admin/mfa/status')); if (!s) return;
+  if (!s.enrolled) return setupScreen();
   if (!s.verified) return codeScreen();
   panel();
 }
 boot();
+
 // ---------- снег на фоне
 (function snow() {
   const cv = $('#snow');
