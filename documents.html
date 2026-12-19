@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Caveat:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="/style.css" />
   <style>
     .bg-base{background:#08080a!important}.bg-base::after{display:none}
     .cab-snow{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
@@ -41,8 +41,10 @@
     .doc-pane{display:none}.doc-pane.active{display:block}
     @media(max-width:860px){.doc-layout{grid-template-columns:1fr}.doc-side{position:static}.doc-page{padding-top:110px}}
   </style>
-  <link rel="stylesheet" href="redesign.css" />
+  <link rel="stylesheet" href="/redesign.css" />
 <link rel="stylesheet" href="/matte.css">
+<link rel="stylesheet" href="/frost.css">
+<link rel="stylesheet" href="/december.css">
 </head>
 <body class="ready">
 
@@ -51,13 +53,13 @@
 <canvas class="cab-snow" id="cabSnow" aria-hidden="true"></canvas>
 
 <nav class="navbar scrolled" id="navbar">
-  <div class="nav-pill nav-pill-zenith">
-    <ul class="nav-center">
+  <div class="mast">
+    <ul class="mast-links">
       <li><a href="/#pricing">Тарифы</a></li>
       <li><a href="/documents" style="color:#fff">Документы</a></li>
     </ul>
-    <a class="nav-brand" href="/">SnowClient</a>
-    <div class="nav-right">
+    <a class="wordmark" href="/"><svg aria-hidden="true" viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M16 1v30M3 8l26 16M3 24L29 8M11 4l5 5 5-5M11 28l5-5 5 5M3 14l7-1-2-7m16 20-2-7 7-1M3 18l7 1-2 7M24 6l-2 7 7 1"/></svg>SnowClient</a>
+    <div class="mast-actions">
       <a class="nav-buy nav-buy-pill" href="/cabinet" style="text-decoration:none">Кабинет</a>
     </div>
   </div>
@@ -184,6 +186,6 @@
   requestAnimationFrame(frame);
 })();
 </script>
-<script src="bg-waves.js"></script>
+<script src="/bg-waves.js"></script>
 </body>
 </html>

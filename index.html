@@ -11,7 +11,9 @@
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="redesign.css" />
 <link rel="stylesheet" href="/matte.css">
-<link rel="stylesheet" href="/landing.css?v=winter">
+<link rel="stylesheet" href="/landing.css?v=december">
+<link rel="stylesheet" href="/frost.css">
+<link rel="stylesheet" href="/december.css">
 </head>
 <body class="ready landing">
 
@@ -26,16 +28,16 @@
 
 <!-- ═════ NAVBAR (ZENITH PILL) ═════ -->
 <nav class="navbar" id="navbar">
-  <div class="nav-pill nav-pill-zenith">
+  <div class="mast">
 
-    <ul class="nav-center" id="navCenter">
+    <ul class="mast-links" id="navCenter">
       <li><a href="#pricing"  data-i18n="nav3">Тарифы</a></li>
       <li><a href="/documents" data-i18n="nav1">Документы</a></li>
-    <li><a href="#gallery">Интерфейс</a></li><li><a href="#start">Как начать</a></li><li><a href="#faq">FAQ</a></li></ul>
+    <li><a href="#start">Как начать</a></li><li><a href="#faq">FAQ</a></li></ul>
 
-    <a class="nav-brand" href="#hero" onclick="scrollTo({top:0,behavior:'smooth'});return false;">SnowClient</a>
+    <a class="wordmark" href="#hero" onclick="scrollTo({top:0,behavior:'smooth'});return false;"><svg aria-hidden="true" viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M16 1v30M3 8l26 16M3 24L29 8M11 4l5 5 5-5M11 28l5-5 5 5M3 14l7-1-2-7m16 20-2-7 7-1M3 18l7 1-2 7M24 6l-2 7 7 1"/></svg>SnowClient</a>
 
-    <div class="nav-right">
+    <div class="mast-actions">
       <div class="lang-selector" id="langSelector">
         <button class="lang-btn" id="langBtn" type="button" onclick="toggleLangDropdown()">
           <span id="langFlag">🇷🇺</span>
@@ -47,7 +49,7 @@
         <div class="lang-dropdown" id="langDropdown"></div>
       </div>
 
-      <button class="nav-auth magnetic" id="navAuth" type="button" onclick="onAuthClick()">
+      <button class="nav-auth" id="navAuth" type="button" onclick="onAuthClick()">
         <span class="nav-auth-avatar" id="navAuthAvatar">
           <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill="currentColor" d="M12 4a4 4 0 0 1 4 4a4 4 0 0 1-4 4a4 4 0 0 1-4-4a4 4 0 0 1 4-4m0 10c4.42 0 8 1.79 8 4v2H4v-2c0-2.21 3.58-4 8-4"/></svg>
         </span>
@@ -68,7 +70,7 @@
 <div class="mobile-menu" id="mobileMenu">
   <a href="#pricing"  onclick="closeMobileMenu()" data-mob-i18n="nav3">Тарифы</a>
   <a href="/documents" onclick="closeMobileMenu()" data-mob-i18n="nav1">Документы</a>
-<a href="#gallery" onclick="closeMobileMenu()">Интерфейс</a><a href="#start" onclick="closeMobileMenu()">Как начать</a><a href="#faq" onclick="closeMobileMenu()">FAQ</a>  <button class="mobile-auth" id="mobileAuth" type="button" onclick="closeMobileMenu(); onAuthClick()">
+<a href="#start" onclick="closeMobileMenu()">Как начать</a><a href="#faq" onclick="closeMobileMenu()">FAQ</a>  <button class="mobile-auth" id="mobileAuth" type="button" onclick="closeMobileMenu(); onAuthClick()">
     <span id="mobileAuthLabel" data-i18n="navLogin">Войти</span>
   </button>
 </div>
@@ -78,9 +80,9 @@
 <section id="hero">
  
  <div class="intro">
-  <small>❄ &nbsp; ЗИМНИЙ СЕЗОН &nbsp; / &nbsp; FABRIC 1.21.11</small>
-  <h1>Minecraft<br><em>в твоём стиле.</em></h1>
-  <p>Настрой интерфейс и переключай модули прямо в игре.</p>
+  
+  <h1>SnowClient<br>для Minecraft</h1>
+  <p>Настраивай интерфейс прямо в игре.<br>Для Minecraft 1.21.11 на Fabric.</p>
   <div class="actions"><a href="#pricing" class="btn btn-primary" id="heroBtnPrices">Посмотреть цены</a><a href="#start" class="btn btn-outline">Как начать</a></div>
  </div>
 </section>
@@ -90,12 +92,13 @@
     <div class="section-header reveal">
       <div class="section-eyebrow" data-i18n="eyebrowPricing">Тарифы</div>
       <h2 class="section-title" data-i18n="sectionPricing">Тарифы</h2>
-      <p class="section-subtitle" data-i18n="pricingSubtitle">Выбери подходящий план. Во всех планах доступен полный функционал.</p>
+      <p class="section-subtitle">Один клиент. Выбери срок подписки.</p>
     </div>
 
-    <div class="pricing-layout">
+    <div class="catalog">
       <div class="pricing-grid" id="pricingGrid"></div>
-      <img class="pricing-tree" src="static/tree.png" alt="" aria-hidden="true" draggable="false" loading="lazy" />
+      <aside class="redeem"><h3>Уже есть ключ?</h3><p>Активируй его в кабинете на своём аккаунте.</p><a href="/cabinet#keys">Перейти в кабинет ↗</a></aside>
+      
     </div>
 
   </div>
@@ -140,17 +143,9 @@
     </div>
   </div>
 </section>
-<section id="gallery">
- <div class="pair"><h2 id="scTitle">Настройки под рукой.</h2><p id="scSub">Все модули в одном меню.</p></div>
- <div class="viewer">
-  <img id="screen" src="static/shot1.png" alt="SnowClient — экран 1" loading="lazy">
-  <div class="switches" aria-label="Скриншоты">
-   <button aria-pressed="true">01</button><button aria-pressed="false">02</button><button aria-pressed="false">03</button>
-  </div>
- </div>
-</section>
+
 <section id="start">
- <h2>Три шага до игры.</h2>
+ <h2>Как начать</h2>
  <div class="steps">
   <button onclick="heroRegister()"><small>01 ↗</small><strong>Создай аккаунт</strong>Укажи ник, почту и пароль.</button>
   <a href="#pricing"><small>02 ↗</small><strong>Выбери тариф</strong>Определи срок подписки и оплати её.</a>
@@ -159,7 +154,7 @@
 </section>
 <section id="reviews">
   <div class="container">
-    <div class="section-header"><div class="section-eyebrow">Отзывы</div><h2 class="section-title">Оценки игроков</h2></div>
+    <div class="section-header"><div class="section-eyebrow">Отзывы</div><h2 class="section-title">Отзывы</h2></div>
     <div class="rd-rating rd-glass" id="rdRating" hidden>
       <div>
         <div class="rd-cap" id="rdCount"></div>
@@ -177,7 +172,7 @@
  <div>
   <details open><summary>Какая версия Minecraft нужна?</summary><p>SnowClient рассчитан на Minecraft 1.21.11 с Fabric.</p></details>
   <details><summary>Чем отличаются тарифы?</summary><p>В каждом доступен полный набор функций. Отличаются срок подписки и цена.</p></details>
-  <details><summary>Где найти мой UID?</summary><p>Открой обзор в личном кабинете. UID указан под адресом почты.</p></details>
+  <details><summary>Где найти мой UID?</summary><p>Открой обзор в личном кабинете. UID указан рядом с именем профиля.</p></details>
   <details><summary>Как активировать ключ?</summary><p>Войди в личный кабинет, открой раздел ключей и введи код активации.</p></details>
  </div>
 </section>
@@ -185,7 +180,7 @@
  <a id="scTelegram" href="https://t.me/Snowdls" target="_blank" rel="noopener"><b>Telegram</b><span>Новости и обновления</span>↗</a>
  <a id="scDiscord" href="https://discord.gg/7pJcgXMPKj" target="_blank" rel="noopener"><b>Discord</b><span>Общение и поддержка</span>↗</a>
 </section>
-<section class="outro"><h2>Начни со SnowClient.</h2><a class="btn btn-primary" href="#pricing">Выбрать тариф</a></section>
+
 </main>
 <footer class="footer footer-ref">
   <div class="footer-ref-inner">
@@ -373,7 +368,7 @@
 <script src="script.js"></script>
 <script src="client-auth.js"></script>
 <script src="icons.js"></script>
-<script src="landing.js"></script>
+
 <script src="reviews.js"></script>
 <script>
   // Синхронизация заголовка модалки при переключении вкладок Вход / Регистрация

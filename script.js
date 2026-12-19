@@ -422,46 +422,19 @@ function buildPricing() {
   const grid  = document.getElementById('pricingGrid');
   const t     = CONFIG.i18n[currentLang];
   const cur   = CONFIG.pricing.currency;
-  const badge = CONFIG.pricing.badge[currentLang] ?? CONFIG.pricing.badge.ru;
-
-  grid.innerHTML = CONFIG.pricing.plans.map((plan, i) => {
-    const dur   = plan.duration[currentLang] ?? plan.duration.ru;
-    const feats = plan.features[currentLang] ?? plan.features.ru;
-    const isInt = Number.isInteger(plan.price);
-    const priceStr = isInt ? String(plan.price) : plan.price.toFixed(2);
-    const priceHtml = cur === '₽'
-      ? `<span data-count="${plan.price}">${priceStr}</span><span class="currency" style="margin-left:4px;">${cur}</span>`
-      : `<span class="currency">${cur}</span><span data-count="${plan.price}">${priceStr}</span>`;
-
+  const covers = {month:'fox', lifetime:'pine', '6months':'parcel'};
+  grid.innerHTML = CONFIG.pricing.plans.map(plan => {
+    const dur = plan.duration[currentLang] ?? plan.duration.ru;
+    const price = Number.isInteger(plan.price) ? String(plan.price) : plan.price.toFixed(2);
     return `
-      <div class="pricing-card spot ${plan.popular ? 'popular' : ''} reveal reveal-d${i + 1}">
-        ${plan.popular ? `<div class="pricing-badge">${badge}</div>` : ''}
-        <div class="pricing-duration">${dur}</div>
-        <div class="pricing-price">
-          ${priceHtml}
-        </div>
-        <div class="pricing-period">${t.perPeriod}</div>
-        <ul class="pricing-features">
-          ${feats.map(f => `
-            <li>
-              <span class="check">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-                  <polyline points="20,6 9,17 4,12"/>
-                </svg>
-              </span>
-              ${f}
-            </li>
-          `).join('')}
-        </ul>
-        <button
-          class="btn ${plan.popular ? 'btn-primary' : 'btn-outline'}"
-          style="width:100%;"
-          onclick="handleBuy('${plan.id}', '${dur}', '${priceStr} ${cur}')"
-        >
-          ${t.btnBuy}
-        </button>
-      </div>
-    `;
+      <button class="edition" type="button" data-plan="${plan.id}"
+        aria-label="${t.btnBuy} — ${dur}, ${price} ${cur}"
+        onclick="handleBuy('${plan.id}', '${dur}', '${price} ${cur}')">
+        <img src="/static/dec-${covers[plan.id]}.svg" alt="" width="256" height="260">
+        <strong>${dur}</strong>
+        <span>${price} ${cur}</span>
+        <i aria-hidden="true">↗</i>
+      </button>`;
   }).join('');
 
   observeRevealElements();

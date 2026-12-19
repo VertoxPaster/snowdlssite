@@ -2607,6 +2607,8 @@ MIME = {
 }
 
 PAGES = {
+    "/documents": "documents.html",
+    "/documents/": "documents.html",
     "/": "index.html",
     "/login": "login.html",
     "/register": "register.html",

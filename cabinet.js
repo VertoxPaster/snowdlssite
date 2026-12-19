@@ -162,6 +162,9 @@ function renderProfile() {
   roleEl.classList.toggle('admin', u.role === 'admin');
 
   const hasSub = Boolean(u.has_subscription);
+  document.getElementById('access').classList.toggle('subscribed',hasSub);
+  document.getElementById('mastName').textContent = uname;
+  document.getElementById('joined').textContent = u.created_at ? ' · ' + new Date(u.created_at).toLocaleDateString('ru-RU') : '';
   const subPill = document.getElementById('cabSubPill');
   subPill.textContent = hasSub ? tt('cabSubActive') : tt('cabSubInactive');
   subPill.className = 'cab-sub-pill ' + (hasSub ? 'active' : 'inactive');
@@ -191,19 +194,14 @@ function renderProfile() {
 }
 
 /* аватар по умолчанию: static/ava.png, если свой не загружен (или не открылся) */
-const DEFAULT_AVATAR = '/static/ava.png';
 function renderAvatar(el, u) {
   if (!el || !u) return;
-  const uname = u.username || '?';
-  const custom = u.avatar && /^\/uploads\/local\/[\w.-]+$/.test(String(u.avatar));
+  const initial = () => { el.textContent = (u.username || '?').charAt(0).toUpperCase(); };
+  if (!u.avatar || !/^\/uploads\/local\/[\w.-]+$/.test(String(u.avatar))) return initial();
   const img = document.createElement('img');
   img.alt = '';
-  let fell = false;
-  img.addEventListener('error', () => {
-    if (custom && !fell) { fell = true; img.src = DEFAULT_AVATAR; }
-    else { img.remove(); el.textContent = uname.charAt(0); }
-  });
-  img.src = custom ? u.avatar : DEFAULT_AVATAR;
+  img.addEventListener('error', initial, {once:true});
+  img.src = u.avatar;
   el.textContent = '';
   el.append(img);
 }
@@ -245,6 +243,8 @@ function switchCabTab(tab, opts = {}) {
     p.classList.toggle('active', p.id === 'panel-' + tab);
   });
 
+  const form = document.getElementById('cabKeyForm');
+  document.getElementById(tab === 'keys' ? 'keySlot' : 'overviewSlot').append(form);
   updateCrumb();
   try { sessionStorage.setItem('cab_tab', tab); } catch {}
 
@@ -253,7 +253,7 @@ function switchCabTab(tab, opts = {}) {
   }
 
   if (scroll) {
-    const layout = document.querySelector('.cab-layout');
+    const layout = document.querySelector('.cab-main');
     if (layout && layout.getBoundingClientRect().top < 70) {
       layout.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
