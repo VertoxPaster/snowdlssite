@@ -142,10 +142,10 @@ const CONFIG = {
         }
       },
       {
-        id: "lifetime",
-        duration: { ru:"Навсегда",  en:"Lifetime",  uk:"Назавжди",  pl:"Na zawsze",  tr:"Ömür boyu" },
-        price:    800,
-        popular:  true,
+        id: "6months",
+        duration: { ru:"6 Месяцев", en:"6 Months",  uk:"6 Місяців", pl:"6 Miesięcy",  tr:"6 Ay"     },
+        price:    570,
+        popular:  false,
         features: {
           ru: ["Все функции","Обновления","Поддержка"],
           en: ["All features","Updates","Support"],
@@ -155,10 +155,10 @@ const CONFIG = {
         }
       },
       {
-        id: "6months",
-        duration: { ru:"6 Месяцев", en:"6 Months",  uk:"6 Місяців", pl:"6 Miesięcy",  tr:"6 Ay"     },
-        price:    570,
-        popular:  false,
+        id: "lifetime",
+        duration: { ru:"Навсегда",  en:"Lifetime",  uk:"Назавжди",  pl:"Na zawsze",  tr:"Ömür boyu" },
+        price:    800,
+        popular:  true,
         features: {
           ru: ["Все функции","Обновления","Поддержка"],
           en: ["All features","Updates","Support"],

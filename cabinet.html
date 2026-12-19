@@ -16,12 +16,13 @@
 <link rel="stylesheet" href="/december.css">
 <link rel="stylesheet" href="/grid.css">
 <link rel="stylesheet" href="/checkout.css">
+<link rel="stylesheet" href="/system.css?v=flurries1">
 </head>
 <body class="ready account">
 
 <div class="bg-base"></div>
-<canvas class="cab-snow" id="cabSnow" aria-hidden="true"></canvas>
-<canvas class="snowbg" aria-hidden="true"></canvas>
+
+
 <div class="bg-grid"></div>
 <div class="cursor-glow" id="cursorGlow"></div>
 
@@ -336,7 +337,7 @@
 
         <a href="https://funpay.com/lots/offer?id=78533148" target="_blank" rel="noopener" class="pay-btn-funpay" id="payFunpayBtn">
           <img class="brand-logo" width="24" height="24" src="/static/payments/funpay.png" alt="">
-          <span>Купить через</span>
+          <span>Купить через FunPay</span>
           
         </a>
 
@@ -356,7 +357,7 @@
 <canvas id="cabConfetti" aria-hidden="true"></canvas>
 <div class="toast" id="toast"><svg class="line-icon success-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#check"/></svg><svg class="line-icon error-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#alert"/></svg><span id="toastMsg"></span></div>
 
-<script src="config.js"></script>
+<script src="config.js?v=flurries1"></script>
 <script src="/payment-brands.js"></script>
 <script>
 /* Мелкий снег — тот же, что на главной (static/snow.js), только без привязки к .top-bg */
@@ -401,8 +402,8 @@
   requestAnimationFrame(frame);
 })();
 </script>
-<script src="cabinet.js?v=payments2"></script>
+<script src="cabinet.js?v=flurries1"></script>
 <script src="client-auth.js"></script>
-<script src="bg-waves.js"></script>
+
 </body>
 </html>

@@ -777,7 +777,7 @@ function watchPayment(orderId) {
       if (r.paid) {
         clearInterval(t);
         try { localStorage.removeItem('snw_order'); } catch {}
-        showToast('Оплата получена! Подписка активирована', 'success');
+        showToast(orderId.startsWith('BAL-') ? 'Оплата получена' : 'Оплата получена! Подписка активирована', 'success');
         setTimeout(() => location.reload(), 1200);
       } else if (r.status === 'expired') {
         clearInterval(t);

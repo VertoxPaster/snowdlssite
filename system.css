@@ -1,0 +1,119 @@
+/* SnowClient UI dimensions */
+:root {--surface-radius:16px;--control-radius:10px;--badge-radius:999px;--panel-line:rgba(255,255,255,.08);--core-green:#a3cfa9}
+html body:is(.landing,.account)::before,html .landing main:before,html .landing #hero:before,html body .bg-base:before,html body .bg-base:after,body #snow,body .snowbg,body .cab-snow {display:none!important;content:none!important}
+html body:is(.account,.landing) {background:#0b0c0e!important}
+/* Important layer keeps the shared shape tokens above older per-page rules. */
+@layer shapes {
+  :where(.card,.box,.stat,.tw,.panel,.glass,.modal,.rd-glass,.doc-main,.doc-side,.legal-card,
+    .lang-dropdown,.mobile-menu,.cab-card,.cab-purchase,.cab-info,.client-locked,.toast,
+    .pay-info-box,.access,.orders,#overviewSlot,#cabNav,.side-support,.ap-ts,.cab-step-card,
+    .auth-error,.account-payments,.admin-card,.table-wrap,.feature-card,.edition) {
+    border-radius:var(--surface-radius)!important;
+  }
+  :where(button:not(.edition),.btn,input:not([type=checkbox],[type=radio]),select,textarea,.nav-buy,
+    .nav-auth,.slim,.pay-btn-funpay,.side-support a,.doc-tab,.mobile-menu a,.lang-option,
+    .pay-plan-tab,.cab-nav-btn,.modal-close,.cab-load,.mobile-auth,.nav-buy-pill,#mastName) {
+    border-radius:var(--control-radius)!important;
+  }
+  .profile-cover {border-radius:16px 16px 0 0!important}
+  .account-lines {border-radius:0 0 16px 16px!important}
+  .cab-avatar,.cab-avatar-btn,.nav-auth-avatar {border-radius:50%!important}
+  .pay-summary,.steps button {border-radius:0!important}
+  :where(.badge,.tag,.chip,.cab-hb,.cab-role,.cab-badge,.cab-purchase-badge,.cab-sub-pill,
+    .pay-method-badge,.pay-funpay-badge,.lang-code-badge,.value-badge,.cab-nav-badge,
+    .cab-step-num,.pricing-badge,.pill,.account-id #cabRole) {border-radius:var(--badge-radius)!important}
+}
+.landing main #hero {display:grid;grid-template-columns:1.2fr 1fr;width:min(1072px,100% - 48px);min-height:544px;align-items:center;justify-items:start;gap:24px;padding:48px 0 40px;text-align:left;background:none}
+.landing #hero .intro {width:100%;margin:0}
+.landing #hero .build-info {display:flex;align-items:center;gap:12px;color:#c5c8ca;font-size:13px;font-weight:500;line-height:20px;letter-spacing:0}
+.build-info span {color:var(--core-green);border-left:1px solid #373b39;padding-left:12px}
+.landing main #hero h1 {font:750 clamp(52px,7vw,92px)/1.04 Inter,Arial,sans-serif!important;letter-spacing:-.07em!important;margin:16px 0 20px}
+.landing main #hero p {color:#b5b9bb;line-height:1.55;font-size:18px;max-width:436px;margin:0;text-wrap:pretty}
+.landing main #hero .actions {justify-content:start;margin:32px 0 0}
+.landing main #pricing {padding:40px 0 32px}
+.landing #pricing .section-header {margin-bottom:32px}
+.landing .catalog {display:block}
+.landing #pricingGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+html body.landing #pricingGrid button.edition {position:relative;display:grid;grid-template-columns:1fr auto;grid-template-rows:28px 1fr 32px;gap:16px;min-height:228px;aspect-ratio:auto;width:100%;padding:24px;align-items:center;justify-items:start;background:#131416;color:#f4f5f6;border:1px solid var(--panel-line);border-radius:var(--surface-radius)!important;box-shadow:none!important;transition:border-color .2s,background .2s}
+html body.landing #pricingGrid .edition[data-plan="lifetime"] {border-color:#80aa88}
+html body.landing #pricingGrid .edition:is(:hover,:focus-visible) {background:#171a19;border-color:#a3cfa9}
+html body.landing #pricingGrid .edition strong {grid-area:1/1;margin:0;font:600 19px/24px Inter,Arial,sans-serif;letter-spacing:-.04em}
+html body.landing #pricingGrid .edition .value-badge {grid-area:1/2;justify-self:end;padding:4px 12px;color:#b1d9b7;background:#24332a;font:600 12px/16px Inter,Arial,sans-serif}
+html body.landing #pricingGrid .edition .plan-cost {grid-area:2/1/3/3;color:white;font:650 48px/1 Inter,Arial,sans-serif;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.plan-cost small {font-size:28px;color:#a8adaf;font-weight:500}
+html body.landing #pricingGrid .edition .plan-action {grid-area:3/1;color:#b5b9bb;font:500 14px/20px Inter,Arial,sans-serif}
+html body.landing #pricingGrid .edition i {grid-area:3/2;display:grid;place-items:center;justify-self:end;width:32px;height:32px;background:transparent;color:var(--core-green);transform:none;transition:translate .2s}
+html body.landing #pricingGrid .edition:is(:hover,:focus-visible) i {translate:2px -2px}
+html body.landing #pricingGrid .edition:hover .plan-action {color:var(--core-green)}
+.landing .catalog .redeem {position:static;width:auto;display:flex;flex-flow:row wrap;gap:8px 16px;align-items:center;justify-content:start;padding:24px 0 8px}
+.landing .catalog .redeem h3 {font-size:15px;letter-spacing:-.02em}
+.landing .catalog .redeem p {display:none}
+.landing .catalog .redeem a {font-size:14px}
+.landing .steps button {border-radius:0!important}
+body.account .account-payments {display:grid;grid-template-columns:auto 1fr;padding:16px 20px;gap:16px;background:#131416;border:1px solid var(--panel-line)}
+.account-payments .payment-strip {gap:12px}
+@media(min-width:761px) and (max-width:940px){
+ body.account .account-payments {grid-template-columns:1fr auto}
+ body.account .account-payments .payment-strip {grid-row:2;grid-column:1/-1}
+ html body.landing #pricingGrid button.edition {padding:16px;gap:12px 4px}
+ html body.landing #pricingGrid .edition strong {font-size:16px}
+ html body.landing #pricingGrid .edition .value-badge {padding-inline:8px}
+}
+@media(max-width:760px){
+ .landing main #hero {width:calc(100% - 32px);grid-template-columns:1fr;gap:16px;min-height:0;padding:24px 0 16px;text-align:center}
+ .landing #hero .intro {display:flex;flex-direction:column;align-items:center}
+ .landing main #hero h1 {font-size:clamp(44px,14vw,68px)!important;margin:12px 0 16px}
+ .landing main #hero p {font-size:16px;max-width:380px}
+ .landing main #hero .actions {margin-top:24px}
+ .landing #pricing .section-header {margin-bottom:24px}
+ .landing #pricingGrid {grid-template-columns:1fr;gap:12px}
+ html body.landing #pricingGrid button.edition {grid-template-rows:auto auto;grid-template-columns:1fr auto;gap:12px;min-height:0;padding:20px}
+ html body.landing #pricingGrid .edition strong {font-size:17px}
+ html body.landing #pricingGrid .edition .plan-cost {font-size:36px;grid-area:2/1}
+ .plan-cost small {font-size:22px}
+ html body.landing #pricingGrid .edition i {grid-area:2/2}
+ html body.landing #pricingGrid .edition .plan-action {display:none}
+ body.account .account-payments {grid-template-columns:1fr auto;padding:16px;gap:16px 8px}
+ body.account .account-payments .payment-strip {grid-row:2;grid-column:1/-1;gap:8px;display:flex}
+ .account .account-payments .account-credit {flex-wrap:wrap}
+}
+@media(max-width:360px){body.account .account-payments .payment-strip {display:grid;grid-template-columns:repeat(5,24px)}}
+/* Winter illustrations */
+body:is(.landing,.account)::after,.doc-page::before {
+  content:"";position:fixed;inset:56px 0 0;z-index:0;pointer-events:none;
+  background:url(/static/flurries.svg) repeat;opacity:.48;
+  animation:flurries 48s linear infinite;
+}
+@keyframes flurries {to {background-position:0 640px}}
+@media(prefers-reduced-motion:reduce){body:is(.landing,.account)::after,.doc-page::before{animation:none}}
+body.landing main,body.account .cab-page,.doc-wrap {position:relative;z-index:1}
+.landing main #hero {grid-template-columns:1fr 1.08fr;min-height:496px;padding:64px 0 48px;gap:32px}
+.idea-art {width:100%;height:auto;display:block;justify-self:center}
+.garland {width:min(1112px,100% - 24px);margin:0 auto;aspect-ratio:1112/124;background:url(/static/garland-2.svg) center/contain no-repeat;pointer-events:none}
+.landing main #pricing {padding-top:48px}
+.landing main #telemetry {padding-bottom:48px!important}
+.landing main #start,.landing main .community {padding-top:56px}
+.landing main #faq {padding-bottom:56px}
+html body.landing #pricingGrid button.edition {--pad:24px;--cover:clamp(128px,14vw,176px);padding:calc(var(--cover) + var(--pad)) var(--pad) var(--pad);min-height:calc(var(--cover) + 216px);overflow:hidden}
+html body.landing #pricingGrid .edition img.plan-cover {position:absolute;inset:0 0 auto;width:100%;height:var(--cover);object-fit:cover;object-position:50% 46%;transform:none;border-radius:0;filter:saturate(.79);transition:filter .25s}
+html body.landing #pricingGrid .edition:is(:hover,:focus-visible) img.plan-cover {filter:saturate(1)}
+body.account .account-payments .payment-strip {justify-content:end}
+@media(min-width:761px) and (max-width:940px){
+ .landing main #hero {min-height:408px;gap:24px}
+ .landing main #hero .actions .btn {min-width:0;padding:0 16px}
+ html body.landing #pricingGrid button.edition {--pad:16px;min-height:calc(var(--cover) + 184px)}
+}
+@media(max-width:940px){
+ body.account .account-payments {display:flex;flex-flow:row wrap;justify-content:space-between}
+ body.account .account-payments .payment-strip {justify-content:center}
+}
+@media(max-width:760px){
+ .landing main #hero {grid-template-columns:1fr;min-height:0;padding:32px 0 40px;gap:24px}
+ .idea-art {grid-row:1;width:min(88%,360px)}
+ .garland {background-image:url(/static/garland-1.svg);aspect-ratio:576/124;width:min(calc(100% - 12px),576px)}
+ .landing main #pricing,.landing main #start,.landing main .community {padding-top:32px}
+ .landing main #telemetry,.landing main #faq {padding-bottom:32px!important}
+ html body.landing #pricingGrid button.edition {--pad:20px;--cover:clamp(136px,42vw,224px);min-height:0}
+ body.account .account-payments {flex-direction:column;justify-content:center}
+}
+

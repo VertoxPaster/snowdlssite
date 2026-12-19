@@ -406,7 +406,8 @@ function buildPricing() {
   const grid  = document.getElementById('pricingGrid');
   const t     = CONFIG.i18n[currentLang];
   const cur   = CONFIG.pricing.currency;
-  const covers = {month:'fox', lifetime:'pine', '6months':'parcel'};
+  const valueLabel = {ru:'Выгодно',en:'Best value',uk:'Вигідно',pl:'Opłaca się',tr:'Avantajlı'}[currentLang] || 'Выгодно';
+  const winterCover = {month:'fox', '6months':'village', lifetime:'gift'};
   grid.innerHTML = CONFIG.pricing.plans.map(plan => {
     const dur = plan.duration[currentLang] ?? plan.duration.ru;
     const price = Number.isInteger(plan.price) ? String(plan.price) : plan.price.toFixed(2);
@@ -414,9 +415,11 @@ function buildPricing() {
       <button class="edition" type="button" data-plan="${plan.id}"
         aria-label="${t.btnBuy} — ${dur}, ${price} ${cur}"
         onclick="handleBuy('${plan.id}', '${dur}', '${price} ${cur}')">
-        <img src="/static/dec-${covers[plan.id]}.svg" alt="" width="256" height="260">
+        <img class="plan-cover" src="/static/winter-${winterCover[plan.id]}.jpg" width="1672" height="941" alt="" loading="lazy">
         <strong>${dur}</strong>
-        <span>${price} ${cur}</span>
+        ${plan.id === 'lifetime' ? `<span class="value-badge">${valueLabel}</span>` : ''}
+        <span class="plan-cost">${price} <small>${cur}</small></span>
+        <span class="plan-action">${t.btnBuy}</span>
         <i aria-hidden="true"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></i>
       </button>`;
   }).join('');
@@ -595,7 +598,7 @@ function watchPayment(orderId) {
       if (r.paid) {
         clearInterval(t);
         try { localStorage.removeItem('snw_order'); } catch {}
-        showToast('Оплата получена! Подписка активирована', 'success');
+        showToast(orderId.startsWith('BAL-') ? 'Баланс пополнен' : 'Оплата получена! Подписка активирована', 'success');
         setTimeout(() => location.reload(), 1200);
       } else if (r.status === 'expired') {
         clearInterval(t);

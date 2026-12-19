@@ -1913,6 +1913,19 @@ def promo_lookup(code, uid=None):
 
 
 def settle_payment(order_id):
+    # Only previously issued balance invoices can still be settled.
+    if order_id.startswith("BAL-"):
+        return bool(_db1(
+            """WITH credited AS (
+                 UPDATE payments SET status='paid', paid_at=?
+                 WHERE order_id=? AND product_id=0 AND status='pending' AND amount>0
+                 RETURNING user_id, amount
+               )
+               UPDATE users AS u SET balance=u.balance+c.amount,
+                 total_deposits=u.total_deposits+c.amount
+               FROM credited AS c WHERE u.id=c.user_id RETURNING u.id""",
+            (now_iso(), order_id),
+        ))
     row = _db1(
         "UPDATE payments SET status='paid', paid_at=? WHERE order_id=? AND status='pending' RETURNING *",
         (now_iso(), order_id),
@@ -1938,6 +1951,8 @@ def settle_payment(order_id):
 
 @route("POST", "/api/payments/create")
 def payments_create(h, body, user):
+    if body.get("purpose") == "balance":
+        return h.json_out({"message": "Пополнение баланса отключено"}, 400)
     if not require(user):
         return h.json_out({"message": "Сначала войдите в аккаунт"}, 401)
     if not CRYPTO_TOKEN:

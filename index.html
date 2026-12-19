@@ -16,14 +16,15 @@
 <link rel="stylesheet" href="/december.css">
 <link rel="stylesheet" href="/grid.css">
 <link rel="stylesheet" href="/checkout.css">
+<link rel="stylesheet" href="/system.css?v=flurries1">
 </head>
 <body class="ready landing">
 
 <!-- ═════ BACKGROUND ═════ -->
 <div class="bg-base"></div>
 <canvas class="smoke-canvas" id="smokeCanvas" aria-hidden="true"></canvas>
-<canvas class="snow-canvas" id="snowCanvas" aria-hidden="true"></canvas>
-<canvas class="snowbg" aria-hidden="true"></canvas>
+
+
 <div class="bg-grid"></div>
 <div class="cursor-glow" id="cursorGlow"></div>
 <div class="scroll-progress" id="scrollProgress"></div>
@@ -79,23 +80,26 @@
  
  <div class="intro">
   
-  <h1>SnowClient<br>для Minecraft</h1>
-  <p>Настраивай интерфейс прямо в игре.<br>Для Minecraft 1.21.11 на Fabric.</p>
+  <div class="build-info">Minecraft 1.21.11 <span>Fabric</span></div>
+  <h1>SnowClient</h1>
+  <p>Держи фокус на PvP. Настрой HUD, визуальные эффекты и модули под свой стиль боя.</p>
   <div class="actions"><a href="#pricing" class="btn btn-primary" id="heroBtnPrices">Посмотреть цены</a><a href="#start" class="btn btn-outline">Как начать</a></div>
  </div>
+<img class="idea-art" src="/static/idea-laptop.png" alt="Проект SnowClient в IntelliJ IDEA на ноутбуке" width="1536" height="1024" fetchpriority="high">
 </section>
+<div class="garland" aria-hidden="true"></div>
 <section id="pricing">
   <div class="container">
 
     <div class="section-header reveal">
       <div class="section-eyebrow" data-i18n="eyebrowPricing">Тарифы</div>
       <h2 class="section-title" data-i18n="sectionPricing">Тарифы</h2>
-      <p class="section-subtitle">Один клиент. Выбери срок подписки.</p>
+      <p class="section-subtitle">Все функции доступны на каждом тарифе.</p>
     </div>
 
     <div class="catalog">
       <div class="pricing-grid" id="pricingGrid"></div>
-      <aside class="redeem"><h3>Уже есть ключ?</h3><p>Активируй его в кабинете на своём аккаунте.</p><a href="/cabinet#keys">Перейти в кабинет <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a></aside>
+      <aside class="redeem"><h3>Уже есть ключ?</h3><p>Активируй его в личном кабинете.</p><a href="/cabinet#keys">Перейти в кабинет <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a></aside>
       
     </div>
 
@@ -142,6 +146,7 @@
   </div>
 </section>
 
+<div class="garland" aria-hidden="true"></div>
 <section id="start">
  <h2>Как начать</h2>
  <div class="steps">
@@ -174,6 +179,7 @@
   <details><summary>Как активировать ключ?<svg class="line-icon expand" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#plus"/></svg><svg class="line-icon collapse" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#minus"/></svg></summary><p>Войди в личный кабинет, открой раздел ключей и введи код активации.</p></details>
  </div>
 </section>
+<div class="garland" aria-hidden="true"></div>
 <section class="community">
  <a id="scTelegram" href="https://t.me/Snowdls" target="_blank" rel="noopener"><b>Telegram</b><span>Новости и обновления</span><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a>
  <a id="scDiscord" href="https://discord.gg/7pJcgXMPKj" target="_blank" rel="noopener"><b>Discord</b><span>Общение и поддержка</span><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a>
@@ -362,10 +368,10 @@
 
 <div class="toast" id="toast"><svg class="line-icon success-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#check"/></svg><svg class="line-icon error-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#alert"/></svg><span id="toastMsg"></span></div>
 
-<script src="config.js"></script>
+<script src="config.js?v=flurries1"></script>
 <script src="/payment-brands.js"></script>
 
-<script src="script.js?v=payments2"></script>
+<script src="script.js?v=flurries1"></script>
 <script src="client-auth.js"></script>
 
 
