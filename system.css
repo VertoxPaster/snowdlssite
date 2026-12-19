@@ -18,7 +18,8 @@ html body:is(.account,.landing) {background:#0b0c0e!important}
   .profile-cover {border-radius:16px 16px 0 0!important}
   .account-lines {border-radius:0 0 16px 16px!important}
   .cab-avatar,.cab-avatar-btn,.nav-auth-avatar {border-radius:50%!important}
-  .pay-summary,.steps button {border-radius:0!important}
+  .pay-summary {border-radius:0!important}
+  .steps > * {border-radius:var(--surface-radius)!important}
   :where(.badge,.tag,.chip,.cab-hb,.cab-role,.cab-badge,.cab-purchase-badge,.cab-sub-pill,
     .pay-method-badge,.pay-funpay-badge,.lang-code-badge,.value-badge,.cab-nav-badge,
     .cab-step-num,.pricing-badge,.pill,.account-id #cabRole) {border-radius:var(--badge-radius)!important}
@@ -49,7 +50,7 @@ html body.landing #pricingGrid .edition:hover .plan-action {color:var(--core-gre
 .landing .catalog .redeem h3 {font-size:15px;letter-spacing:-.02em}
 .landing .catalog .redeem p {display:none}
 .landing .catalog .redeem a {font-size:14px}
-.landing .steps button {border-radius:0!important}
+
 body.account .account-payments {display:grid;grid-template-columns:auto 1fr;padding:16px 20px;gap:16px;background:#131416;border:1px solid var(--panel-line)}
 .account-payments .payment-strip {gap:12px}
 @media(min-width:761px) and (max-width:940px){
@@ -80,11 +81,11 @@ body.account .account-payments {display:grid;grid-template-columns:auto 1fr;padd
 @media(max-width:360px){body.account .account-payments .payment-strip {display:grid;grid-template-columns:repeat(5,24px)}}
 /* Winter illustrations */
 body:is(.landing,.account)::after,.doc-page::before {
-  content:"";position:fixed;inset:56px 0 0;z-index:0;pointer-events:none;
-  background:url(/static/flurries.svg) repeat;opacity:.48;
-  animation:flurries 48s linear infinite;
+  content:"";position:fixed;inset:56px 0 0;z-index:2;pointer-events:none;
+  background:url(/static/near-snow.svg) repeat,url(/static/flurries.svg) repeat;opacity:.55;
+  animation:flurries 104s linear infinite;
 }
-@keyframes flurries {to {background-position:0 640px}}
+@keyframes flurries {to {background-position:0 1280px,0 640px}}
 @media(prefers-reduced-motion:reduce){body:is(.landing,.account)::after,.doc-page::before{animation:none}}
 body.landing main,body.account .cab-page,.doc-wrap {position:relative;z-index:1}
 .landing main #hero {grid-template-columns:1fr 1.08fr;min-height:496px;padding:64px 0 48px;gap:32px}
@@ -258,4 +259,109 @@ html body.account .profile-top .profile-cover {
   html body.landing main #hero::before {
     background:linear-gradient(#0b0c0e52,#0b0c0eb8 48%,#0b0c0eef 80%),var(--valley) 35% center/cover;
   }
+}
+
+.landing main #reviews:has(#rdEmpty:not([hidden])) {display:none}
+.landing main #start .steps {gap:20px;margin-top:40px}
+.landing #start .steps > *, .landing main section.community > a {
+  position:relative;
+  background:#131517;
+  border:1px solid #ffffff16;
+  border-radius:16px!important;
+  padding:24px;
+  overflow:visible;
+  text-decoration:none;
+  transition:border-color .25s,box-shadow .25s;
+}
+.landing #start .steps > *:hover,.landing main section.community > a:hover {
+  border-color:#81c7a6;
+  box-shadow:0 0 20px #6dd79a13;
+}
+.landing #start .steps small {position:absolute;right:24px;top:24px;color:#acc9b7}
+.steps .step-art {
+  display:block;
+  width:84px;height:84px;
+  background:url(/static/winter-items.png) left center/300% auto no-repeat;
+
+}
+.steps > :nth-child(2) .step-art {background-position:center}
+.steps > :last-child .step-art {background-position:right center}
+/* The panorama and the light on the foreground objects share one clock. */
+:root { --scene-light:#c5e7ff; --scene-exposure:1; }
+:root[data-scene="dawn"] { --scene-light:#ffc4ce; --scene-exposure:.96; }
+:root[data-scene="evening"] { --scene-light:#ffcb86; --scene-exposure:.94; }
+:root[data-scene="sunset"] { --scene-light:#ff9068; --scene-exposure:.90; }
+:root[data-scene="twilight"] { --scene-light:#ae9aff; --scene-exposure:.86; }
+:root[data-scene="night"] { --scene-light:#77b7ec; --scene-exposure:.80; }
+
+.landing #start .steps > * {isolation:isolate}
+.landing #start .steps > *::after {
+  content:"";
+  position:absolute;
+  pointer-events:none;
+  inset:0 0 auto;
+  height:128px;
+  border-radius:16px 16px 0 0;
+  background:var(--valley) 37% top / 200% auto no-repeat;
+  mask-image:linear-gradient(black,transparent);
+  opacity:.32;
+  z-index:-1;
+}
+.landing #start .steps > :nth-child(2)::after {background-position:54% top}
+.landing #start .steps > :last-child::after {background-position:69% top}
+.steps .step-art {
+  background-color:color-mix(in srgb,var(--scene-light) 55%,white);
+  background-blend-mode:multiply;
+  mask:url(/static/winter-items.png) var(--item-position,left) center / 300% auto no-repeat;
+  filter:brightness(var(--scene-exposure)) saturate(.88);
+}
+.steps > :nth-child(2) .step-art {--item-position:center}
+.steps > :last-child .step-art {--item-position:right}
+.landing #faq h2,.landing #telemetry .z-stats-top {position:relative;overflow:visible}
+.landing #faq h2 {width:fit-content}
+.landing #start .steps > *::before,.landing #faq h2::before,
+.landing main .community > a::before,.landing #telemetry .z-stats-top::before {
+  content:"";position:absolute;pointer-events:none;z-index:2;
+  left:4px;right:4px;top:-12px;height:20px;
+  background:url(/static/snow-ridge.svg) left center/100% 100% no-repeat;
+  background-color:color-mix(in srgb,var(--scene-light) 55%,white);
+  background-blend-mode:multiply;
+  mask:url(/static/snow-ridge.svg) left center/100% 100% no-repeat;
+  filter:brightness(var(--scene-exposure));
+}
+.landing #start .steps > :nth-child(2)::before,.landing main .community > a:last-child::before {transform:scaleX(-1)}
+.landing #start .steps > :last-child::before {left:16%;right:0}
+.landing #telemetry .z-stats-top::before {background-size:50% 100%;mask-size:50% 100%;mask-repeat:repeat-x;background-repeat:repeat-x}
+.landing #faq h2::before {top:-8px;height:16px;left:2%;right:6%}
+.landing #faq > div:first-child::after {
+  content:"";display:block;width:min(100%,360px);aspect-ratio:1.75;
+  margin-top:12px;background:var(--valley) left 75% / 300% auto no-repeat;
+  mask-image:radial-gradient(ellipse 50% 50%,black 24%,transparent 100%);
+  filter:brightness(.83) saturate(.84);pointer-events:none;
+}
+.landing main section.community {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.landing main section.community > a {
+  display:grid;grid-template-columns:48px minmax(0,1fr) 24px;
+  align-items:center;gap:4px 16px;padding:32px 24px;color:white;
+}
+.community a .social-logo {width:44px;height:44px;object-fit:contain;grid-row:1/3}
+.landing main .community a b {font-size:clamp(24px,3vw,36px);letter-spacing:-.05em}
+.landing main .community a span {grid-column:2;grid-row:2;margin:0;line-height:20px}
+.community a > svg {grid-column:3;grid-row:1/3}
+.landing main .community > a::before {mask-image:url(/static/snow-ridge.svg),linear-gradient(90deg,black,transparent 36% 68%,black);mask-composite:intersect}
+.landing .footer-ref {position:relative;isolation:isolate}
+.landing .footer-ref::after {
+  content:"";position:absolute;inset:auto 0 0 auto;z-index:-1;
+  width:min(440px,44vw);height:188px;pointer-events:none;
+  background:var(--valley) 73% 44%/340% auto no-repeat;
+  opacity:.14;mask-image:radial-gradient(ellipse at bottom right,black,transparent 70%);
+}
+@media(max-width:760px){
+  .landing main #start .steps {margin-top:32px;gap:24px}
+  .landing main section.community {grid-template-columns:1fr}
+  .landing main section.community > a {padding:24px 16px;gap:4px 12px;grid-template-columns:36px 1fr 20px}
+  .community a .social-logo {width:36px;height:36px}
+  .landing #faq > div:first-child::after {margin:8px auto 0}
+  .landing #telemetry .z-stats-top::before {background-size:100% 100%;mask-size:100% 100%}
+  .steps .step-art {width:68px;height:68px}
 }
