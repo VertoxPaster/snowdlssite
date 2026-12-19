@@ -106,10 +106,10 @@ body.account #access::before {top:0;right:24px;width:160px;height:30px;backgroun
 
 .landing main #faq {padding-bottom:56px}
 html body.landing #pricingGrid button.edition {--pad:24px;--cover:clamp(128px,14vw,176px);padding:calc(var(--cover) + var(--pad)) var(--pad) var(--pad);min-height:calc(var(--cover) + 216px);overflow:hidden}
-html body.landing #pricingGrid .edition img.plan-cover {position:absolute;inset:0 0 auto;width:100%;height:calc(var(--cover) + 16px);object-fit:cover;pointer-events:none;
+html body.landing #pricingGrid .edition .plan-cover {position:absolute;inset:0 0 auto;width:100%;height:calc(var(--cover) + 16px);object-fit:cover;pointer-events:none;
  --fade:linear-gradient(to bottom,#000 36%,rgba(0,0,0,.92) 52%,rgba(0,0,0,.32) 80%,transparent);
  -webkit-mask-image:var(--fade);mask-image:var(--fade);object-position:50% 46%;transform:none;border-radius:0;filter:saturate(.79);transition:filter .25s}
-html body.landing #pricingGrid .edition:is(:hover,:focus-visible) img.plan-cover {filter:saturate(1)}
+html body.landing #pricingGrid .edition:is(:hover,:focus-visible) .plan-cover {filter:saturate(1)}
 body.account .account-payments .payment-strip {justify-content:end}
 @media(min-width:761px) and (max-width:940px){
  .landing main #hero {min-height:408px;gap:24px}
@@ -163,4 +163,99 @@ body.account .account-payments .payment-strip {justify-content:end}
 .laptop-base .laptop-near::after {content:"";display:block;width:176px;height:12px;background:#a5a6ae;margin:auto;border-radius:0 0 16px 16px}
 @media(min-width:761px){.laptop-view {width:100%}}
 
+/* Shared button states across the landing page, checkout and account. */
+:root {
+  --button-halo: 0 0 0 1px rgb(155 205 158 / 34%), 0 0 12px rgb(133 203 151 / 15%), 0 0 28px rgb(117 200 142 / 13%);
+}
 
+@layer buttonEffects {
+  :is(.landing main .btn-outline, .account .slim, .account .side-support a,
+      .account #cabKeyBtn, #navbar .lang-btn, .modal-close, .cab-nav-btn:not(.active),
+      .doc-tab:not(.active), .pay-plan-tab:not(.active)) {
+    -webkit-backdrop-filter: blur(28px) saturate(125%) !important;
+    backdrop-filter: blur(28px) saturate(125%) !important;
+  }
+
+  .btn-outline::before, .btn-outline::after {
+    content: none !important;
+  }
+
+  :is(.btn-outline, .account .slim, .account .side-support a, .account #cabKeyBtn) {
+    transform: none !important;
+    translate: none !important;
+    transition: box-shadow 240ms ease !important;
+  }
+
+  .btn-outline:not(.cab-logout) {
+    border-color: #414642 !important;
+    color: #eff2ef !important;
+  }
+
+  .landing main .btn-outline {
+    border-color: #39393a !important;
+  }
+
+  #navbar .mast-actions :is(.nav-auth, .nav-buy, #mastName), #mobileAuth {
+    background: #9bcd9e !important;
+    color: #0c1a10 !important;
+    border: 1px solid transparent !important;
+    border-radius: 10px !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    font-weight: 600;
+    transition: box-shadow 240ms ease, background-color 200ms ease !important;
+  }
+
+  #navbar .mast-actions :is(.nav-auth, .nav-buy, #mastName) {
+    height: 32px !important;
+    padding-inline: 16px !important;
+    font-size: 12px;
+  }
+
+  #navAuth :is(.nav-auth-name, .nav-auth-avatar, svg), #mobileAuth span {
+    color: #0c1a10 !important;
+  }
+
+  #navAuth.logged .nav-auth-avatar {
+    background: #0c1a1020 !important;
+  }
+
+  :is(.btn-outline, .account .slim, .account .side-support a, .account #cabKeyBtn,
+      #heroBtnPrices, #navAuth, #mastName, #navbar .nav-buy, #mobileAuth):is(:hover, :focus-visible):not(:disabled) {
+    box-shadow: var(--button-halo) !important;
+  }
+
+  @media (max-width: 760px) {
+    #navbar .mast-actions :is(.nav-auth, .nav-buy, #mastName) {
+      padding-inline: 8px !important;
+    }
+  }
+}
+
+:root { --valley: url('/static/valley-day.jpg'); }
+html body.landing main #hero {position:relative;isolation:isolate}
+html body.landing main #hero::before {
+  content:"" !important;
+  display:block !important;
+  position:absolute;
+  pointer-events:none;
+  inset:0 auto -24px 50%;
+  width:100vw;
+  transform:translateX(-50%);
+  z-index:-1;
+  opacity:1;
+  mask-image:linear-gradient(black 58%,transparent 100%);
+  background:linear-gradient(90deg,#090b0e88,#090b0ed9 26%,#090b0e88 58%,#090b0e55),var(--valley) center/cover;
+}
+html body.landing main #hero p {color:#e2e6e5}
+.plan-cover {background:var(--valley) center 52% / 252% auto no-repeat}
+.plan-cover.cover-fox {background-position:0 66%}
+.plan-cover.cover-gift {background-position:100% 52%}
+html body.account .profile-top .profile-cover {
+  background:linear-gradient(90deg,#101114ed,#10111488),var(--valley) center/cover !important;
+}
+@media(max-width:760px){
+  html body.landing main #hero::before {
+    background:linear-gradient(#0b0c0e52,#0b0c0eb8 48%,#0b0c0eef 80%),var(--valley) 35% center/cover;
+  }
+}

@@ -415,7 +415,7 @@ function buildPricing() {
       <button class="edition" type="button" data-plan="${plan.id}"
         aria-label="${t.btnBuy} — ${dur}, ${price} ${cur}"
         onclick="handleBuy('${plan.id}', '${dur}', '${price} ${cur}')">
-        <img class="plan-cover" src="/static/winter-${winterCover[plan.id]}.jpg" width="1672" height="941" alt="" loading="lazy">
+        <span aria-hidden="true" class="plan-cover cover-${winterCover[plan.id]}"></span>
         <strong>${dur}</strong>
         ${plan.id === 'lifetime' ? `<span class="value-badge">${valueLabel}</span>` : ''}
         <span class="plan-cost">${price} <small>${cur}</small></span>
