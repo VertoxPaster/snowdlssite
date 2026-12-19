@@ -1,4 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1112" height="108" viewBox="0 0 1112 108"><defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="1112" height="108" viewBox="0 0 1112 108"><style>
+ @keyframes twinkle {0%,100% {opacity:.72} 50% {opacity:1}}
+ @media (prefers-reduced-motion:no-preference) {
+   .bulb {animation:twinkle var(--period) ease-in-out infinite;animation-delay:var(--offset)}
+ }
+ </style><defs>
  <radialGradient id="emerald"><stop stop-color="#d2ffdf" stop-opacity=".96"/><stop offset=".21" stop-color="#87dca5" stop-opacity=".44"/><stop offset=".48" stop-color="#65ce91" stop-opacity=".16"/><stop offset="1" stop-color="#65ce91" stop-opacity="0"/></radialGradient>
  <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#65bf87"/><stop offset=".48" stop-color="#c9ffda"/><stop offset="1" stop-color="#78d599"/></linearGradient>
  <g id="peg"><path fill="#44554c" d="M-10-6 0-10 10-6V7L0 11-10 7Z"/><path fill="#829689" d="M-10-6 0-10 10-6 0-2Z"/><path fill="#25392e" d="M0-2 10-6V7L0 11Z"/><path d="M-9-5V6L0 9" stroke="#57695b" fill="none"/><rect x="-3" y="-2" width="6" height="6" rx="1" fill="#26372e"/><path fill="#8dc99d" d="M-2-1h4v4h-4z"/><path fill="#cff5d7" d="M-2-1h3v2h-3z"/></g>
@@ -9,28 +14,28 @@
 <path d="M20 19q148.0 56 296 0" stroke="#182a22" stroke-width="3.28" fill="none"/>
 <path d="M20 18q148.0 56 296 0" stroke="#466253" stroke-width="1.9679999999999997" fill="none"/>
 <path d="M20 17q148.0 56 296 0" stroke="#859687" stroke-width="0.533" fill="none"/>
-<use href="#light" transform="translate(57.00 30.25) scale(0.82)"/>
-<use href="#light" transform="translate(131.00 44.25) scale(0.82)"/>
-<use href="#light" transform="translate(205.00 44.25) scale(0.82)"/>
-<use href="#light" transform="translate(279.00 30.25) scale(0.82)"/>
+<use href="#light" class="bulb" style="--period:4.41s;--offset:-4.22s" transform="translate(57.00 30.25) scale(0.82)"/>
+<use href="#light" class="bulb" style="--period:5.43s;--offset:-2.87s" transform="translate(131.00 44.25) scale(0.82)"/>
+<use href="#light" class="bulb" style="--period:5.29s;--offset:-3.69s" transform="translate(205.00 44.25) scale(0.82)"/>
+<use href="#light" class="bulb" style="--period:3.88s;--offset:-3.85s" transform="translate(279.00 30.25) scale(0.82)"/>
 <use href="#peg" transform="translate(20.00 18.00) scale(0.82)"/>
 <path d="M316 19q240.0 96 480 0" stroke="#182a22" stroke-width="3.28" fill="none"/>
 <path d="M316 18q240.0 96 480 0" stroke="#466253" stroke-width="1.9679999999999997" fill="none"/>
 <path d="M316 17q240.0 96 480 0" stroke="#859687" stroke-width="0.533" fill="none"/>
-<use href="#light" transform="translate(350.29 30.73) scale(0.82)"/>
-<use href="#light" transform="translate(418.86 50.33) scale(0.82)"/>
-<use href="#light" transform="translate(487.43 62.08) scale(0.82)"/>
-<use href="#light" transform="translate(556.00 66.00) scale(0.82)"/>
-<use href="#light" transform="translate(624.57 62.08) scale(0.82)"/>
-<use href="#light" transform="translate(693.14 50.33) scale(0.82)"/>
-<use href="#light" transform="translate(761.71 30.73) scale(0.82)"/>
+<use href="#light" class="bulb" style="--period:4.70s;--offset:-0.39s" transform="translate(350.29 30.73) scale(0.82)"/>
+<use href="#light" class="bulb" style="--period:4.95s;--offset:-1.97s" transform="translate(418.86 50.33) scale(0.82)"/>
+<use href="#light" class="bulb" style="--period:3.47s;--offset:-4.61s" transform="translate(487.43 62.08) scale(0.82)"/>
+<use href="#light" class="bulb" style="--period:3.49s;--offset:-1.81s" transform="translate(556.00 66.00) scale(0.82)"/>
+<use href="#light" class="bulb" style="--period:4.36s;--offset:-0.94s" transform="translate(624.57 62.08) scale(0.82)"/>
+<use href="#light" class="bulb" style="--period:4.36s;--offset:-3.46s" transform="translate(693.14 50.33) scale(0.82)"/>
+<use href="#light" class="bulb" style="--period:4.88s;--offset:-0.81s" transform="translate(761.71 30.73) scale(0.82)"/>
 <use href="#peg" transform="translate(316.00 18.00) scale(0.82)"/>
 <path d="M796 19q148.0 56 296 0" stroke="#182a22" stroke-width="3.28" fill="none"/>
 <path d="M796 18q148.0 56 296 0" stroke="#466253" stroke-width="1.9679999999999997" fill="none"/>
 <path d="M796 17q148.0 56 296 0" stroke="#859687" stroke-width="0.533" fill="none"/>
-<use href="#light" transform="translate(833.00 30.25) scale(0.82)"/>
-<use href="#light" transform="translate(907.00 44.25) scale(0.82)"/>
-<use href="#light" transform="translate(981.00 44.25) scale(0.82)"/>
-<use href="#light" transform="translate(1055.00 30.25) scale(0.82)"/>
+<use href="#light" class="bulb" style="--period:3.95s;--offset:-0.24s" transform="translate(833.00 30.25) scale(0.82)"/>
+<use href="#light" class="bulb" style="--period:5.05s;--offset:-4.51s" transform="translate(907.00 44.25) scale(0.82)"/>
+<use href="#light" class="bulb" style="--period:4.52s;--offset:-1.10s" transform="translate(981.00 44.25) scale(0.82)"/>
+<use href="#light" class="bulb" style="--period:5.11s;--offset:-1.54s" transform="translate(1055.00 30.25) scale(0.82)"/>
 <use href="#peg" transform="translate(796.00 18.00) scale(0.82)"/>
 <use href="#peg" transform="translate(1092.00 18.00) scale(0.82)"/></svg>

@@ -90,19 +90,19 @@ body.landing main,body.account .cab-page,.doc-wrap {position:relative;z-index:1}
 .landing main #hero {grid-template-columns:1fr 1.08fr;min-height:496px;padding:64px 0 48px;gap:32px}
 .idea-art {width:100%;height:auto;display:block;justify-self:center}
 .garland {width:min(1112px,100% - 24px);margin:0 auto;background:center/contain no-repeat;pointer-events:none}
-.garland-hero {background-image:url(/static/garland-2.svg?v=emerald1);aspect-ratio:1112/125}
-.garland-plans {background-image:url(/static/garland-plans.svg?v=emerald1);aspect-ratio:1112/108}
-.garland-social {background-image:url(/static/garland-social.svg?v=emerald1);aspect-ratio:1112/131}
-.garland-end {background-image:url(/static/garland-end.svg?v=emerald1);aspect-ratio:1112/85}
+.garland-hero {background-image:url(/static/garland-2.svg?v=motion1);aspect-ratio:1112/125}
+.garland-plans {background-image:url(/static/garland-plans.svg?v=motion1);aspect-ratio:1112/108}
+.garland-social {background-image:url(/static/garland-social.svg?v=motion1);aspect-ratio:1112/131}
+.garland-end {background-image:url(/static/garland-end.svg?v=motion1);aspect-ratio:1112/85}
 .landing main #pricing {padding-top:48px}
 .landing main #telemetry {padding:64px 0!important}
 .landing main #start {padding-top:24px}
 .landing main .community > a:first-child, .landing .footer-ref .footer-ref-inner {border-top:0}
 .landing main .community {padding-block:32px 48px}
 #navbar::after, body.account #access::before {content:"";position:absolute;pointer-events:none}
-#navbar::after {top:calc(100% - 2px);left:0;width:100%;height:22px;background:url(/static/garland-header.svg) center top repeat-x}
+#navbar::after {top:calc(100% - 2px);left:0;width:100%;height:22px;background:url(/static/garland-header.svg?v=motion1) center top repeat-x}
 body.account #access {position:relative;padding-top:36px}
-body.account #access::before {top:0;right:24px;width:160px;height:30px;background:url(/static/garland-mini.svg) center top/contain no-repeat}
+body.account #access::before {top:0;right:24px;width:160px;height:30px;background:url(/static/garland-mini.svg?v=motion1) center top/contain no-repeat}
 
 .landing main #faq {padding-bottom:56px}
 html body.landing #pricingGrid button.edition {--pad:24px;--cover:clamp(128px,14vw,176px);padding:calc(var(--cover) + var(--pad)) var(--pad) var(--pad);min-height:calc(var(--cover) + 216px);overflow:hidden}
@@ -122,12 +122,12 @@ body.account .account-payments .payment-strip {justify-content:end}
 }
 @media(max-width:760px){
  .landing main #hero {grid-template-columns:1fr;min-height:0;padding:32px 0 40px;gap:24px}
- .idea-art {grid-row:1;width:min(88%,360px)}
+ .laptop-view {grid-row:1;width:min(88%,360px)}
  .garland {width:min(calc(100% - 12px),576px)}
-.garland-hero {background-image:url(/static/garland-1.svg?v=emerald1);aspect-ratio:576/125}
-.garland-plans {background-image:url(/static/garland-plans-sm.svg?v=emerald1);aspect-ratio:576/96}
-.garland-social {background-image:url(/static/garland-social-sm.svg?v=emerald1);aspect-ratio:576/107}
-.garland-end {background-image:url(/static/garland-end-sm.svg?v=emerald1);aspect-ratio:576/83}
+.garland-hero {background-image:url(/static/garland-1.svg?v=motion1);aspect-ratio:576/125}
+.garland-plans {background-image:url(/static/garland-plans-sm.svg?v=motion1);aspect-ratio:576/96}
+.garland-social {background-image:url(/static/garland-social-sm.svg?v=motion1);aspect-ratio:576/107}
+.garland-end {background-image:url(/static/garland-end-sm.svg?v=motion1);aspect-ratio:576/83}
  .landing main #pricing,.landing main #start,.landing main .community {padding-top:32px}
  .landing main #telemetry {padding:40px 0!important}
  .landing main #start,.landing main .community {padding-top:16px}
@@ -136,4 +136,34 @@ body.account .account-payments .payment-strip {justify-content:end}
  html body.landing #pricingGrid button.edition {--pad:20px;--cover:clamp(136px,42vw,224px);min-height:0}
  body.account .account-payments {flex-direction:column;justify-content:center}
 }
+
+
+/* Scene coordinates match the 1536 × 1024 source photograph. */
+.laptop-view {aspect-ratio:3/2;position:relative;justify-self:center;min-width:0}
+.laptop-view[role] {cursor:grab;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.laptop-view[role]:active {cursor:grabbing}
+.laptop-view:focus-visible {outline:2px solid var(--sage);outline-offset:4px;border-radius:16px}
+.laptop-model,.laptop-model * {position:absolute;pointer-events:none}
+.laptop-model,.laptop-part {transform-style:preserve-3d}
+.laptop-model {width:1536px;height:1024px;left:50%;top:50%;margin:-500px 0 0 -768px;transform:scale3d(var(--scale),var(--scale),var(--scale)) rotateX(-16deg) rotateY(var(--turn))}
+.laptop-part {left:188px;width:1160px;height:var(--h);transform-origin:bottom center}
+.laptop-lid {--h:728px;--depth:18px;top:124px;transform:translateZ(-380px) rotateX(5deg)}
+.laptop-base {--h:760px;--depth:32px;top:852px;transform-origin:top center;transform:translateZ(-380px) rotateX(90deg)}
+.laptop-part > span {backface-visibility:hidden;display:block}
+.laptop-face,.laptop-back {inset:0;overflow:hidden;background:#272932;border:2px solid #83848b;border-radius:20px}
+.laptop-view .laptop-face img {width:1536px;height:1024px;max-width:none;transform-origin:0 0;left:0;top:0}
+/* Project each quadrilateral in the photo onto its own rectangular surface. */
+.laptop-lid img {transform:matrix3d(.96966536,.0223701,0,-.0000291297,-.02934338,.99202809,0,-.0000080689,0,0,1,0,-62.08926,-33.19896,0,1)}
+.laptop-base img {transform:matrix3d(1.62646256,.2645097,0,-.0000094405,-.98971977,6.05727213,0,.0009304962,0,0,1,0,609.69506,-4620.48189,0,1)}
+.laptop-back {transform:translateZ(calc(-1 * var(--depth))) rotateY(180deg);background:linear-gradient(125deg,#595b65,#30323b 60%,#41434b);display:grid!important;place-items:center;color:#bec2c9;font:700 56px Arial;letter-spacing:-3px}
+.laptop-edge {background:linear-gradient(#8b8d95,#41424a 28%,#2c2d35 88%,#17181c)}
+.laptop-left,.laptop-right {height:100%;width:var(--depth);top:0}
+.laptop-left {left:0;transform-origin:left;transform:translateZ(calc(-1 * var(--depth))) rotateY(-90deg)}
+.laptop-right {left:100%;transform-origin:left;transform:rotateY(90deg)}
+.laptop-near,.laptop-far {width:100%;height:var(--depth);transform-origin:top}
+.laptop-near {top:100%;transform:rotateX(-90deg)}
+.laptop-far {top:0;transform:translateZ(calc(-1 * var(--depth))) rotateX(90deg)}
+.laptop-base .laptop-near::after {content:"";display:block;width:176px;height:12px;background:#a5a6ae;margin:auto;border-radius:0 0 16px 16px}
+@media(min-width:761px){.laptop-view {width:100%}}
+
 
