@@ -432,6 +432,7 @@ def user_json(u):
     hwid_val = (u.get("hwid") or "").strip()
     return {
         "id": u["id"],
+        "uid": u["id"],
         "username": u["username"],
         "display_name": name,
         "displayName": name,

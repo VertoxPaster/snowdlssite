@@ -1,0 +1,59 @@
+﻿:root {
+  --bg:#0b0c0c; --text:#f2f4f2; --primary:#91b99b; --primary-light:#b3d3b9;
+  --sage:#91b99b; --line:#303332; --surface:#171918; --mut:#a4aaa6;
+}
+html body,body .bg-base {background:#0b0c0c!important;color:var(--text)}
+body :is(.snowbg,.bg-grid,.cursor-glow,.smoke-canvas,.snow-canvas,.cab-snow,#snow,.bg>i) {display:none!important}
+html body :is(button,input:not([type=checkbox],[type=radio]),select,textarea,.btn,.nav-pill,.nav-auth,.lang-dropdown,.mobile-menu,.glass,.modal,.ap-wrap,.pricing-card,.rd-glass,.rd-gallery img,.cab-shell,.cab-nav-btn,.cab-side-link,.doc-side,.doc-main,.card,.panel,.box,.pay-summary,.pay-info-box,.auth-tabs,.hero-fabric,.cab-role,.cab-sub-pill,.toast) {
+  border-radius:12px!important
+}
+body :is(.nav-pill,.mobile-menu,.lang-dropdown,.modal.glass,.ap-wrap) {
+  background:#131514f7!important;border:1px solid var(--line)!important;box-shadow:0 12px 36px #0003!important
+}
+body .top-bg {background:#0b0c0c}
+body .top-bg:before {
+  background:linear-gradient(#0b0c0c55,#0b0c0c 96%),url(static/hero-bg.jpg) center top/cover;
+  filter:grayscale(1);opacity:.52
+}
+.hero.hero-zenith {
+  min-height:clamp(540px,72vh,820px);display:grid;place-items:center;
+  background:radial-gradient(ellipse at 50% 46%,#779d8024,transparent 64%);
+  padding:136px 20px 76px
+}
+body #heroTitle {font-size:clamp(3rem,10vw,8rem)!important;letter-spacing:-.065em!important;text-shadow:none}
+body .hero-fabric {
+  display:flex;align-items:center;gap:10px;padding:9px 14px;background:#1a241e;
+  color:#b3d3b9;border:1px solid #394d40;font-size:12px;letter-spacing:.1em
+}
+.hero-fabric:before {content:"";width:7px;height:7px;border-radius:50%;background:var(--sage)}
+html body :is(.btn.btn-primary,.nav-buy,.pay-btn-continue,.rd-bar i,.scroll-progress) {
+  background:var(--sage)!important;color:#0c1a10!important;border-color:transparent!important;box-shadow:none!important
+}
+html body :is(.btn.btn-primary,.nav-buy,.pay-btn-continue):hover {background:#aeceb4!important}
+html body .btn.btn-outline {background:#202321!important;color:#eff2ef!important;border:1px solid #414642!important}
+body :is(.btn,.nav-auth,.cab-nav-btn):focus-visible {outline:2px solid var(--sage);outline-offset:3px}
+html body :is(.glass,.pricing-card,.rd-glass,.doc-side,.doc-main,.card,.panel) {
+  background:var(--surface)!important;border:1px solid var(--line)!important;box-shadow:none!important
+}
+body .cab-shell {background:#101211!important;border-color:var(--line)!important}
+body .cab-sidebar {background:#141615!important;border-color:var(--line)!important}
+html body :is(.cab-nav-btn.active,.doc-side a.active,.z-stat-ico,.cab-role) {
+  color:#b1d3b8!important;background:#24332a!important;box-shadow:none!important
+}
+html body :is(.section-eyebrow,.showcase-eyebrow,.footer-links a:hover,.nav-center a:hover,.rd-empty a) {color:var(--sage)!important}
+html body :is(.pricing-card.popular,.pricing-card:hover,.z-stat-card:hover,.btn.btn-outline:hover) {border-color:#799b82!important}
+body :is(.showcase-dragon,.pricing-tree,.rd-gallery img) {filter:grayscale(1);transition:filter .3s}
+body .rd-gallery img:hover {filter:none;transform:none}
+.account-id {display:flex;align-items:center;gap:10px;margin-top:14px;color:#abb3ad;font:600 12px/1.5 Inter,sans-serif;letter-spacing:.08em}
+#cabUid {color:#b3d3b9;font:600 14px/1.5 monospace;user-select:all}
+@media(max-width:600px){
+  .hero.hero-zenith {min-height:500px;padding:120px 16px 58px}
+  .hero-z-container,.hero-z-cta-two {width:100%;min-width:0}
+  .hero-z-cta-two {flex-direction:column;gap:12px}
+  .hero-z-cta-two .btn {width:min(100%,310px);min-height:50px}
+  .rd-gallery {grid-template-columns:1fr}
+}
+@media(max-width:600px){
+  body .nav-pill .nav-brand {font-size:clamp(1rem,5vw,1.45rem);margin-left:2px}
+  body .nav-pill {padding-inline:12px!important}
+}

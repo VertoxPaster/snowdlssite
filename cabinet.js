@@ -143,6 +143,7 @@ function renderProfile() {
   if (rm) rm.hidden = !u.avatar;
 
   document.getElementById('cabName').textContent = displayName;
+  document.getElementById('cabUid').textContent = u.uid ?? u.id ?? '?';
 
   const metaParts = [];
   if (displayName.toLowerCase() !== uname.toLowerCase()) metaParts.push('@' + uname);
