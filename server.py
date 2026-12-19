@@ -1123,6 +1123,7 @@ def launcher_auth(h, body, user):
     return h.json_out({
         "status": "ok",
         "username": u["username"],
+        "uid": u["id"],
         "role": u["role"],
         "avatar": launcher_avatar(u),
         "remember_token": remember_token,
@@ -1208,6 +1209,7 @@ def launcher_web_session(h, body, user):
     return h.json_out({
         "status": "ok",
         "username": u["username"],
+        "uid": u["id"],
         "role": u["role"],
         "avatar": launcher_avatar(u),
         "remember_token": remember_token,
