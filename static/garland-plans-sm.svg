@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="576" height="96" viewBox="0 0 576 96"><defs>
+ <radialGradient id="emerald"><stop stop-color="#d2ffdf" stop-opacity=".96"/><stop offset=".21" stop-color="#87dca5" stop-opacity=".44"/><stop offset=".48" stop-color="#65ce91" stop-opacity=".16"/><stop offset="1" stop-color="#65ce91" stop-opacity="0"/></radialGradient>
+ <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#65bf87"/><stop offset=".48" stop-color="#c9ffda"/><stop offset="1" stop-color="#78d599"/></linearGradient>
+ <g id="peg"><path fill="#44554c" d="M-10-6 0-10 10-6V7L0 11-10 7Z"/><path fill="#829689" d="M-10-6 0-10 10-6 0-2Z"/><path fill="#25392e" d="M0-2 10-6V7L0 11Z"/><path d="M-9-5V6L0 9" stroke="#57695b" fill="none"/><rect x="-3" y="-2" width="6" height="6" rx="1" fill="#26372e"/><path fill="#8dc99d" d="M-2-1h4v4h-4z"/><path fill="#cff5d7" d="M-2-1h3v2h-3z"/></g>
+ <g id="light"><circle cy="17" r="32" fill="url(#emerald)"/><path stroke="#334c3d" stroke-width="2.5" d="M0 0V10"/><rect x="-3" y="-2" width="6" height="4" rx="1" fill="#547260"/>
+ <path fill="#2d4736" d="M-4 5h8v4h3v13l-7 3-7-3V9h3Z"/><path fill="#78b18a" d="M-6 10h12v11l-6 3-6-3Z"/><rect x="-5.5" y="11" width="11" height="10" rx="1" fill="url(#glass)"/>
+ <path fill="#effff0" d="M-2 13h4v6h-4Z"/><path stroke="#8aba91" d="M-4 7h8M-5 22l5 2 5-2"/><circle cy="17" r="18" fill="url(#emerald)" opacity=".42"/></g>
+ </defs>
+<path d="M20 19q134.0 64 268 0" stroke="#182a22" stroke-width="3.6" fill="none"/>
+<path d="M20 18q134.0 64 268 0" stroke="#466253" stroke-width="2.16" fill="none"/>
+<path d="M20 17q134.0 64 268 0" stroke="#859687" stroke-width="0.5850000000000001" fill="none"/>
+<use href="#light" transform="translate(53.50 32.00) scale(0.9)"/>
+<use href="#light" transform="translate(120.50 48.00) scale(0.9)"/>
+<use href="#light" transform="translate(187.50 48.00) scale(0.9)"/>
+<use href="#light" transform="translate(254.50 32.00) scale(0.9)"/>
+<use href="#peg" transform="translate(20.00 18.00) scale(0.9)"/>
+<path d="M288 19q134.0 64 268 0" stroke="#182a22" stroke-width="3.6" fill="none"/>
+<path d="M288 18q134.0 64 268 0" stroke="#466253" stroke-width="2.16" fill="none"/>
+<path d="M288 17q134.0 64 268 0" stroke="#859687" stroke-width="0.5850000000000001" fill="none"/>
+<use href="#light" transform="translate(321.50 32.00) scale(0.9)"/>
+<use href="#light" transform="translate(388.50 48.00) scale(0.9)"/>
+<use href="#light" transform="translate(455.50 48.00) scale(0.9)"/>
+<use href="#light" transform="translate(522.50 32.00) scale(0.9)"/>
+<use href="#peg" transform="translate(288.00 18.00) scale(0.9)"/>
+<use href="#peg" transform="translate(556.00 18.00) scale(0.9)"/></svg>

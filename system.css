@@ -89,13 +89,26 @@ body:is(.landing,.account)::after,.doc-page::before {
 body.landing main,body.account .cab-page,.doc-wrap {position:relative;z-index:1}
 .landing main #hero {grid-template-columns:1fr 1.08fr;min-height:496px;padding:64px 0 48px;gap:32px}
 .idea-art {width:100%;height:auto;display:block;justify-self:center}
-.garland {width:min(1112px,100% - 24px);margin:0 auto;aspect-ratio:1112/124;background:url(/static/garland-2.svg) center/contain no-repeat;pointer-events:none}
+.garland {width:min(1112px,100% - 24px);margin:0 auto;background:center/contain no-repeat;pointer-events:none}
+.garland-hero {background-image:url(/static/garland-2.svg?v=emerald1);aspect-ratio:1112/125}
+.garland-plans {background-image:url(/static/garland-plans.svg?v=emerald1);aspect-ratio:1112/108}
+.garland-social {background-image:url(/static/garland-social.svg?v=emerald1);aspect-ratio:1112/131}
+.garland-end {background-image:url(/static/garland-end.svg?v=emerald1);aspect-ratio:1112/85}
 .landing main #pricing {padding-top:48px}
-.landing main #telemetry {padding-bottom:48px!important}
-.landing main #start,.landing main .community {padding-top:56px}
+.landing main #telemetry {padding:64px 0!important}
+.landing main #start {padding-top:24px}
+.landing main .community > a:first-child, .landing .footer-ref .footer-ref-inner {border-top:0}
+.landing main .community {padding-block:32px 48px}
+#navbar::after, body.account #access::before {content:"";position:absolute;pointer-events:none}
+#navbar::after {top:calc(100% - 2px);left:0;width:100%;height:22px;background:url(/static/garland-header.svg) center top repeat-x}
+body.account #access {position:relative;padding-top:36px}
+body.account #access::before {top:0;right:24px;width:160px;height:30px;background:url(/static/garland-mini.svg) center top/contain no-repeat}
+
 .landing main #faq {padding-bottom:56px}
 html body.landing #pricingGrid button.edition {--pad:24px;--cover:clamp(128px,14vw,176px);padding:calc(var(--cover) + var(--pad)) var(--pad) var(--pad);min-height:calc(var(--cover) + 216px);overflow:hidden}
-html body.landing #pricingGrid .edition img.plan-cover {position:absolute;inset:0 0 auto;width:100%;height:var(--cover);object-fit:cover;object-position:50% 46%;transform:none;border-radius:0;filter:saturate(.79);transition:filter .25s}
+html body.landing #pricingGrid .edition img.plan-cover {position:absolute;inset:0 0 auto;width:100%;height:calc(var(--cover) + 16px);object-fit:cover;pointer-events:none;
+ --fade:linear-gradient(to bottom,#000 36%,rgba(0,0,0,.92) 52%,rgba(0,0,0,.32) 80%,transparent);
+ -webkit-mask-image:var(--fade);mask-image:var(--fade);object-position:50% 46%;transform:none;border-radius:0;filter:saturate(.79);transition:filter .25s}
 html body.landing #pricingGrid .edition:is(:hover,:focus-visible) img.plan-cover {filter:saturate(1)}
 body.account .account-payments .payment-strip {justify-content:end}
 @media(min-width:761px) and (max-width:940px){
@@ -110,9 +123,16 @@ body.account .account-payments .payment-strip {justify-content:end}
 @media(max-width:760px){
  .landing main #hero {grid-template-columns:1fr;min-height:0;padding:32px 0 40px;gap:24px}
  .idea-art {grid-row:1;width:min(88%,360px)}
- .garland {background-image:url(/static/garland-1.svg);aspect-ratio:576/124;width:min(calc(100% - 12px),576px)}
+ .garland {width:min(calc(100% - 12px),576px)}
+.garland-hero {background-image:url(/static/garland-1.svg?v=emerald1);aspect-ratio:576/125}
+.garland-plans {background-image:url(/static/garland-plans-sm.svg?v=emerald1);aspect-ratio:576/96}
+.garland-social {background-image:url(/static/garland-social-sm.svg?v=emerald1);aspect-ratio:576/107}
+.garland-end {background-image:url(/static/garland-end-sm.svg?v=emerald1);aspect-ratio:576/83}
  .landing main #pricing,.landing main #start,.landing main .community {padding-top:32px}
- .landing main #telemetry,.landing main #faq {padding-bottom:32px!important}
+ .landing main #telemetry {padding:40px 0!important}
+ .landing main #start,.landing main .community {padding-top:16px}
+ .landing main .community,.landing main #faq {padding-bottom:32px!important}
+ body.account #access::before {right:16px}
  html body.landing #pricingGrid button.edition {--pad:20px;--cover:clamp(136px,42vw,224px);min-height:0}
  body.account .account-payments {flex-direction:column;justify-content:center}
 }
