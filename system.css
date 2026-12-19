@@ -319,6 +319,7 @@ html body.account .profile-top .profile-cover {
 .steps > :last-child .step-art {--item-position:right}
 .landing #faq h2,.landing #telemetry .z-stats-top {position:relative;overflow:visible}
 .landing #faq h2 {width:fit-content}
+body.account :is(.profile-cover,#access,.orders)::after,
 .landing #start .steps > *::before,.landing #faq h2::before,
 .landing main .community > a::before,.landing #telemetry .z-stats-top::before {
   content:"";position:absolute;pointer-events:none;z-index:2;
@@ -364,4 +365,43 @@ html body.account .profile-top .profile-cover {
   .landing #faq > div:first-child::after {margin:8px auto 0}
   .landing #telemetry .z-stats-top::before {background-size:100% 100%;mask-size:100% 100%}
   .steps .step-art {width:68px;height:68px}
+}
+/* Winter account */
+body.account :is(.profile-cover, .orders) {
+  position:relative;
+  overflow:visible;
+}
+body.account :is(.profile-cover, #access, .orders)::after {
+  top:-8px;
+  height:12px;
+  opacity:.86;
+}
+body.account .orders::after {transform:scaleX(-1)}
+body.account #access.subscribed {
+  background:
+    linear-gradient(90deg,#131416 36%,rgba(19,20,22,.95) 48%,rgba(19,20,22,.28) 81%,rgba(19,20,22,.48)),
+    var(--valley) right 54% / auto 154% no-repeat #131416 !important;
+}
+body.account #access.subscribed p {color:#ced3d0}
+@media(max-width:600px) {
+  body.account #access.subscribed {
+    background:
+      linear-gradient(90deg,#131416 24%,rgba(19,20,22,.90) 55%,rgba(19,20,22,.5)),
+      var(--valley) right 52% / auto 116% no-repeat #131416 !important;
+  }
+}
+@layer buttonEffects {
+  body.account :is(#access.subscribed .with.slim, #btnDownloadClient) {
+    background:#9bcd9e !important;
+    color:#0c1a10 !important;
+    border-color:transparent !important;
+    backdrop-filter:none !important;
+    -webkit-backdrop-filter:none !important;
+    font-weight:600;
+    transition:background-color .2s,box-shadow .24s !important;
+  }
+  body.account :is(#access.subscribed .with.slim, #btnDownloadClient):is(:hover,:focus-visible):enabled {
+    background:#aed6b4 !important;
+    box-shadow:var(--button-halo) !important;
+  }
 }
