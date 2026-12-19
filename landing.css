@@ -1,0 +1,127 @@
+body.landing {--width:1100px;background:#0a0c0d!important}
+.landing .bg-base {background:transparent!important}
+.landing canvas.snowbg {display:block!important;opacity:.5}
+.landing #navbar {padding:0 16px;top:0;background:linear-gradient(#090b0cf7,transparent)}
+.landing #navbar .nav-pill {display:flex;align-items:center;justify-content:space-between;width:100%;max-width:var(--width);margin:auto;height:72px;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+.landing #navbar.scrolled {background:#0b0d0ef5}
+.landing #navbar .nav-brand {position:static;transform:none;order:-1;font:800 21px Inter,sans-serif;letter-spacing:-.05em;margin-left:0}
+.landing .nav-brand:before {content:'❄';color:var(--sage);margin-right:8px}
+.landing .nav-center a {font-weight:500;transition:color .25s}
+.landing main {position:relative;z-index:1;overflow:clip}
+.landing main section {width:min(calc(100% - 40px),var(--width));margin:0 auto;padding:76px 0;scroll-margin-top:54px}
+.landing main .container {width:100%;padding:0}
+.landing #hero,.landing .outro {display:grid;place-content:center;text-align:center;isolation:isolate;position:relative}
+.landing #hero {width:100%;min-height:clamp(650px,86svh,940px);padding:115px 18px 60px}
+
+
+
+.intro small,.steps small {font:600 12px Inter,sans-serif;letter-spacing:.14em;color:var(--primary-light)}
+.landing #hero h1 {font:800 clamp(42px,6.35vw,94px)/.99 Inter,sans-serif;letter-spacing:-.067em;color:white;margin:24px auto;text-shadow:0 6px 40px #0009}
+.intro em {font-style:normal;color:#c1dcc7}
+.landing main p {color:#b4bab7;line-height:1.55;font-size:16px}
+.actions {display:flex;justify-content:center;gap:12px;margin-top:34px}
+.landing main .btn {min-width:176px;padding:15px 22px;font-size:14px;transition:transform .23s,background .23s!important}
+.landing main .btn:hover {transform:translateY(-3px)}
+.landing main h2 {font:750 clamp(36px,5vw,66px)/1.04 Inter,sans-serif!important;letter-spacing:-.06em!important;margin:0;color:#fafafa!important}
+.landing .section-header {text-align:left;margin:0 0 42px;max-width:none}
+.landing .section-subtitle {margin:14px 0 0;max-width:none}
+.landing :is(.section-eyebrow,.pricing-tree,#telemetry .section-header) {display:none}
+.landing #pricing .pricing-layout {display:block;margin:0}
+.landing #pricingGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;max-width:none;width:100%}
+.landing #pricingGrid .pricing-card {padding:0 24px 24px;overflow:hidden;text-align:left;background:#151819!important;transition:transform .3s,border-color .3s}
+.landing #pricingGrid .pricing-card:before {content:'';position:static;display:block;width:auto;height:168px;margin:0 -24px 12px;background:linear-gradient(transparent 45%,#151819),url(static/winter-fox.jpg) center/cover;filter:saturate(.87);opacity:1;transform:none;transition:filter .35s}
+
+
+.landing #pricingGrid .pricing-card:hover:before {filter:saturate(1)}
+.landing #pricingGrid .pricing-card:hover {transform:translateY(-6px)}
+.landing #pricingGrid .pricing-badge {top:14px;right:14px;left:auto;transform:none;background:var(--sage);color:#101712;border-radius:12px}
+.landing #telemetry {padding-bottom:30px}
+.landing #telemetry .z-stats-top {margin:0;max-width:none}
+.landing #telemetry .z-stat-card {background:transparent!important;border-width:1px 0!important;border-radius:0!important}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:7%;align-items:end}
+.viewer {margin-top:42px;position:relative;border-radius:12px;overflow:hidden;background:#151718}
+.viewer img {width:100%;aspect-ratio:16/9;object-fit:contain;display:block}
+.switches {display:flex;gap:6px;position:absolute;bottom:14px;left:50%;transform:translateX(-50%)}
+.switches button {width:46px;height:40px;background:#101212e8;color:white;border:1px solid #ffffff36;cursor:pointer}
+.switches button:is(:hover,[aria-pressed=true]) {background:var(--sage);color:black}
+.steps {display:grid;grid-template-columns:repeat(3,1fr);margin-top:50px}
+.steps>* {background:none;border:0;border-left:1px solid var(--line);padding:16px 24px;text-align:left;font:14px/1.6 Inter,sans-serif;color:#a6abaa;cursor:pointer;transition:background .25s}
+.steps strong {display:block;font-size:21px;color:white;margin:14px 0 4px}
+.steps>*:hover {background:#91b99b10;border-color:var(--sage)}
+#faq {align-items:start;grid-template-columns:1fr 1.65fr}
+#faq .btn,.outro .btn {margin:28px auto 0}
+#faq details,.community a {border-top:1px solid var(--line);padding:24px 0}
+#faq summary {display:flex;justify-content:space-between;cursor:pointer;font-size:19px;font-weight:600;list-style:none}
+#faq summary:after {content:'+';color:var(--sage)}
+#faq details[open] summary:after {content:'−'}
+#faq p {margin-top:16px}
+.community a {display:grid;grid-template-columns:1fr 30% auto;align-items:center;font-size:26px;color:white;transition:color .25s,padding .25s}
+.community a b {font-size:clamp(42px,7vw,100px);letter-spacing:-.065em;line-height:1.1}
+.community span {font-size:14px;color:#afb5b1}
+.community a:hover {padding-left:12px}
+.landing :is(.community a,summary,.footer-links a,.nav-brand):hover,.steps>*:hover strong {color:var(--sage)!important}
+.landing .outro {overflow:hidden;min-height:360px;border-radius:12px;margin:48px auto 72px;background:#121514}
+
+.landing .footer-ref-inner {max-width:var(--width);border-top:1px solid var(--line);padding-top:36px}
+.landing .footer-big {font-size:30px}
+@media(max-width:980px){
+ .landing #navbar .nav-center {display:none}
+ .landing #navbar .hamburger {display:flex}
+ .landing #pricingGrid {grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr))}
+}
+@media(max-width:680px){
+ .landing main section {padding:44px 0}
+ .landing #hero {min-height:610px}
+
+ .actions {flex-direction:column;align-items:center}
+ .actions .btn {width:220px}
+ .pair,#faq,.steps {grid-template-columns:1fr;gap:24px}
+ .community a {grid-template-columns:1fr auto}
+ .community span {grid-row:2;margin-top:8px}
+ .landing #navbar .nav-brand {font-size:17px}
+ .landing #navbar .nav-right {gap:4px}
+ .switches {position:static;transform:none;justify-content:center;padding:10px}
+}
+@media(prefers-reduced-motion:reduce){
+ .landing main * {transition:none!important;animation:none!important}
+ .landing canvas.snowbg {display:none!important}
+}
+
+.landing main:before {
+ content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+ background:radial-gradient(circle at 16% 28%,#fff6 .8px,transparent 1.3px) 0 0/193px 241px,
+ radial-gradient(circle at 82% 60%,#fff4 .65px,transparent 1px) 0 0/131px 117px,
+ radial-gradient(circle at 58% 17%,#fff5 1px,transparent 1.5px) 0 0/303px 263px;
+}
+
+.landing .intro p {color:#dae0dc}
+.landing #navbar .nav-auth:hover,.landing .mobile-menu a:hover {color:var(--sage)!important;border-color:var(--sage)!important}
+.landing #navbar.nav-hide {transform:none; background:#0b0d0ef5} .landing #pricingGrid .pricing-badge {background:#9abd9f!important;color:#101812!important;box-shadow:none!important}
+
+/* Winter edition */
+body.landing {--sage:#a1dbbe;--primary-light:#b3e4cc;--line:#253337;background:#090f12!important}
+.landing #hero {
+ display:flex;align-items:center;text-align:left;padding:110px max(5%, (100% - 1100px)/2) 60px;
+ min-height:clamp(620px,54vw,970px);
+ background:linear-gradient(0deg,#090f12,transparent 23%),linear-gradient(90deg,#041017eb,transparent 74%),url(static/winter-hero.jpg) center 42%/cover
+}
+.landing #hero h1 {font-size:clamp(42px,5.6vw,88px)!important}
+.landing #hero em {color:#b4eacf}
+.landing #hero .intro small {color:#ffda9d;font-size:11px}
+.landing .intro p {max-width:390px}
+.landing .actions {justify-content:start}
+.landing #pricingGrid .pricing-card:nth-child(2):before {background-image:linear-gradient(transparent 60%,#151819),url(static/winter-gift.jpg)}
+.landing #pricingGrid .pricing-card:nth-child(3):before {background-image:linear-gradient(transparent 60%,#151819),url(static/winter-village.jpg)}
+.landing #pricingGrid .pricing-card:before {height:auto;aspect-ratio:1.75;flex-shrink:0}
+.landing #pricingGrid .pricing-card:hover {box-shadow:0 12px 48px #6fe8bd15!important}
+.landing .outro {background:linear-gradient(#04131770,#041317bd),url(static/winter-village.jpg) center 60%/cover}
+.landing main:before {z-index:2;opacity:.65}
+@media (max-width:760px){
+ .landing #hero {align-items:end;justify-content:center;text-align:center;padding:clamp(315px,68vw,460px) 15px 25px;min-height:0;
+ background:linear-gradient(0deg,#090f12 0%,#090f12 34%,transparent 65%),url(static/winter-hero.jpg) 78% top/auto 68% no-repeat}
+ .landing #hero .intro small {font-size:10px}
+ .landing #hero h1 {margin:16px auto}
+ .landing .actions {justify-content:center;margin-top:22px}
+ .landing .intro p {margin:auto}
+}
+@media(min-width:761px){.landing #hero {justify-content:flex-start}.landing #hero .intro {margin:0}}

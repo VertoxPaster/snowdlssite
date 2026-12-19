@@ -11,8 +11,9 @@
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="redesign.css" />
 <link rel="stylesheet" href="/matte.css">
+<link rel="stylesheet" href="/landing.css?v=winter">
 </head>
-<body class="ready">
+<body class="ready landing">
 
 <!-- ═════ BACKGROUND ═════ -->
 <div class="bg-base"></div>
@@ -30,7 +31,7 @@
     <ul class="nav-center" id="navCenter">
       <li><a href="#pricing"  data-i18n="nav3">Тарифы</a></li>
       <li><a href="/documents" data-i18n="nav1">Документы</a></li>
-    </ul>
+    <li><a href="#gallery">Интерфейс</a></li><li><a href="#start">Как начать</a></li><li><a href="#faq">FAQ</a></li></ul>
 
     <a class="nav-brand" href="#hero" onclick="scrollTo({top:0,behavior:'smooth'});return false;">SnowClient</a>
 
@@ -67,37 +68,38 @@
 <div class="mobile-menu" id="mobileMenu">
   <a href="#pricing"  onclick="closeMobileMenu()" data-mob-i18n="nav3">Тарифы</a>
   <a href="/documents" onclick="closeMobileMenu()" data-mob-i18n="nav1">Документы</a>
-  <button class="mobile-auth" id="mobileAuth" type="button" onclick="closeMobileMenu(); onAuthClick()">
+<a href="#gallery" onclick="closeMobileMenu()">Интерфейс</a><a href="#start" onclick="closeMobileMenu()">Как начать</a><a href="#faq" onclick="closeMobileMenu()">FAQ</a>  <button class="mobile-auth" id="mobileAuth" type="button" onclick="closeMobileMenu(); onAuthClick()">
     <span id="mobileAuthLabel" data-i18n="navLogin">Войти</span>
   </button>
 </div>
 
-<!-- ═════ HERO (ZENITH CENTERED STYLE) ═════ -->
-<!-- ФОН: hero-bg.jpg (картинка до первого разделителя) -->
-<div class="top-bg">
-<section id="hero" style="padding:0;">
-  <div class="hero hero-zenith">
-    <div class="hero-z-container">
 
-      <div class="hero-fabric anim-up">Fabric 1.21.11</div>
-
-      <h1 id="heroTitle" class="hero-z-h1" aria-label="SnowClient">
-        <span class="hero-title-line hero-title-static" data-split="SnowClient">SnowClient</span>
-      </h1>
-
-      <p class="hero-tagline anim-up-3" id="heroTagline" style="display:none;"></p>
-
-      <div class="hero-z-cta-row hero-z-cta-two anim-up-4">
-        <a href="#pricing" class="btn btn-primary magnetic hero-z-btn" id="heroBtnPrices">Посмотреть цены</a>
-        <button type="button" class="btn btn-outline magnetic hero-z-btn hero-z-btn-ghost" id="heroBtnRegister" onclick="heroRegister()">Создать аккаунт</button>
-      </div>
-
-    </div>
-  </div>
+<main>
+<section id="hero">
+ 
+ <div class="intro">
+  <small>❄ &nbsp; ЗИМНИЙ СЕЗОН &nbsp; / &nbsp; FABRIC 1.21.11</small>
+  <h1>Minecraft<br><em>в твоём стиле.</em></h1>
+  <p>Настрой интерфейс и переключай модули прямо в игре.</p>
+  <div class="actions"><a href="#pricing" class="btn btn-primary" id="heroBtnPrices">Посмотреть цены</a><a href="#start" class="btn btn-outline">Как начать</a></div>
+ </div>
 </section>
+<section id="pricing">
+  <div class="container">
 
-<!-- ═════ NETWORK ACTIVITY (ZENITH TELEMETRY BLOCK) ═════ -->
-<section id="telemetry" style="padding-top: 20px;">
+    <div class="section-header reveal">
+      <div class="section-eyebrow" data-i18n="eyebrowPricing">Тарифы</div>
+      <h2 class="section-title" data-i18n="sectionPricing">Тарифы</h2>
+      <p class="section-subtitle" data-i18n="pricingSubtitle">Выбери подходящий план. Во всех планах доступен полный функционал.</p>
+    </div>
+
+    <div class="pricing-layout">
+      <div class="pricing-grid" id="pricingGrid"></div>
+      <img class="pricing-tree" src="static/tree.png" alt="" aria-hidden="true" draggable="false" loading="lazy" />
+    </div>
+
+  </div>
+</section><section id="telemetry" style="padding-top: 20px;">
   <div class="container">
     <div class="section-header reveal">
       <div class="section-eyebrow">Статистика</div>
@@ -138,60 +140,23 @@
     </div>
   </div>
 </section>
-</div>
-
-<div class="divider"></div>
-
-<div class="rest-bg" id="restBg">
-
-<!-- ═════ INTERFACE SHOWCASE ═════ -->
-<section id="features" class="showcase">
-  <div class="showcase-inner">
-    <div class="showcase-dragon reveal">
-      <img src="static/dragon.png" alt="" loading="lazy" decoding="async" />
-    </div>
-    <div class="showcase-text reveal">
-      <div class="showcase-eyebrow">
-        <svg class="gi gi-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M20.71 4.63l-1.34-1.34a1 1 0 0 0-1.41 0L9 12.25 11.75 15l8.96-8.96a1 1 0 0 0 0-1.41M7 14a3 3 0 0 0-3 3c0 1.31-1.16 2-2 2c.92 1.22 2.5 2 4 2a4 4 0 0 0 4-4a3 3 0 0 0-3-3"/></svg>
-        <span id="scEyebrow">Подробнее об интерфейсе</span>
-      </div>
-      <h2 class="showcase-title" id="scTitle">Настройки там, где они нужны.</h2>
-      <p class="showcase-sub" id="scSub">Листайте модули, меняйте параметры и переключайтесь между режимами отображения в одном меню.</p>
-      <div class="showcase-updates" id="scUpdates">Обновления и превью</div>
-      <div class="showcase-social">
-        <a id="scDiscord" href="#" target="_blank" rel="noopener" aria-label="Discord">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.1.1 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.1 16.1 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09c-.01-.02-.04-.03-.07-.03c-1.5.26-2.93.71-4.27 1.33c-.01 0-.02.01-.03.02c-2.72 4.07-3.47 8.03-3.1 11.95c0 .02.01.04.03.05c1.8 1.32 3.53 2.12 5.24 2.65c.03.01.06 0 .07-.02c.4-.55.76-1.13 1.07-1.74c.02-.04 0-.08-.04-.09c-.57-.22-1.11-.48-1.64-.78c-.04-.02-.04-.08-.01-.11c.11-.08.22-.17.33-.25c.02-.02.05-.02.07-.01c3.44 1.57 7.15 1.57 10.55 0c.02-.01.05-.01.07.01c.11.09.22.17.33.26c.04.03.04.09-.01.11c-.52.31-1.07.56-1.64.78c-.04.01-.05.06-.04.09c.32.61.68 1.19 1.07 1.74c.03.01.06.02.09.01c1.72-.53 3.45-1.33 5.25-2.65c.02-.01.03-.03.03-.05c.44-4.53-.73-8.46-3.1-11.95c-.01-.01-.02-.02-.04-.02M8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12c0 1.17-.84 2.12-1.89 2.12m6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12c0 1.17-.83 2.12-1.89 2.12"/></svg>
-        </a>
-        <a id="scTelegram" href="#" target="_blank" rel="noopener" aria-label="Telegram">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.78 18.65l.28-4.23l7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3L3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42"/></svg>
-        </a>
-        <a id="scYoutube" href="#" target="_blank" rel="noopener" aria-label="YouTube" style="display:none">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.58 7.19a2.5 2.5 0 0 0-1.76-1.77C18.25 5 12 5 12 5s-6.25 0-7.82.42A2.5 2.5 0 0 0 2.42 7.19C2 8.76 2 12 2 12s0 3.24.42 4.81a2.5 2.5 0 0 0 1.76 1.77C5.75 19 12 19 12 19s6.25 0 7.82-.42a2.5 2.5 0 0 0 1.76-1.77C22 15.24 22 12 22 12s0-3.24-.42-4.81M10 15V9l5.2 3z"/></svg>
-        </a>
-      </div>
-    </div>
-    <div class="showcase-laptop reveal reveal-d2">
-      <img src="static/laptop.png" alt="SnowClient" loading="lazy" decoding="async" />
-    </div>
-  </div>
-</section>
-
-<div class="divider"></div>
-
-<!-- ═════ СКРИНШОТЫ: положи static/shot1.jpg … shot4.jpg, пустые скрываются сами ═════ -->
 <section id="gallery">
-  <div class="container">
-    <div class="section-header"><div class="section-eyebrow">Скриншоты</div><h2 class="section-title">Как это выглядит</h2></div>
-    <div class="rd-gallery">
-      <img src="static/shot1.jpg" alt="Скриншот SnowClient 1" loading="lazy">
-      <img src="static/shot2.jpg" alt="Скриншот SnowClient 2" loading="lazy">
-      <img src="static/shot3.jpg" alt="Скриншот SnowClient 3" loading="lazy">
-      <img src="static/shot4.jpg" alt="Скриншот SnowClient 4" loading="lazy">
-    </div>
+ <div class="pair"><h2 id="scTitle">Настройки под рукой.</h2><p id="scSub">Все модули в одном меню.</p></div>
+ <div class="viewer">
+  <img id="screen" src="static/shot1.png" alt="SnowClient — экран 1" loading="lazy">
+  <div class="switches" aria-label="Скриншоты">
+   <button aria-pressed="true">01</button><button aria-pressed="false">02</button><button aria-pressed="false">03</button>
   </div>
+ </div>
 </section>
-
-<!-- ═════ ОТЗЫВЫ: данные в reviews.js ═════ -->
+<section id="start">
+ <h2>Три шага до игры.</h2>
+ <div class="steps">
+  <button onclick="heroRegister()"><small>01 ↗</small><strong>Создай аккаунт</strong>Укажи ник, почту и пароль.</button>
+  <a href="#pricing"><small>02 ↗</small><strong>Выбери тариф</strong>Определи срок подписки и оплати её.</a>
+  <a href="/cabinet#client"><small>03 ↗</small><strong>Скачай лаунчер</strong>Открой раздел «Клиент» в кабинете.</a>
+ </div>
+</section>
 <section id="reviews">
   <div class="container">
     <div class="section-header"><div class="section-eyebrow">Отзывы</div><h2 class="section-title">Оценки игроков</h2></div>
@@ -207,26 +172,21 @@
     <div class="rd-empty rd-glass" id="rdEmpty">Отзывов пока нет. Купил клиент? <a id="rdWrite" href="https://discord.gg/7pJcgXMPKj" target="_blank" rel="noopener">Напиши первым в Discord</a>.</div>
   </div>
 </section>
-
-<!-- ═════ PRICING ═════ -->
-<section id="pricing">
-  <div class="container">
-
-    <div class="section-header reveal">
-      <div class="section-eyebrow" data-i18n="eyebrowPricing">Тарифы</div>
-      <h2 class="section-title" data-i18n="sectionPricing">Тарифы</h2>
-      <p class="section-subtitle" data-i18n="pricingSubtitle">Выбери подходящий план. Во всех планах доступен полный функционал.</p>
-    </div>
-
-    <div class="pricing-layout">
-      <div class="pricing-grid" id="pricingGrid"></div>
-      <img class="pricing-tree" src="static/tree.png" alt="" aria-hidden="true" draggable="false" loading="lazy" />
-    </div>
-
-  </div>
+<section id="faq" class="pair">
+ <div><h2>Вопросы</h2><a class="btn btn-outline" href="https://discord.gg/7pJcgXMPKj">Написать в Discord ↗</a></div>
+ <div>
+  <details open><summary>Какая версия Minecraft нужна?</summary><p>SnowClient рассчитан на Minecraft 1.21.11 с Fabric.</p></details>
+  <details><summary>Чем отличаются тарифы?</summary><p>В каждом доступен полный набор функций. Отличаются срок подписки и цена.</p></details>
+  <details><summary>Где найти мой UID?</summary><p>Открой обзор в личном кабинете. UID указан под адресом почты.</p></details>
+  <details><summary>Как активировать ключ?</summary><p>Войди в личный кабинет, открой раздел ключей и введи код активации.</p></details>
+ </div>
 </section>
-
-<!-- ═════ FOOTER ═════ -->
+<section class="community">
+ <a id="scTelegram" href="https://t.me/Snowdls" target="_blank" rel="noopener"><b>Telegram</b><span>Новости и обновления</span>↗</a>
+ <a id="scDiscord" href="https://discord.gg/7pJcgXMPKj" target="_blank" rel="noopener"><b>Discord</b><span>Общение и поддержка</span>↗</a>
+</section>
+<section class="outro"><h2>Начни со SnowClient.</h2><a class="btn btn-primary" href="#pricing">Выбрать тариф</a></section>
+</main>
 <footer class="footer footer-ref">
   <div class="footer-ref-inner">
     <div class="footer-big">SnowClient</div>
@@ -248,7 +208,7 @@
     </div>
   </div>
 </footer>
-</div><!-- /rest-bg -->
+
 
 <!-- ═════ PAYMENT MODAL ═════ -->
 <div class="modal-overlay" id="modalPayment" onclick="closeModalOutside(event,'modalPayment')">
@@ -409,11 +369,11 @@
 <div class="toast" id="toast"><span id="toastMsg"></span></div>
 
 <script src="config.js"></script>
-<script src="static/snow.js"></script>
+
 <script src="script.js"></script>
 <script src="client-auth.js"></script>
 <script src="icons.js"></script>
-<script src="bg-waves.js"></script>
+<script src="landing.js"></script>
 <script src="reviews.js"></script>
 <script>
   // Синхронизация заголовка модалки при переключении вкладок Вход / Регистрация
