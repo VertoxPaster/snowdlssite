@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1112" height="125" viewBox="0 0 1112 125"><style>
+ @keyframes twinkle {0%,100% {opacity:.72} 50% {opacity:1}}
+ @media (prefers-reduced-motion:no-preference) {
+   .bulb {animation:twinkle var(--period) ease-in-out infinite;animation-delay:var(--offset)}
+ }
+ </style><defs>
+ <radialGradient id="emerald"><stop stop-color="#d2ffdf" stop-opacity=".96"/><stop offset=".21" stop-color="#87dca5" stop-opacity=".44"/><stop offset=".48" stop-color="#65ce91" stop-opacity=".16"/><stop offset="1" stop-color="#65ce91" stop-opacity="0"/></radialGradient>
+ <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#65bf87"/><stop offset=".48" stop-color="#c9ffda"/><stop offset="1" stop-color="#78d599"/></linearGradient>
+ <g id="peg"><path fill="#44554c" d="M-10-6 0-10 10-6V7L0 11-10 7Z"/><path fill="#829689" d="M-10-6 0-10 10-6 0-2Z"/><path fill="#25392e" d="M0-2 10-6V7L0 11Z"/><path d="M-9-5V6L0 9" stroke="#57695b" fill="none"/><rect x="-3" y="-2" width="6" height="6" rx="1" fill="#26372e"/><path fill="#8dc99d" d="M-2-1h4v4h-4z"/><path fill="#cff5d7" d="M-2-1h3v2h-3z"/></g>
+ <g id="light"><circle cy="17" r="32" fill="url(#emerald)"/><path stroke="#334c3d" stroke-width="2.5" d="M0 0V10"/><rect x="-3" y="-2" width="6" height="4" rx="1" fill="#547260"/>
+ <path fill="#2d4736" d="M-4 5h8v4h3v13l-7 3-7-3V9h3Z"/><path fill="#78b18a" d="M-6 10h12v11l-6 3-6-3Z"/><rect x="-5.5" y="11" width="11" height="10" rx="1" fill="url(#glass)"/>
+ <path fill="#effff0" d="M-2 13h4v6h-4Z"/><path stroke="#8aba91" d="M-4 7h8M-5 22l5 2 5-2"/><circle cy="17" r="18" fill="url(#emerald)" opacity=".42"/></g>
+ </defs>
+<path d="M20 19q268.0 112 536 0" stroke="#182a22" stroke-width="4" fill="none"/>
+<path d="M20 18q268.0 112 536 0" stroke="#466253" stroke-width="2.4" fill="none"/>
+<path d="M20 17q268.0 112 536 0" stroke="#859687" stroke-width="0.65" fill="none"/>
+<use href="#light" class="bulb" style="--period:4.11s;--offset:-3.38s" transform="translate(58.29 32.86) scale(1)"/>
+<use href="#light" class="bulb" style="--period:3.90s;--offset:-2.86s" transform="translate(134.86 55.71) scale(1)"/>
+<use href="#light" class="bulb" style="--period:4.55s;--offset:-2.95s" transform="translate(211.43 69.43) scale(1)"/>
+<use href="#light" class="bulb" style="--period:3.30s;--offset:-2.63s" transform="translate(288.00 74.00) scale(1)"/>
+<use href="#light" class="bulb" style="--period:3.39s;--offset:-0.89s" transform="translate(364.57 69.43) scale(1)"/>
+<use href="#light" class="bulb" style="--period:3.98s;--offset:-2.05s" transform="translate(441.14 55.71) scale(1)"/>
+<use href="#light" class="bulb" style="--period:4.27s;--offset:-1.41s" transform="translate(517.71 32.86) scale(1)"/>
+<use href="#peg" transform="translate(20.00 18.00) scale(1)"/>
+<path d="M556 19q268.0 112 536 0" stroke="#182a22" stroke-width="4" fill="none"/>
+<path d="M556 18q268.0 112 536 0" stroke="#466253" stroke-width="2.4" fill="none"/>
+<path d="M556 17q268.0 112 536 0" stroke="#859687" stroke-width="0.65" fill="none"/>
+<use href="#light" class="bulb" style="--period:5.40s;--offset:-1.58s" transform="translate(594.29 32.86) scale(1)"/>
+<use href="#light" class="bulb" style="--period:3.67s;--offset:-0.05s" transform="translate(670.86 55.71) scale(1)"/>
+<use href="#light" class="bulb" style="--period:3.72s;--offset:-4.20s" transform="translate(747.43 69.43) scale(1)"/>
+<use href="#light" class="bulb" style="--period:3.65s;--offset:-0.95s" transform="translate(824.00 74.00) scale(1)"/>
+<use href="#light" class="bulb" style="--period:5.35s;--offset:-4.83s" transform="translate(900.57 69.43) scale(1)"/>
+<use href="#light" class="bulb" style="--period:5.51s;--offset:-0.99s" transform="translate(977.14 55.71) scale(1)"/>
+<use href="#light" class="bulb" style="--period:3.85s;--offset:-0.07s" transform="translate(1053.71 32.86) scale(1)"/>
+<use href="#peg" transform="translate(556.00 18.00) scale(1)"/>
+<use href="#peg" transform="translate(1092.00 18.00) scale(1)"/></svg>
