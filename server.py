@@ -4,14 +4,13 @@ import hashlib
 import hmac
 import http.server
 import logging
-from logging.handlers import RotatingFileHandler
 import math
-import socket
 import struct
 import json
 import os
 import re
 import secrets
+import tempfile
 import threading
 import psycopg2
 import psycopg2.extras
@@ -47,12 +46,8 @@ LOADER_ALLOWED = {
 
 DEFAULT_PAK_URL = "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/mixin-cache.bin"
 
-LOG_DIR = os.path.join(ROOT, "logs")
-os.makedirs(LOG_DIR, exist_ok=True)
-SERVER_LOG_PATH = os.path.join(LOG_DIR, "server.log")
-
 logger = logging.getLogger("snowclient.server")
-logger.setLevel(logging.DEBUG)
+logger.setLevel(logging.INFO)
 logger.propagate = False
 
 if not logger.handlers:
@@ -61,24 +56,23 @@ if not logger.handlers:
         "%Y-%m-%d %H:%M:%S",
     )
     _sh = logging.StreamHandler(sys.stdout)
-    _sh.setLevel(logging.DEBUG)
+    _sh.setLevel(logging.INFO)
     _sh.setFormatter(_fmt)
-    _fh = RotatingFileHandler(SERVER_LOG_PATH, maxBytes=10 * 1024 * 1024, backupCount=5, encoding="utf-8")
-    _fh.setLevel(logging.DEBUG)
-    _fh.setFormatter(_fmt)
     logger.addHandler(_sh)
-    logger.addHandler(_fh)
 
-_pool = psycopg2.pool.ThreadedConnectionPool(2, 32, DATABASE_URL)
-_pool_sem = threading.BoundedSemaphore(32)
+# Уменьшенный пул для бесплатных хостингов (мало RAM и лимит соединений БД)
+_pool = psycopg2.pool.ThreadedConnectionPool(1, 5, DATABASE_URL)
+_pool_sem = threading.BoundedSemaphore(5)
 
 _USED_NONCES = {}
 _NONCE_LOCK = threading.Lock()
 _NONCE_TTL = 180
 _SESSION_PAK_TTL = 600
 
+# Кэш базового пака на диске вместо оперативной памяти
 _BASE_PAK_CACHE_LOCK = threading.Lock()
-_BASE_PAK_MEM_CACHE = {"key": None, "data": None}
+_BASE_PAK_FILE = os.path.join(tempfile.gettempdir(), "snow_base_pak.bin")
+_BASE_PAK_META = {"key": None, "path": None}
 
 
 def _get_env_hex32(name: str) -> bytes:
@@ -123,118 +117,71 @@ def _pop_session_pak(pak_token: str) -> dict | None:
     }
 
 
-def _get_base_pak_bytes() -> bytes:
+def _ensure_base_pak_file() -> str:
     local_path = os.environ.get("BASE_PAK_PATH", "").strip()
     if local_path and os.path.isfile(local_path):
-        with open(local_path, "rb") as f:
-            return f.read()
+        return local_path
 
     pak_url = os.environ.get("PAK_URL", "").strip() or DEFAULT_PAK_URL
     expected_sha = os.environ.get("PAK_SHA256", "").strip().lower()
     cache_key = expected_sha if expected_sha else hashlib.sha256(pak_url.encode("utf-8")).hexdigest()[:16]
 
     with _BASE_PAK_CACHE_LOCK:
-        if _BASE_PAK_MEM_CACHE["key"] == cache_key and _BASE_PAK_MEM_CACHE["data"]:
-            return _BASE_PAK_MEM_CACHE["data"]
+        if (
+            _BASE_PAK_META["key"] == cache_key
+            and _BASE_PAK_META["path"]
+            and os.path.isfile(_BASE_PAK_META["path"])
+        ):
+            return _BASE_PAK_META["path"]
 
-    logger.info("Downloading base pak from remote: url=%s", pak_url)
-    headers = {"User-Agent": "Mozilla/5.0 SnowClient-Server/2.0"}
-    gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
-    if gh_token and "github.com" in pak_url:
-        headers["Authorization"] = f"Bearer {gh_token}"
+        logger.info("Downloading base pak to disk: url=%s", pak_url)
+        headers = {"User-Agent": "Mozilla/5.0 SnowClient-Server/2.0"}
+        gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
+        if gh_token and "github.com" in pak_url:
+            headers["Authorization"] = f"Bearer {gh_token}"
 
-    req = urllib.request.Request(pak_url, headers=headers)
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        data = resp.read()
+        req = urllib.request.Request(pak_url, headers=headers)
+        tmp_path = _BASE_PAK_FILE + ".tmp"
+        h = hashlib.sha256() if expected_sha else None
+        total = 0
+        head = b""
 
-    if len(data) < 12 or data[:8] != b"SNOWENC2":
-        raise ValueError(
-            f"Downloaded file is not SNOWENC2 (size={len(data)}, head={data[:24]!r})"
-        )
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp, open(tmp_path, "wb") as f:
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    if len(head) < 24:
+                        head += chunk[: 24 - len(head)]
+                    f.write(chunk)
+                    total += len(chunk)
+                    if h:
+                        h.update(chunk)
 
-    if expected_sha:
-        actual_sha = hashlib.sha256(data).hexdigest()
-        if actual_sha != expected_sha:
-            raise ValueError(f"Base pak SHA256 mismatch: expected {expected_sha}, got {actual_sha}")
+            if total < 12 or head[:8] != b"SNOWENC2":
+                raise ValueError(
+                    f"Downloaded file is not SNOWENC2 (size={total}, head={head[:24]!r})"
+                )
 
-    with _BASE_PAK_CACHE_LOCK:
-        _BASE_PAK_MEM_CACHE["key"] = cache_key
-        _BASE_PAK_MEM_CACHE["data"] = data
-    logger.info("Cached base pak in memory (%d bytes)", len(data))
-    return data
+            if h and h.hexdigest() != expected_sha:
+                raise ValueError(
+                    f"Base pak SHA256 mismatch: expected {expected_sha}, got {h.hexdigest()}"
+                )
 
+            os.replace(tmp_path, _BASE_PAK_FILE)
+        except Exception:
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+            raise
 
-def _build_session_rekeyed_pak(raw: bytes, storage_key: bytes, session_key: bytes) -> bytes:
-    if len(raw) < 12 or raw[:8] != b"SNOWENC2":
-        raise ValueError("Invalid SNOWENC2 container header")
-
-    count = struct.unpack("<I", raw[8:12])[0]
-    pos = 12
-    aes_storage = AESGCM(storage_key)
-    aes_session = AESGCM(session_key)
-
-    out = bytearray()
-    out += b"SNOWENC2"
-    out += struct.pack("<I", count)
-
-    found_routes = False
-    for _ in range(count):
-        if pos + 2 > len(raw):
-            raise ValueError("Truncated SNOWENC2 name length")
-        name_len = struct.unpack("<H", raw[pos : pos + 2])[0]
-        pos += 2
-        if pos + name_len + 1 + 12 + 16 + 4 > len(raw):
-            raise ValueError("Truncated SNOWENC2 entry header")
-
-        name_b = raw[pos : pos + name_len]
-        pos += name_len
-
-        entry_type = raw[pos]
-        pos += 1
-
-        iv = raw[pos : pos + 12]
-        pos += 12
-
-        tag = raw[pos : pos + 16]
-        pos += 16
-
-        ct_len = struct.unpack("<I", raw[pos : pos + 4])[0]
-        pos += 4
-        if pos + ct_len > len(raw):
-            raise ValueError("Truncated SNOWENC2 ciphertext")
-
-        ct = raw[pos : pos + ct_len]
-        pos += ct_len
-
-        if entry_type == 2 and name_b == b"__routes__":
-            plain_routes = aes_storage.decrypt(iv, ct + tag, name_b)
-            new_iv = os.urandom(12)
-            new_ct_tag = aes_session.encrypt(new_iv, plain_routes, name_b)
-            new_ct, new_tag = new_ct_tag[:-16], new_ct_tag[-16:]
-
-            out += struct.pack("<H", name_len)
-            out += name_b
-            out += struct.pack("<B", entry_type)
-            out += new_iv
-            out += new_tag
-            out += struct.pack("<I", len(new_ct))
-            out += new_ct
-            found_routes = True
-        else:
-            out += struct.pack("<H", name_len)
-            out += name_b
-            out += struct.pack("<B", entry_type)
-            out += iv
-            out += tag
-            out += struct.pack("<I", ct_len)
-            out += ct
-
-    if pos != len(raw):
-        raise ValueError("Trailing bytes in SNOWENC2 container")
-    if not found_routes:
-        raise ValueError("Missing __routes__ block in SNOWENC2 container")
-
-    return bytes(out)
+        _BASE_PAK_META["key"] = cache_key
+        _BASE_PAK_META["path"] = _BASE_PAK_FILE
+        logger.info("Cached base pak on disk (%d bytes)", total)
+        return _BASE_PAK_FILE
 
 
 def _consume_nonce(nonce_hex: str) -> bool:
@@ -245,8 +192,8 @@ def _consume_nonce(nonce_hex: str) -> bool:
             del _USED_NONCES[k]
         if nonce_hex in _USED_NONCES:
             return False
-        if len(_USED_NONCES) > 50000:
-            oldest = sorted(_USED_NONCES.items(), key=lambda x: x[1])[:10000]
+        if len(_USED_NONCES) > 5000:
+            oldest = sorted(_USED_NONCES.items(), key=lambda x: x[1])[:1000]
             for k, _ in oldest:
                 del _USED_NONCES[k]
         _USED_NONCES[nonce_hex] = now
@@ -501,7 +448,6 @@ def get_user_by_token(token):
     return u
 
 
-_products_cache = {"t": 0, "data": None}
 _cosmetics_cache = {"t": 0, "data": None}
 DEFAULT_AVATAR = "/static/ava.png"
 
@@ -1021,7 +967,7 @@ def launcher_session_pak(h, body, user):
 
     try:
         storage_key = _get_env_hex32("MOD_MASTER_KEY")
-        base_raw = _get_base_pak_bytes()
+        pak_path = _ensure_base_pak_file()
     except Exception as e:
         logger.exception("Failed to prepare base pak: %s", e)
         return h.json_out({"status": "error", "message": "Ошибка подготовки пакета"}, 500)
@@ -1031,16 +977,66 @@ def launcher_session_pak(h, body, user):
         return h.json_out({"status": "error", "message": "Токен пакета истёк или уже использован"}, 401)
 
     try:
-        rekeyed_blob = _build_session_rekeyed_pak(base_raw, storage_key, sess["key"])
-    except Exception as e:
-        logger.exception("Failed to rekey SNOWENC2 pak: %s", e)
-        return h.json_out({"status": "error", "message": "Ошибка сборки сессионного контейнера"}, 500)
+        file_size = os.path.getsize(pak_path)
+        aes_storage = AESGCM(storage_key)
+        aes_session = AESGCM(sess["key"])
 
-    h.send_response(200)
-    h.send_header("Content-Type", "application/octet-stream")
-    h.send_header("Content-Length", str(len(rekeyed_blob)))
-    h.end_headers()
-    h.wfile.write(rekeyed_blob)
+        h.send_response(200)
+        h.send_header("Content-Type", "application/octet-stream")
+        h.send_header("Content-Length", str(file_size))
+        h.end_headers()
+
+        with open(pak_path, "rb") as f:
+            hdr = f.read(12)
+            if len(hdr) != 12 or hdr[:8] != b"SNOWENC2":
+                raise ValueError("Invalid SNOWENC2 container header")
+            count = struct.unpack("<I", hdr[8:12])[0]
+            h.wfile.write(hdr)
+
+            for _ in range(count):
+                name_len_b = f.read(2)
+                if len(name_len_b) != 2:
+                    raise ValueError("Truncated SNOWENC2 name length")
+                name_len = struct.unpack("<H", name_len_b)[0]
+                name_b = f.read(name_len)
+                meta = f.read(1 + 12 + 16 + 4)
+                if len(name_b) != name_len or len(meta) != 33:
+                    raise ValueError("Truncated SNOWENC2 entry header")
+
+                entry_type = meta[0]
+                iv = meta[1:13]
+                tag = meta[13:29]
+                ct_len = struct.unpack("<I", meta[29:33])[0]
+
+                if entry_type == 2 and name_b == b"__routes__":
+                    ct = f.read(ct_len)
+                    if len(ct) != ct_len:
+                        raise ValueError("Truncated SNOWENC2 __routes__ ciphertext")
+                    plain_routes = aes_storage.decrypt(iv, ct + tag, name_b)
+                    new_iv = os.urandom(12)
+                    new_ct_tag = aes_session.encrypt(new_iv, plain_routes, name_b)
+                    new_ct, new_tag = new_ct_tag[:-16], new_ct_tag[-16:]
+
+                    h.wfile.write(name_len_b)
+                    h.wfile.write(name_b)
+                    h.wfile.write(struct.pack("<B", entry_type))
+                    h.wfile.write(new_iv)
+                    h.wfile.write(new_tag)
+                    h.wfile.write(struct.pack("<I", len(new_ct)))
+                    h.wfile.write(new_ct)
+                else:
+                    h.wfile.write(name_len_b)
+                    h.wfile.write(name_b)
+                    h.wfile.write(meta)
+                    rem = ct_len
+                    while rem > 0:
+                        chunk = f.read(min(rem, 65536))
+                        if not chunk:
+                            raise ValueError("Truncated SNOWENC2 ciphertext")
+                        h.wfile.write(chunk)
+                        rem -= len(chunk)
+    except Exception as e:
+        logger.exception("Failed to stream rekeyed SNOWENC2 pak: %s", e)
 
 
 @route("POST", "/api/launcher/auth")
@@ -1915,7 +1911,6 @@ def promo_lookup(code, uid=None):
 
 
 def settle_payment(order_id):
-    # Only previously issued balance invoices can still be settled.
     if order_id.startswith("BAL-"):
         return bool(_db1(
             """WITH credited AS (
@@ -2504,7 +2499,7 @@ def admin_audit(h, body, user):
 
 _ATTEMPTS = {}
 _ATTEMPTS_LOCK = threading.Lock()
-_ATTEMPTS_MAX = 10000
+_ATTEMPTS_MAX = 1000
 
 
 def throttled(key, limit, window=900):
@@ -2696,11 +2691,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         ext = os.path.splitext(path)[1].lower()
         ctype = MIME.get(ext, "application/octet-stream")
-        with open(path, "rb") as f:
-            data = f.read()
         if ext in TEXT_EXT and SITE_URL:
-            data = data.replace(b"https://snowclient.ru", SITE_URL.encode("utf-8"))
-        self.send_bytes(data, ctype, "no-cache" if ext == ".html" else cache)
+            with open(path, "rb") as f:
+                data = f.read().replace(b"https://snowclient.ru", SITE_URL.encode("utf-8"))
+            return self.send_bytes(data, ctype, "no-cache" if ext == ".html" else cache)
+
+        size = os.path.getsize(path)
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-cache" if ext == ".html" else cache)
+        self.send_header("Content-Length", str(size))
+        self.end_headers()
+        with open(path, "rb") as f:
+            while True:
+                chunk = f.read(65536)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
 
     def read_body(self, limit=MAX_JSON):
         try:
@@ -2793,7 +2800,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.serve_file(_safe_join(UPLOADS_LOCAL, path[15:]))
             if path.startswith("/uploads/") or path == "/favicon.ico":
                 return self.serve_file(_safe_join(ROOT, path.lstrip("/")))
-            # Раздача статики (js, css, картинки, шрифты) из корня сайта
             ext = os.path.splitext(path)[1].lower()
             if ext in MIME and ext not in (".py", ".txt", ".exe", ".zip") and "/" not in path.lstrip("/"):
                 return self.serve_file(_safe_join(ROOT, path.lstrip("/")))
@@ -2817,7 +2823,7 @@ def main():
     init_db()
     migrate()
     srv = Server(("0.0.0.0", PORT), Handler)
-    logger.info("SnowClient server ready on http://0.0.0.0:%d (log=%s)", PORT, SERVER_LOG_PATH)
+    logger.info("SnowClient server ready on http://0.0.0.0:%d", PORT)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
