@@ -1,0 +1,882 @@
+/* ============================================================
+   SnowClient — Spring Theme
+   Active ONLY when html[data-theme="spring"] (set by theme.config.js)
+   Winter theme remains completely untouched when isSpringTheme: false
+   ============================================================ */
+
+html[data-theme="spring"] {
+  --spring-bg: #07120e;
+  --spring-bg-mid: #0a1914;
+  --spring-bg-slate: #0c1518;
+  --spring-mint: #8ee4a5;
+  --spring-mint-hover: #a2ebb5;
+  --spring-sage: #7ad39c;
+  --spring-blossom: #f0b8c9;
+  --spring-blossom-soft: rgba(240, 184, 201, 0.14);
+  --spring-glass: rgba(11, 24, 19, 0.58);
+  --spring-glass-strong: rgba(10, 22, 18, 0.78);
+  --spring-glass-hover: rgba(15, 32, 25, 0.72);
+  --spring-border: rgba(182, 224, 198, 0.12);
+  --spring-border-strong: rgba(142, 228, 165, 0.34);
+  --spring-ink: #081610;
+  --spring-text: #f0f5f2;
+  --spring-muted: #a6b9af;
+  --spring-dim: #7f9489;
+  --spring-halo: 0 0 0 1px rgba(142, 228, 165, 0.38), 0 8px 24px rgba(122, 211, 156, 0.16);
+
+  /* Override shared tokens used across existing CSS layers */
+  --primary: #8ee4a5;
+  --primary-light: #b6efd0;
+  --primary-dark: #6cc98d;
+  --secondary: #a6b9af;
+  --accent: #f0b8c9;
+  --sage: #8ee4a5;
+  --core-green: #8ee4a5;
+  --line: rgba(182, 224, 198, 0.12);
+  --panel-line: rgba(182, 224, 198, 0.12);
+  --bg: #07120e;
+  --surface: rgba(11, 24, 19, 0.62);
+  --text: #f0f5f2;
+  --text-muted: #a6b9af;
+  --mut: #a6b9af;
+  --border: rgba(182, 224, 198, 0.12);
+  --button-halo: var(--spring-halo);
+  color-scheme: dark;
+}
+
+/* ─── Deep emerald pine-twilight background (no flat black) ─── */
+html[data-theme="spring"] body,
+html[data-theme="spring"] body:is(.landing, .account),
+html[data-theme="spring"] body .bg-base {
+  background:
+    radial-gradient(ellipse 68% 48% at 14% 6%, rgba(44, 118, 86, 0.24), transparent 68%),
+    radial-gradient(ellipse 52% 40% at 88% 12%, rgba(214, 146, 168, 0.10), transparent 66%),
+    radial-gradient(ellipse 80% 55% at 50% 62%, rgba(16, 44, 34, 0.42), transparent 72%),
+    linear-gradient(180deg, #07130f 0%, #0a1813 42%, #0c1716 74%, #081110 100%) !important;
+  background-attachment: fixed !important;
+  color: var(--spring-text);
+}
+
+/* Ensure subtle fixed base matches */
+html[data-theme="spring"] body .bg-base {
+  opacity: 1 !important;
+}
+
+/* Completely disable all winter snow overlays & canvas elements */
+html[data-theme="spring"] body:is(.landing, .account)::before,
+html[data-theme="spring"] body:is(.landing, .account)::after,
+html[data-theme="spring"] .doc-page::before,
+html[data-theme="spring"] .landing main::before,
+html[data-theme="spring"] .account::before,
+html[data-theme="spring"] body .bg-base::before,
+html[data-theme="spring"] body .bg-base::after,
+html[data-theme="spring"] #snowCanvas,
+html[data-theme="spring"] #cabSnow,
+html[data-theme="spring"] #snow,
+html[data-theme="spring"] .snowbg,
+html[data-theme="spring"] .snow-canvas,
+html[data-theme="spring"] .cab-snow,
+html[data-theme="spring"] .smoke-canvas {
+  display: none !important;
+  content: none !important;
+}
+
+/* Spring petals & fireflies canvas */
+html[data-theme="spring"] canvas.spring-atmosphere {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  display: block;
+}
+
+/* Keep interactive layers cleanly above canvas */
+html[data-theme="spring"] body.landing main,
+html[data-theme="spring"] body.account .cab-page,
+html[data-theme="spring"] .doc-page,
+html[data-theme="spring"] .legal-page,
+html[data-theme="spring"] footer {
+  position: relative;
+  z-index: 3;
+}
+
+/* Remove all winter snow ridges across landing & cabinet */
+html[data-theme="spring"] .landing #start .steps > *::before,
+html[data-theme="spring"] .landing #faq h2::before,
+html[data-theme="spring"] .landing main .community > a::before,
+html[data-theme="spring"] .landing #telemetry .z-stats-top::before,
+html[data-theme="spring"] body.account :is(.profile-cover, #access, .orders)::after,
+html[data-theme="spring"] body.account #access::before {
+  content: none !important;
+  display: none !important;
+}
+
+/* ─── Navbar ───────────────────────────────────────────────── */
+html[data-theme="spring"] body #navbar.navbar {
+  background: rgba(7, 17, 14, 0.78) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  backdrop-filter: blur(18px) saturate(130%);
+  border-bottom: 1px solid rgba(182, 224, 198, 0.09) !important;
+  box-shadow: none !important;
+}
+
+/* Replace winter hanging garland under navbar with ultra-thin spring glint */
+html[data-theme="spring"] #navbar::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(860px, 72vw);
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(142, 228, 165, 0.24) 30%,
+    rgba(240, 184, 201, 0.28) 50%,
+    rgba(142, 228, 165, 0.24) 70%,
+    transparent 100%
+  ) !important;
+  pointer-events: none;
+}
+
+html[data-theme="spring"] .mast .wordmark {
+  color: #f3f8f5;
+}
+
+html[data-theme="spring"] .mast-links a {
+  color: var(--spring-muted);
+}
+
+html[data-theme="spring"] .mast-links a:hover {
+  color: var(--spring-mint);
+  box-shadow: inset 0 -1px var(--spring-mint);
+}
+
+html[data-theme="spring"] #navbar .mast-actions :is(.nav-auth, .nav-buy, #mastName),
+html[data-theme="spring"] #mobileAuth {
+  background: var(--spring-mint) !important;
+  color: var(--spring-ink) !important;
+  border-color: transparent !important;
+  font-weight: 600;
+}
+
+html[data-theme="spring"] #navbar .mast-actions :is(.nav-auth, .nav-buy, #mastName):hover,
+html[data-theme="spring"] #mobileAuth:hover {
+  background: var(--spring-mint-hover) !important;
+  box-shadow: var(--spring-halo) !important;
+}
+
+html[data-theme="spring"] #navAuth :is(.nav-auth-name, .nav-auth-avatar, svg),
+html[data-theme="spring"] #mobileAuth span {
+  color: var(--spring-ink) !important;
+}
+
+html[data-theme="spring"] #navAuth.logged .nav-auth-avatar {
+  background: rgba(8, 22, 16, 0.14) !important;
+  box-shadow: 0 0 0 1px rgba(8, 22, 16, 0.16);
+}
+
+html[data-theme="spring"] #navbar .lang-dropdown,
+html[data-theme="spring"] body #mobileMenu.mobile-menu {
+  background: rgba(9, 21, 17, 0.94) !important;
+  border: 1px solid var(--spring-border) !important;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+/* ─── Hero Section ─────────────────────────────────────────── */
+html[data-theme="spring"] .landing main #hero {
+  min-height: 552px;
+  padding: 80px 0 68px;
+  gap: 40px;
+}
+
+html[data-theme="spring"] .landing main #hero::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute;
+  pointer-events: none;
+  inset: -56px auto -32px 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  z-index: -1;
+  opacity: 1;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(7, 19, 15, 0.62) 0%,
+      rgba(7, 19, 15, 0.18) 28%,
+      rgba(8, 21, 16, 0.34) 72%,
+      #081511 100%
+    ),
+    linear-gradient(
+      90deg,
+      rgba(6, 17, 13, 0.90) 0%,
+      rgba(6, 17, 13, 0.72) 40%,
+      rgba(6, 17, 13, 0.30) 76%,
+      rgba(6, 17, 13, 0.56) 100%
+    ),
+    url(/assets/spring/spring-hero.jpg) center 48% / cover no-repeat !important;
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+}
+
+html[data-theme="spring"] .landing #hero .build-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 999px !important;
+  background: rgba(11, 26, 20, 0.62);
+  border: 1px solid rgba(182, 224, 198, 0.16);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #dcebe3;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+html[data-theme="spring"] .landing #hero .build-info::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--spring-blossom);
+  box-shadow: 0 0 8px rgba(240, 184, 201, 0.45);
+}
+
+html[data-theme="spring"] .landing #hero .build-info span {
+  color: var(--spring-mint);
+  border-left: 1px solid rgba(182, 224, 198, 0.22);
+  padding-left: 10px;
+}
+
+html[data-theme="spring"] .landing main #hero h1 {
+  color: #f6fbf8;
+  text-shadow: 0 8px 32px rgba(4, 12, 9, 0.45);
+}
+
+html[data-theme="spring"] .landing main #hero p {
+  color: #d6e4dc;
+  max-width: 440px;
+}
+
+html[data-theme="spring"] .landing main .btn.btn-primary,
+html[data-theme="spring"] body :is(.btn.btn-primary, .nav-buy, .pay-btn-continue) {
+  background: var(--spring-mint) !important;
+  color: var(--spring-ink) !important;
+  border: 1px solid transparent !important;
+  font-weight: 600;
+  box-shadow: none !important;
+}
+
+html[data-theme="spring"] .landing main .btn.btn-primary:hover,
+html[data-theme="spring"] body .btn.btn-primary:hover {
+  background: var(--spring-mint-hover) !important;
+  box-shadow: var(--spring-halo) !important;
+}
+
+html[data-theme="spring"] body.landing main .btn.btn-outline,
+html[data-theme="spring"] body .btn.btn-outline:not(.cab-logout) {
+  background: rgba(11, 24, 19, 0.56) !important;
+  border: 1px solid rgba(182, 224, 198, 0.22) !important;
+  color: #edf5f0 !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+html[data-theme="spring"] body.landing main .btn.btn-outline:hover,
+html[data-theme="spring"] body .btn.btn-outline:not(.cab-logout):hover {
+  background: rgba(16, 36, 28, 0.72) !important;
+  border-color: var(--spring-border-strong) !important;
+  color: #f6fbf8 !important;
+}
+
+/* ─── Minimalist Spring Dividers (replace winter garlands) ── */
+html[data-theme="spring"] .garland {
+  position: relative;
+  width: min(1072px, 100% - 48px);
+  height: 1px;
+  aspect-ratio: auto !important;
+  margin: 12px auto;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(142, 228, 165, 0.16) 18%,
+    rgba(182, 224, 198, 0.24) 42%,
+    rgba(240, 184, 201, 0.30) 50%,
+    rgba(182, 224, 198, 0.24) 58%,
+    rgba(142, 228, 165, 0.16) 82%,
+    transparent 100%
+  ) !important;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(142, 228, 165, 0.16) 18%,
+    rgba(182, 224, 198, 0.24) 42%,
+    rgba(240, 184, 201, 0.30) 50%,
+    rgba(182, 224, 198, 0.24) 58%,
+    rgba(142, 228, 165, 0.16) 82%,
+    transparent 100%
+  ) !important;
+  opacity: 0.9;
+}
+
+html[data-theme="spring"] .garland::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 1px;
+  background: var(--spring-blossom);
+  opacity: 0.72;
+  box-shadow: 0 0 10px rgba(240, 184, 201, 0.35);
+}
+
+html[data-theme="spring"] .garland-end::before {
+  background: var(--spring-mint);
+  box-shadow: 0 0 10px rgba(142, 228, 165, 0.32);
+}
+
+/* ─── Section Headers ──────────────────────────────────────── */
+html[data-theme="spring"] .landing main h2 {
+  color: #f3f8f5 !important;
+}
+
+html[data-theme="spring"] .landing #pricing .section-subtitle,
+html[data-theme="spring"] .landing main p {
+  color: var(--spring-muted);
+}
+
+/* ─── Pricing Cards (Frosted dark-emerald glass + spring art) ─ */
+html[data-theme="spring"] .landing #pricingGrid {
+  gap: 18px;
+}
+
+html[data-theme="spring"] .landing #pricingGrid button.edition {
+  background: var(--spring-glass) !important;
+  border: 1px solid var(--spring-border) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(125%);
+  backdrop-filter: blur(16px) saturate(125%);
+  color: var(--spring-text) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, background 220ms ease !important;
+}
+
+html[data-theme="spring"] .landing #pricingGrid .edition[data-plan="lifetime"] {
+  border-color: rgba(142, 228, 165, 0.32) !important;
+  background: linear-gradient(180deg, rgba(16, 36, 27, 0.62) 0%, rgba(11, 24, 19, 0.66) 100%) !important;
+}
+
+html[data-theme="spring"] .landing #pricingGrid .edition:is(:hover, :focus-visible) {
+  transform: translateY(-3px);
+  background: var(--spring-glass-hover) !important;
+  border-color: rgba(142, 228, 165, 0.45) !important;
+}
+
+html[data-theme="spring"] .landing #pricingGrid .edition .plan-cover {
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+  background-position: center 44% !important;
+  filter: saturate(0.92) brightness(0.94);
+  --fade: linear-gradient(
+    to bottom,
+    #000 42%,
+    rgba(0, 0, 0, 0.88) 62%,
+    rgba(0, 0, 0, 0.28) 84%,
+    transparent 100%
+  );
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+  transition: filter 240ms ease, transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme="spring"] .landing #pricingGrid .edition:is(:hover, :focus-visible) .plan-cover {
+  filter: saturate(1.04) brightness(1);
+}
+
+/* Dedicated spring covers matching winter plan mapping */
+html[data-theme="spring"] .landing #pricingGrid .edition[data-plan="month"] .plan-cover {
+  background-image: url(/assets/spring/spring-fox.jpg) !important;
+  background-position: center 54% !important;
+}
+
+html[data-theme="spring"] .landing #pricingGrid .edition[data-plan="6months"] .plan-cover {
+  background-image: url(/assets/spring/spring-village.jpg) !important;
+  background-position: center 46% !important;
+}
+
+html[data-theme="spring"] .landing #pricingGrid .edition[data-plan="lifetime"] .plan-cover {
+  background-image: url(/assets/spring/spring-creeper.jpg) !important;
+  background-position: 62% 48% !important;
+}
+
+html[data-theme="spring"] .landing #pricingGrid .edition .value-badge {
+  background: var(--spring-blossom-soft) !important;
+  color: #f6ceda !important;
+  border: 1px solid rgba(240, 184, 201, 0.28);
+  font-weight: 600;
+}
+
+html[data-theme="spring"] .landing #pricingGrid .edition .plan-cost small {
+  color: var(--spring-muted);
+}
+
+html[data-theme="spring"] .landing #pricingGrid .edition .plan-action {
+  color: var(--spring-muted);
+}
+
+html[data-theme="spring"] .landing #pricingGrid .edition i {
+  color: var(--spring-mint);
+}
+
+html[data-theme="spring"] .landing #pricingGrid .edition:hover .plan-action {
+  color: var(--spring-mint);
+}
+
+html[data-theme="spring"] .redeem a {
+  color: var(--spring-mint);
+}
+
+html[data-theme="spring"] .redeem p {
+  color: var(--spring-muted);
+}
+
+/* ─── Telemetry / Stats ────────────────────────────────────── */
+html[data-theme="spring"] .landing #telemetry .z-stats-top {
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--spring-border);
+  background: var(--spring-glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+html[data-theme="spring"] .landing #telemetry .z-stat-card {
+  background: transparent !important;
+  border: 0 !important;
+  border-left: 1px solid var(--spring-border) !important;
+  border-radius: 0 !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  padding: 28px 16px !important;
+}
+
+html[data-theme="spring"] .landing #telemetry .z-stat-card:first-child {
+  border-left: 0 !important;
+}
+
+html[data-theme="spring"] .landing #telemetry .z-stat-card:hover {
+  transform: none;
+  background: rgba(142, 228, 165, 0.04) !important;
+}
+
+html[data-theme="spring"] .landing #telemetry .z-stat-lbl {
+  color: var(--spring-muted);
+}
+
+html[data-theme="spring"] .landing #telemetry .z-stat-num {
+  color: #f3f8f5;
+}
+
+/* ─── "Как начать" (3 Steps) ───────────────────────────────── */
+html[data-theme="spring"] .landing #start .steps > * {
+  background: var(--spring-glass) !important;
+  border: 1px solid var(--spring-border) !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: border-color 220ms ease, background 220ms ease, transform 220ms ease;
+}
+
+html[data-theme="spring"] .landing #start .steps > *:hover {
+  background: var(--spring-glass-hover) !important;
+  border-color: var(--spring-border-strong) !important;
+  transform: translateY(-2px);
+}
+
+/* Spring landscape backdrop inside each step card */
+html[data-theme="spring"] .landing #start .steps > *::after {
+  background: url(/assets/spring/spring-hero.jpg) 18% 58% / 260% auto no-repeat !important;
+  opacity: 0.28;
+  height: 142px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 18%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 18%, transparent 100%);
+}
+
+html[data-theme="spring"] .landing #start .steps > :nth-child(2)::after {
+  background-position: 50% 56% !important;
+}
+
+html[data-theme="spring"] .landing #start .steps > :last-child::after {
+  background-position: 82% 56% !important;
+}
+
+/* Snow-free spring step icons (book, emerald chest, grass block + arrow) */
+html[data-theme="spring"] .steps .step-art {
+  background-color: transparent !important;
+  background-image: url(/assets/spring/spring-items.png) !important;
+  background-size: 300% auto !important;
+  background-repeat: no-repeat !important;
+  background-blend-mode: normal !important;
+  -webkit-mask: none !important;
+  mask: none !important;
+  filter: drop-shadow(0 6px 14px rgba(5, 16, 12, 0.45));
+}
+
+html[data-theme="spring"] .landing #start .steps small {
+  color: var(--spring-mint);
+}
+
+html[data-theme="spring"] .landing #start .steps strong {
+  color: #f3f8f5;
+}
+
+html[data-theme="spring"] .landing #start .steps > * {
+  color: var(--spring-muted);
+}
+
+/* ─── Reviews ──────────────────────────────────────────────── */
+html[data-theme="spring"] .rd-glass {
+  background: var(--spring-glass) !important;
+  border: 1px solid var(--spring-border) !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+html[data-theme="spring"] .rd-bar i {
+  background: var(--spring-mint) !important;
+}
+
+/* ─── FAQ ──────────────────────────────────────────────────── */
+html[data-theme="spring"] .landing #faq h2 {
+  position: relative;
+  padding-top: 14px;
+}
+
+/* Restraint: one tiny hairline spring accent above FAQ title */
+html[data-theme="spring"] .landing #faq h2::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 36px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--spring-mint), var(--spring-blossom));
+}
+
+html[data-theme="spring"] .landing #faq > div:first-child::after {
+  background: url(/assets/spring/spring-fox.jpg) center 56% / cover no-repeat !important;
+  -webkit-mask-image: radial-gradient(ellipse 52% 52%, #000 32%, transparent 98%);
+  mask-image: radial-gradient(ellipse 52% 52%, #000 32%, transparent 98%);
+  filter: saturate(0.92) brightness(0.88);
+  border-radius: 16px;
+}
+
+html[data-theme="spring"] #faq details {
+  border-top: 1px solid var(--spring-border);
+}
+
+html[data-theme="spring"] #faq summary .line-icon {
+  color: var(--spring-mint);
+}
+
+html[data-theme="spring"] #faq summary:hover .line-icon,
+html[data-theme="spring"] #faq details[open] summary .line-icon {
+  color: var(--spring-blossom);
+}
+
+html[data-theme="spring"] #faq details p {
+  color: var(--spring-muted);
+}
+
+/* ─── Community Cards ──────────────────────────────────────── */
+html[data-theme="spring"] .landing main section.community > a {
+  background: var(--spring-glass) !important;
+  border: 1px solid var(--spring-border) !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  transition: border-color 220ms ease, background 220ms ease, transform 220ms ease;
+}
+
+html[data-theme="spring"] .landing main section.community > a:hover {
+  background: var(--spring-glass-hover) !important;
+  border-color: var(--spring-border-strong) !important;
+  color: var(--spring-mint);
+  transform: translateY(-2px);
+}
+
+html[data-theme="spring"] .landing main section.community span {
+  color: var(--spring-muted);
+}
+
+/* ─── Footer ───────────────────────────────────────────────── */
+html[data-theme="spring"] .landing .footer-ref::after {
+  background: url(/assets/spring/spring-hero.jpg) 78% 58% / cover no-repeat !important;
+  opacity: 0.14;
+  -webkit-mask-image: radial-gradient(ellipse at bottom right, #000, transparent 72%);
+  mask-image: radial-gradient(ellipse at bottom right, #000, transparent 72%);
+}
+
+html[data-theme="spring"] .footer-links a:hover,
+html[data-theme="spring"] .footer-links a.active {
+  color: var(--spring-mint) !important;
+}
+
+html[data-theme="spring"] .footer-dash {
+  background: var(--spring-border);
+}
+
+/* ─── Cabinet (Account Page) ───────────────────────────────── */
+html[data-theme="spring"] body.account :is(
+  .profile-cover,
+  .account-lines,
+  .side-support,
+  .access,
+  #overviewSlot,
+  .orders,
+  #cabNav,
+  .account-payments
+),
+html[data-theme="spring"] body.account .cab-shell :is(.cab-card, .cab-stat) {
+  background: var(--spring-glass) !important;
+  border: 1px solid var(--spring-border) !important;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+}
+
+html[data-theme="spring"] body.account .profile-top .profile-cover {
+  border-bottom: 0 !important;
+  background:
+    linear-gradient(90deg, rgba(8, 20, 16, 0.90) 18%, rgba(8, 20, 16, 0.56) 100%),
+    url(/assets/spring/spring-village.jpg) center 48% / cover no-repeat !important;
+}
+
+html[data-theme="spring"] body.account .profile-top .account-lines {
+  border-top: 0 !important;
+}
+
+html[data-theme="spring"] body.account .profile-top .account-lines > div {
+  border-top: 1px solid var(--spring-border) !important;
+}
+
+html[data-theme="spring"] body.account .profile-cover :is(.cab-avatar-btn, .cab-avatar) {
+  box-shadow: 0 0 0 2px rgba(142, 228, 165, 0.42);
+}
+
+html[data-theme="spring"] body.account .profile-cover .cab-avatar {
+  background: #173327;
+  color: var(--spring-mint);
+}
+
+html[data-theme="spring"] body.account #access {
+  padding-top: 24px;
+}
+
+html[data-theme="spring"] body.account #access.subscribed {
+  background:
+    linear-gradient(90deg, rgba(9, 21, 17, 0.96) 36%, rgba(9, 21, 17, 0.72) 60%, rgba(9, 21, 17, 0.34) 100%),
+    url(/assets/spring/spring-village.jpg) right 48% / cover no-repeat !important;
+}
+
+html[data-theme="spring"] body.account :is(#access.subscribed .with.slim, #btnDownloadClient) {
+  background: var(--spring-mint) !important;
+  color: var(--spring-ink) !important;
+  border-color: transparent !important;
+}
+
+html[data-theme="spring"] body.account :is(#access.subscribed .with.slim, #btnDownloadClient):is(:hover, :focus-visible):enabled {
+  background: var(--spring-mint-hover) !important;
+  box-shadow: var(--spring-halo) !important;
+}
+
+html[data-theme="spring"] body.account #cabNav .cab-nav-btn:is(:hover, .active) {
+  color: var(--spring-mint) !important;
+  background: rgba(142, 228, 165, 0.12) !important;
+}
+
+html[data-theme="spring"] body.account #cabKeyForm #cabKeyInput {
+  background: rgba(7, 17, 14, 0.72) !important;
+  border: 1px solid rgba(182, 224, 198, 0.2) !important;
+}
+
+html[data-theme="spring"] body.account :is(.slim, .side-support a),
+html[data-theme="spring"] body.account #cabKeyBtn {
+  border-color: rgba(182, 224, 198, 0.22) !important;
+}
+
+html[data-theme="spring"] body.account :is(.slim, .side-support a):hover,
+html[data-theme="spring"] body.account #cabKeyBtn:hover {
+  border-color: var(--spring-mint) !important;
+  color: var(--spring-mint) !important;
+}
+
+html[data-theme="spring"] .account .account-lines .cab-logout:hover {
+  color: var(--spring-blossom) !important;
+}
+
+/* ─── Documents & Legal Pages ──────────────────────────────── */
+html[data-theme="spring"] .doc-side,
+html[data-theme="spring"] .doc-main,
+html[data-theme="spring"] .legal-card {
+  background: var(--spring-glass) !important;
+  border: 1px solid var(--spring-border) !important;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+html[data-theme="spring"] .doc-tab.active {
+  color: var(--spring-mint) !important;
+  background: rgba(142, 228, 165, 0.12) !important;
+}
+
+html[data-theme="spring"] .doc-main a,
+html[data-theme="spring"] .doc-head svg,
+html[data-theme="spring"] .doc-help svg,
+html[data-theme="spring"] .doc-page .doc-help a {
+  color: var(--spring-mint) !important;
+}
+
+html[data-theme="spring"] .doc-page .doc-help a {
+  background: rgba(142, 228, 165, 0.10) !important;
+}
+
+/* ─── Modals (Auth & Payment) ──────────────────────────────── */
+html[data-theme="spring"] body.auth-open #modalAuth.auth-page {
+  background:
+    radial-gradient(ellipse 65% 48% at 22% 12%, rgba(44, 118, 86, 0.22), transparent 68%),
+    radial-gradient(ellipse 46% 36% at 84% 18%, rgba(214, 146, 168, 0.10), transparent 64%),
+    #07120e !important;
+}
+
+html[data-theme="spring"] body .modal-overlay {
+  background: rgba(5, 13, 10, 0.84) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  backdrop-filter: blur(10px) !important;
+}
+
+html[data-theme="spring"] body .modal-overlay .modal {
+  background: rgba(10, 22, 18, 0.92) !important;
+  border: 1px solid var(--spring-border) !important;
+}
+
+html[data-theme="spring"] body .pay-modal .pay-summary {
+  background: rgba(12, 26, 21, 0.94) !important;
+}
+
+html[data-theme="spring"] body .pay-modal .pay-modal-foot {
+  background: rgba(9, 20, 16, 0.94) !important;
+}
+
+html[data-theme="spring"] body .pay-modal .pay-plan-tab.active {
+  background: var(--spring-mint) !important;
+  color: var(--spring-ink) !important;
+}
+
+html[data-theme="spring"] body .pay-modal .pay-method-card.active {
+  color: var(--spring-mint) !important;
+  background: rgba(142, 228, 165, 0.12) !important;
+  border-color: var(--spring-mint) !important;
+}
+
+html[data-theme="spring"] body .pay-modal .pay-btn-funpay {
+  background: rgba(15, 31, 25, 0.72);
+  border-color: var(--spring-border);
+}
+
+html[data-theme="spring"] #modalAuth .ap-wrap .ap-field input {
+  background: rgba(11, 24, 19, 0.86);
+  border-color: rgba(182, 224, 198, 0.18);
+}
+
+html[data-theme="spring"] #modalAuth .ap-wrap .ap-field input:focus {
+  border-color: var(--spring-mint) !important;
+}
+
+html[data-theme="spring"] #modalAuth #authSubmit:not(:disabled) {
+  background: var(--spring-mint) !important;
+  color: var(--spring-ink) !important;
+}
+
+html[data-theme="spring"] body :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--spring-mint);
+  outline-offset: 4px;
+}
+
+/* ─── Admin Panel ──────────────────────────────────────────── */
+html[data-theme="spring"] body:has(#app) .bg {
+  background:
+    radial-gradient(ellipse 70% 55% at 20% 0%, rgba(44, 118, 86, 0.24), transparent 70%),
+    radial-gradient(ellipse 55% 42% at 86% 18%, rgba(214, 146, 168, 0.10), transparent 68%),
+    linear-gradient(180deg, #07130f, #0a1813 55%, #081110) !important;
+}
+
+html[data-theme="spring"] body:has(#app) :is(.box, .stat, .tw, nav) {
+  background: var(--spring-glass) !important;
+  border-color: var(--spring-border) !important;
+}
+
+html[data-theme="spring"] body:has(#app) button:not(.g):not(.d):not(.ok) {
+  background: var(--spring-mint) !important;
+  color: var(--spring-ink) !important;
+}
+
+/* ─── Responsive Refinements ───────────────────────────────── */
+@media (max-width: 760px) {
+  html[data-theme="spring"] .landing main #hero {
+    min-height: 0;
+    padding: 40px 0 44px;
+    gap: 24px;
+  }
+
+  html[data-theme="spring"] .landing main #hero::before {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(7, 19, 15, 0.42) 0%,
+        rgba(7, 19, 15, 0.72) 52%,
+        #081511 94%
+      ),
+      url(/assets/spring/spring-hero.jpg) 45% center / cover no-repeat !important;
+  }
+
+  html[data-theme="spring"] .landing #telemetry .z-stat-card {
+    padding: 18px 8px !important;
+  }
+
+  html[data-theme="spring"] .garland {
+    width: min(calc(100% - 32px), 576px);
+  }
+
+  html[data-theme="spring"] .landing #faq h2::after {
+    width: 28px;
+  }
+
+  html[data-theme="spring"] body.account .profile-top .profile-cover {
+    background:
+      linear-gradient(90deg, rgba(8, 20, 16, 0.90), rgba(8, 20, 16, 0.62)),
+      url(/assets/spring/spring-village.jpg) 60% center / cover no-repeat !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="spring"] canvas.spring-atmosphere {
+    display: none !important;
+  }
+
+  html[data-theme="spring"] .landing #pricingGrid button.edition,
+  html[data-theme="spring"] .landing #start .steps > *,
+  html[data-theme="spring"] .landing main section.community > a {
+    transition: none !important;
+  }
+}

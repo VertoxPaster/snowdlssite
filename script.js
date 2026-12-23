@@ -76,6 +76,7 @@ function handleAuthQuery() {
    COLORS → CSS Variables
 ════════════════════════════════════════ */
 function applyColors() {
+  if (window.THEME_CONFIG && window.THEME_CONFIG.isSpringTheme) return;
   const c = CONFIG.colors;
   const s = document.documentElement.style;
   s.setProperty('--primary',       c.primary);

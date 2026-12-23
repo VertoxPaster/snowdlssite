@@ -545,6 +545,7 @@ boot();
 
 // ---------- снег на фоне
 (function snow() {
+  if (window.THEME_CONFIG && window.THEME_CONFIG.isSpringTheme) return;
   const cv = $('#snow');
   if (!cv || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const ctx = cv.getContext('2d');

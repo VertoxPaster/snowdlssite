@@ -48,6 +48,8 @@
 <link rel="stylesheet" href="/grid.css">
 <link rel="stylesheet" href="/checkout.css">
 <link rel="stylesheet" href="/system.css?v=lower1">
+<script src="/theme.config.js?v=spring1"></script>
+<link rel="stylesheet" href="/spring.css?v=spring1">
 </head>
 <body class="ready">
 
@@ -158,6 +160,7 @@
 <script>
 /* Мелкий снег — тот же, что на главной */
 (function () {
+  if (window.THEME_CONFIG && window.THEME_CONFIG.isSpringTheme) return;
   var canvas = document.getElementById('cabSnow'); if (!canvas) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { canvas.style.display = 'none'; return; }
   var ctx = canvas.getContext('2d'), W = 0, H = 0, dpr = 1, flakes = [];
@@ -189,6 +192,7 @@
   requestAnimationFrame(frame);
 })();
 </script>
+<script src="/spring-petals.js?v=spring1" defer></script>
 
 </body>
 </html>

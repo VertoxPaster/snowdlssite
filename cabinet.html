@@ -17,7 +17,9 @@
 <link rel="stylesheet" href="/grid.css">
 <link rel="stylesheet" href="/checkout.css">
 <link rel="stylesheet" href="/system.css?v=accountwinter1">
-<script src="/static/valley.js"></script>
+<script src="/theme.config.js?v=spring1"></script>
+<link rel="stylesheet" href="/spring.css?v=spring1">
+<script src="/static/valley.js?v=spring1"></script>
 </head>
 <body class="ready account">
 
@@ -363,6 +365,7 @@
 <script>
 /* Мелкий снег — тот же, что на главной (static/snow.js), только без привязки к .top-bg */
 (function () {
+  if (window.THEME_CONFIG && window.THEME_CONFIG.isSpringTheme) return;
   var canvas = document.getElementById('cabSnow');
   if (!canvas) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { canvas.style.display = 'none'; return; }
@@ -405,6 +408,7 @@
 </script>
 <script src="cabinet.js?v=motion1"></script>
 <script src="client-auth.js"></script>
+<script src="/spring-petals.js?v=spring1" defer></script>
 
 </body>
 </html>
