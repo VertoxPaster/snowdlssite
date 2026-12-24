@@ -5,7 +5,7 @@
 // ============================================================
 
 window.THEME_CONFIG = {
-  isSpringTheme: true
+  isSpringTheme: false
 };
 
 (function applyInitialTheme() {
