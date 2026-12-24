@@ -86,9 +86,9 @@ def _get_env_hex32(name: str) -> bytes:
     return raw
 
 
- def _validate_crypto_env():
-     _get_env_hex32("MOD_MASTER_KEY")
-     _get_env_hex32("SERVER_HB_PEPPER")
+def _validate_crypto_env():
+    _get_env_hex32("MOD_MASTER_KEY")
+    _get_env_hex32("SERVER_HB_PEPPER")
 
 
 def _store_session_pak(pak_token: str, session_key: bytes, hwid: str) -> None:
