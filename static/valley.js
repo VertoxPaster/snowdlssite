@@ -1,4 +1,5 @@
 (() => {
+  if (window.THEME_CONFIG && window.THEME_CONFIG.isSpringTheme) return;
   const periods = [
     [0, 'night'], [5, 'twilight'], [6, 'dawn'], [8, 'day'],
     [16, 'evening'], [18, 'sunset'], [19, 'twilight'], [21, 'night']

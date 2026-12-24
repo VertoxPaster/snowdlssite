@@ -1,6 +1,11 @@
 // Мелкий снег: идёт только ниже первого разделителя (там, где тёмно-серый фон).
 // На первом экране с картинкой (.top-bg) снега нет.
 (function () {
+  if (window.THEME_CONFIG && window.THEME_CONFIG.isSpringTheme) {
+    var sc = document.getElementById('snowCanvas');
+    if (sc) sc.style.display = 'none';
+    return;
+  }
   var canvas = document.getElementById('snowCanvas');
   var topBg = document.querySelector('.top-bg');
   if (!canvas || !topBg) return;
