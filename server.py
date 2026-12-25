@@ -89,6 +89,10 @@ def _get_env_hex32(name: str) -> bytes:
 def _validate_crypto_env():
     _get_env_hex32("MOD_MASTER_KEY")
     _get_env_hex32("SERVER_HB_PEPPER")
+    _get_env_hex32("SERVER_ENVELOPE_SIGN_KEY")
+    for opt in ("LOADER_SHA256", "STUB_SHA256", "DLL_SHA256", "JVM_DLL_SHA256"):
+        if not os.environ.get(opt, "").strip():
+            logger.warning("Optional integrity env %s is not set", opt)
 
 
 def _store_session_pak(pak_token: str, session_key: bytes, hwid: str) -> None:
@@ -561,6 +565,7 @@ def is_hwid_reset(product):
 
 def reset_user_hwid(user_id):
     _db("UPDATE users SET hwid='', hwid_bound_at='' WHERE id=?", (user_id,))
+    revoke_remember(user_id)
 
 
 def grant_product(user_id, product, source, payment_method=None):
@@ -649,10 +654,18 @@ def _resolve_base_url(h=None) -> str:
     if SITE_URL:
         return SITE_URL
     if h is not None:
-        host = (h.headers.get("X-Forwarded-Host") or h.headers.get("Host") or "").strip()
-        proto = (h.headers.get("X-Forwarded-Proto") or "https").strip()
-        if host:
-            return f"{proto}://{host}".rstrip("/")
+        raw_host = (
+            (h.headers.get("X-Forwarded-Host") if TRUST_PROXY else None)
+            or h.headers.get("Host")
+            or ""
+        ).split(",")[0].strip()
+        raw_proto = (
+            (h.headers.get("X-Forwarded-Proto") if TRUST_PROXY else None)
+            or "https"
+        ).split(",")[0].strip().lower()
+        proto = "https" if raw_proto == "https" else "http"
+        if raw_host and re.fullmatch(r"[A-Za-z0-9.-]+(?::\d{1,5})?", raw_host):
+            return f"{proto}://{raw_host}".rstrip("/")
     return f"http://127.0.0.1:{PORT}"
 
 
@@ -687,14 +700,20 @@ def _is_valid_hwid(hwid: str) -> bool:
 
 
 def _check_loader_hash(h, body: dict) -> bool:
-    expected = os.environ.get("LOADER_SHA256", "").strip().lower()
-    if not expected:
+    raw_expected = os.environ.get("LOADER_SHA256", "").strip().lower()
+    if not raw_expected:
+        return True
+    allowed = [x.strip() for x in raw_expected.split(",") if re.fullmatch(r"[0-9a-f]{64}", x.strip())]
+    if not allowed:
         return True
     actual = str(body.get("loader_hash") or "").strip().lower()
-    if not re.fullmatch(r"[0-9a-f]{64}", actual) or not secrets.compare_digest(actual, expected):
+    matched = bool(re.fullmatch(r"[0-9a-f]{64}", actual)) and any(
+        secrets.compare_digest(actual, exp) for exp in allowed
+    )
+    if not matched:
         logger.warning(
             "launcher outdated loader_hash: ip=%s got=%s... expected=%s...",
-            h.client_ip(), actual[:12], expected[:12],
+            h.client_ip(), actual[:12], allowed[0][:12],
         )
         h.json_out(
             {
@@ -958,10 +977,15 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
 
 @route("GET", "/api/launcher/pak")
 def launcher_session_pak(h, body, user):
+    k_ip = "pak_ip:" + h.client_ip()
+    if throttled(k_ip, 30, 300):
+        return h.json_out({"status": "error", "message": "Слишком много запросов пакета"}, 429)
+
     qs = urllib.parse.parse_qs(urlsplit(h.path).query)
     pak_token = (qs.get("token") or [""])[0].strip()
 
     if not re.fullmatch(r"[0-9a-f]{64}", pak_token):
+        note_fail(k_ip)
         return h.json_out({"status": "error", "message": "Некорректный токен пакета"}, 400)
 
     try:
@@ -973,6 +997,7 @@ def launcher_session_pak(h, body, user):
 
     sess = _pop_session_pak(pak_token)
     if not sess:
+        note_fail(k_ip)
         return h.json_out({"status": "error", "message": "Токен пакета истёк или уже использован"}, 401)
 
     try:
@@ -1054,14 +1079,6 @@ def launcher_auth(h, body, user):
 
     if not ident or not password:
         return h.json_out({"status": "error", "message": "Введите логин и пароль"}, 400)
-    if not _is_valid_hwid(hwid):
-        return h.json_out({"status": "error", "message": "Некорректный HWID устройства"}, 400)
-    if not re.fullmatch(r"[0-9a-f]{32}", nonce):
-        return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
-    if not client_pub or len(client_pub) > 256:
-        return h.json_out({"status": "error", "message": "Отсутствует ключ сессии (обновите лаунчер)"}, 400)
-    if not _consume_nonce(nonce):
-        return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
     if len(password) > MAX_PW or len(ident) > 254:
         return h.json_out({"status": "error", "message": "Неверный логин или пароль"}, 401)
 
@@ -1069,6 +1086,19 @@ def launcher_auth(h, body, user):
     k_id = "lnc_id:" + ident.lower()
     if throttled(k_ip, 20, 900) or throttled(k_id, 8, 900):
         return h.json_out({"status": "error", "message": "Слишком много попыток. Подождите 15 минут"}, 429)
+
+    if not _is_valid_hwid(hwid):
+        note_fail(k_ip)
+        return h.json_out({"status": "error", "message": "Некорректный HWID устройства"}, 400)
+    if not re.fullmatch(r"[0-9a-f]{32}", nonce):
+        note_fail(k_ip)
+        return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
+    if not client_pub or len(client_pub) > 256:
+        note_fail(k_ip)
+        return h.json_out({"status": "error", "message": "Отсутствует ключ сессии (обновите лаунчер)"}, 400)
+    if not _consume_nonce(nonce):
+        note_fail(k_ip)
+        return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
 
     u = _db1(
         "SELECT * FROM users WHERE lower(username)=lower(?) OR lower(email)=lower(?)",
@@ -1156,12 +1186,16 @@ def launcher_web_session(h, body, user):
         note_fail(k_ip)
         return h.json_out({"status": "error", "message": "Сессия сайта недействительна"}, 401)
     if not _is_valid_hwid(hwid):
+        note_fail(k_ip)
         return h.json_out({"status": "error", "message": "Некорректный HWID устройства"}, 400)
     if not re.fullmatch(r"[0-9a-f]{32}", nonce):
+        note_fail(k_ip)
         return h.json_out({"status": "error", "message": "Некорректный nonce сессии"}, 400)
     if not client_pub or len(client_pub) > 256:
+        note_fail(k_ip)
         return h.json_out({"status": "error", "message": "Отсутствует ключ сессии (обновите лаунчер)"}, 400)
     if not _consume_nonce(nonce):
+        note_fail(k_ip)
         return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
     if u["banned"]:
         return h.json_out({"status": "error", "message": "Аккаунт заблокирован"}, 403)
@@ -1436,6 +1470,7 @@ def auth_password(h, body, user):
         return h.json_out({"message": "Новый пароль: от %d до %d символов" % (MIN_PW, MAX_PW)}, 400)
     _db("UPDATE users SET pass_hash=? WHERE id=?", (hash_password(new_pw), user["id"]))
     _db("DELETE FROM tokens WHERE user_id=? AND token<>?", (user["id"], user["_token"]))
+    revoke_remember(user["id"])
     return h.json_out({"success": True})
 
 
@@ -1939,7 +1974,7 @@ def settle_payment(order_id):
         d = _db1("SELECT discount FROM promocodes WHERE code=?", (row["promo"],))
         _db("UPDATE promocodes SET uses=uses+1 WHERE code=?", (row["promo"],))
         _db(
-            "INSERT INTO promo_uses(code,user_id,order_id,discount,amount,used_at) VALUES(?,?,?,?,?,?)",
+            "INSERT INTO promo_uses(code,user_id,order_id,discount,amount,used_at) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
             (row["promo"], row["user_id"], order_id, int(d["discount"]) if d else 0, row["amount"], now_iso()),
         )
     return True
@@ -2187,6 +2222,7 @@ def admin_update(h, body, user):
             return h.json_out({"message": "Пароль минимум 8 символов"}, 400)
         _db("UPDATE users SET pass_hash=? WHERE id=?", (hash_password(str(body["password"])), uid))
         _db("DELETE FROM tokens WHERE user_id=? AND token<>?", (uid, user.get("_token")))
+        revoke_remember(uid)
     if "username" in body and body.get("username"):
         val = str(body["username"]).strip()
         if not re.fullmatch(r"[A-Za-z0-9_]{3,20}", val):
@@ -2260,6 +2296,7 @@ def admin_ban(h, body, user):
     _db("UPDATE users SET banned=? WHERE id=?", (banned, uid))
     if banned:
         _db("DELETE FROM tokens WHERE user_id=?", (uid,))
+        revoke_remember(uid)
     return h.json_out({"success": True, "banned": bool(banned)})
 
 
@@ -2647,16 +2684,38 @@ def _safe_join(base, rel):
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    server_version = "web"
+    sys_version = ""
 
     def log_message(self, fmt, *args):
         logger.debug("HTTP %s - %s", self.client_ip(), fmt % args)
 
     def client_ip(self):
         if TRUST_PROXY:
-            fwd = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-            if fwd:
-                return fwd
+            cf_ip = (self.headers.get("CF-Connecting-IP") or "").strip()
+            if cf_ip and len(cf_ip) <= 64:
+                return cf_ip
+            xff = [p.strip() for p in (self.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
+            if xff:
+                return xff[-1][:64]
         return self.client_address[0]
+
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Strict-Transport-Security", "max-age=31536000")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        clean_path = urlsplit(self.path).path
+        if clean_path in ("/admin", "/admin/", "/admin.html", "/admin.js"):
+            self.send_header("Cache-Control", "no-store")
+        if clean_path in ("/admin", "/admin/", "/admin.html"):
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            )
+        super().end_headers()
 
     def bearer_token(self):
         auth = self.headers.get("Authorization", "")

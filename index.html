@@ -17,8 +17,8 @@
 <link rel="stylesheet" href="/grid.css">
 <link rel="stylesheet" href="/checkout.css">
 <link rel="stylesheet" href="/system.css?v=sync2">
-<script src="/theme.config.js?v=spring1"></script>
-<link rel="stylesheet" href="/spring.css?v=spring1">
+<script src="/theme.config.js?v=spring2"></script>
+<link rel="stylesheet" href="/spring.css?v=spring2">
 <script src="/static/valley.js?v=spring1"></script>
 </head>
 <body class="ready landing">
@@ -37,6 +37,7 @@
   <div class="mast">
 
     <ul class="mast-links" id="navCenter">
+      <li class="spring-only"><a href="#spring-features">Возможности</a></li>
       <li><a href="#pricing"  data-i18n="nav3">Тарифы</a></li>
       <li><a href="/documents" data-i18n="nav1">Документы</a></li>
     <li><a href="#start">Как начать</a></li><li><a href="#faq">FAQ</a></li></ul>
@@ -70,6 +71,7 @@
 </nav>
 
 <div class="mobile-menu" id="mobileMenu">
+  <a class="spring-only" href="#spring-features" onclick="closeMobileMenu()">Возможности</a>
   <a href="#pricing"  onclick="closeMobileMenu()" data-mob-i18n="nav3">Тарифы</a>
   <a href="/documents" onclick="closeMobileMenu()" data-mob-i18n="nav1">Документы</a>
 <a href="#start" onclick="closeMobileMenu()">Как начать</a><a href="#faq" onclick="closeMobileMenu()">FAQ</a>  <button class="mobile-auth" id="mobileAuth" type="button" onclick="closeMobileMenu(); onAuthClick()">
@@ -85,13 +87,36 @@
   
   <div class="build-info">Minecraft 1.21.11 <span>Fabric</span></div>
   <h1>SnowClient</h1>
+  <div class="spring-hero-title spring-only">Играй по своим<br>правилам.</div>
   <p>Держи фокус на PvP. Настрой HUD, визуальные эффекты и модули под свой стиль боя.</p>
   <div class="actions"><a href="#pricing" class="btn btn-primary" id="heroBtnPrices">Посмотреть цены</a><a href="#start" class="btn btn-outline">Как начать</a></div>
  </div>
+ <a class="spring-scroll spring-only" href="#spring-features" aria-label="Перейти к возможностям"><span>Открой больше</span><span aria-hidden="true">↓</span></a>
 <div class="laptop-view">
 <img class="idea-art" src="/static/idea-laptop.png" alt="Проект SnowClient в IntelliJ IDEA на ноутбуке" width="1536" height="1024" fetchpriority="high">
 </div>
 <script src="/static/laptop.js?v=detail2" defer></script>
+</section>
+<section id="spring-features" class="spring-only spring-scene spring-scene-features" aria-labelledby="spring-features-title">
+  <div class="spring-scene-inner">
+    <div class="spring-scene-copy">
+      <div class="spring-kicker">Персонализация</div>
+      <h2 id="spring-features-title">Твой стиль.<br>Твои настройки.</h2>
+      <p>Настраивай интерфейс, HUD и визуальные эффекты под себя. Собери именно тот набор функций, который нужен тебе в игре.</p>
+      <div class="spring-feature-list"><span>ClickGUI</span><span>Кастомный HUD</span><span>Визуальные эффекты</span></div>
+      <a class="btn btn-primary" href="#pricing">Выбрать тариф</a>
+    </div>
+  </div>
+</section>
+<section id="spring-performance" class="spring-only spring-scene spring-scene-performance" aria-labelledby="spring-performance-title">
+  <div class="spring-scene-inner">
+    <div class="spring-scene-copy">
+      <div class="spring-kicker">Производительность</div>
+      <h2 id="spring-performance-title">Меньше лишнего.<br>Больше игры.</h2>
+      <p>Оптимизация FPS, удобное управление и настраиваемые модули — всё в одном клиенте для Minecraft 1.21.11.</p>
+      <a class="btn btn-outline" href="#start">Как начать <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
 </section>
 <div class="garland garland-hero" aria-hidden="true"></div>
 <section id="pricing">
@@ -194,6 +219,13 @@
 
 <div class="garland garland-end" aria-hidden="true"></div>
 </main>
+<script>
+  // Spring changes the landing narrative; original IDs and handlers stay intact.
+  if (document.documentElement.dataset.theme === 'spring') {
+    const main = document.querySelector('main');
+    main.insertBefore(document.getElementById('telemetry'), document.getElementById('spring-performance'));
+  }
+</script>
 <footer class="footer footer-ref">
   <div class="footer-ref-inner">
     <div class="footer-big">SnowClient</div>

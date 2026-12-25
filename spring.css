@@ -880,3 +880,203 @@ html[data-theme="spring"] body:has(#app) button:not(.g):not(.d):not(.ok) {
     transition: none !important;
   }
 }
+
+/* Spring cinematic landing — independent from the winter layout. */
+html:not([data-theme="spring"]) .spring-only { display:none !important; }
+html[data-theme="spring"] body.landing {
+  --width:1180px;
+  --spring-mint:#e7ad91;
+  --spring-mint-hover:#ffd0ad;
+  --spring-ink:#221812;
+  --spring-border:rgba(255,235,215,.15);
+  --spring-border-strong:rgba(231,173,145,.55);
+  --spring-halo:0 6px 26px #e7ad9130;
+  --spring-text:#f9f3ea;
+  --spring-muted:#b8bdb0;
+  --spring-glass:#18221e;
+  --spring-glass-hover:#202c24;
+  --sage:#e7ad91;
+  --primary:#e7ad91;
+  --primary-light:#ffd0ad;
+  --core-green:#e7ad91;
+  background:#101a16 !important;
+}
+html[data-theme="spring"] body.landing .bg-base { background:#101a16 !important; }
+html[data-theme="spring"] body.landing :is(.bg-grid,.cursor-glow,.garland,canvas.spring-atmosphere) { display:none !important; }
+html[data-theme="spring"] body.landing #navbar.navbar {
+  background:#101813ed !important; height:68px; border-bottom:1px solid #ffffff16 !important;
+}
+html[data-theme="spring"] body.landing #navbar::after { display:none !important; }
+html[data-theme="spring"] .landing #navbar .mast { width:min(1180px,100% - 64px);height:68px;gap:32px; }
+html[data-theme="spring"] .landing #navbar .wordmark { font-weight:800;letter-spacing:-.055em;font-size:23px; }
+html[data-theme="spring"] .landing #navbar .mast-links { gap:28px; }
+html[data-theme="spring"] .landing #navbar .mast-links a { color:#cad0c5;font-size:13px;font-weight:500; }
+html[data-theme="spring"] .landing #navbar .mast-links a:hover { color:#ffd0ad; }
+@layer buttonEffects {
+  html[data-theme="spring"] body.landing #navbar .mast-actions .nav-auth,
+  html[data-theme="spring"] body.landing #mobileAuth {
+    background:#e7ad91 !important;color:#221812 !important;
+  }
+}
+html[data-theme="spring"] .landing #mobileMenu {top:76px;}
+html[data-theme="spring"] .landing main {overflow:clip; background:#101a16; }
+html[data-theme="spring"] .landing main #hero {
+  width:100%; min-height:clamp(650px,calc(100svh - 68px),900px);
+  margin:0; padding:70px max(5%, calc((100% - 1180px)/2)) 92px;
+  display:flex; flex-direction:column; justify-content:center; align-items:flex-end;
+  position:relative; isolation:isolate; text-align:left; gap:0;
+  background:#17251e !important;
+}
+html[data-theme="spring"] .landing main #hero::before {
+  inset:0; width:100%; height:100%; transform:none; mask-image:none; -webkit-mask-image:none;
+  background:linear-gradient(90deg,transparent 30%,#111a1760 58%,#101811b0 100%),
+    linear-gradient(0deg,#101a16 0%,transparent 23%,transparent 80%,#101a1640 100%),
+    url(/assets/spring/cinematic-hero.png) center 46%/cover no-repeat !important;
+}
+html[data-theme="spring"] .landing #hero .laptop-view { display:none !important; }
+html[data-theme="spring"] .landing #hero .intro {
+  width:min(49%,550px); margin:0; display:block; text-align:left; position:relative; z-index:1;
+}
+html[data-theme="spring"] .landing #hero .build-info {
+  background:transparent; border:0; backdrop-filter:none; padding:0; border-radius:0 !important;
+  font-size:12px; font-weight:600; letter-spacing:.04em; color:#f9e8d5;
+}
+html[data-theme="spring"] .landing #hero .build-info::before { background:#e7ad91; box-shadow:none; width:6px; height:6px; }
+html[data-theme="spring"] .landing #hero .build-info span {color:#ffd0ad;}
+html[data-theme="spring"] .landing main #hero h1 {
+  font-size:clamp(48px,6.2vw,92px) !important; line-height:.97 !important;
+  font-weight:800 !important; margin:18px 0 12px; letter-spacing:-.075em !important;
+  color:#fff9ed; text-shadow:0 6px 34px #16201870;
+}
+html[data-theme="spring"] .landing #hero .spring-hero-title {
+  font-size:clamp(27px,3.8vw,57px);font-weight:650;line-height:1.04;letter-spacing:-.055em;
+  color:#f7d8c0;margin:0 0 23px;text-shadow:0 3px 22px #1118;
+}
+html[data-theme="spring"] .landing main #hero p {
+  color:#f2eee4; font-size:17px; line-height:1.65; max-width:430px; margin:0;
+  text-shadow:0 2px 12px #111;
+}
+html[data-theme="spring"] .landing main #hero .actions { margin-top:32px;justify-content:flex-start; flex-wrap:wrap; gap:12px; }
+html[data-theme="spring"] .landing main .btn {min-width:0; padding:0 23px;height:48px;display:inline-flex;align-items:center;justify-content:center; gap:10px;font-weight:650;}
+html[data-theme="spring"] .landing main .btn.btn-outline {background:#121c18a8 !important;border-color:#fff5 !important;color:#fff4ea !important;}
+html[data-theme="spring"] .landing main .spring-scroll {
+  position:absolute;bottom:27px;left:max(5%,calc((100% - 1180px)/2));color:#f5eee2;
+  display:flex; align-items:center;gap:13px;font-size:12px;text-decoration:none;
+}
+html[data-theme="spring"] .spring-scroll span:last-child {width:35px;height:35px;display:grid;place-items:center;border:1px solid #fff5;border-radius:50%;font-size:18px;}
+html[data-theme="spring"] .landing main .spring-scene {
+  width:100%;min-height:clamp(530px,65vw,750px);margin:0;padding:0;display:grid;align-items:center;position:relative;
+  isolation:isolate;
+}
+html[data-theme="spring"] .spring-scene-features {
+  background:linear-gradient(90deg,#101a16f0 0%,#101a1694 34%,#101a1614 70%),
+    linear-gradient(0deg,#101a16 0%,transparent 15%,transparent 85%,#101a16 100%),
+    url(/assets/spring/cinematic-features.png) center/cover no-repeat;
+}
+html[data-theme="spring"] .spring-scene-performance {
+  background:linear-gradient(270deg,#101a16e8 0%,#101a1688 35%,transparent 70%),
+    linear-gradient(0deg,#101a16 0%,transparent 17%,transparent 95%,#101a1630 100%),
+    url(/assets/spring/cinematic-speed.png) center/cover no-repeat;
+}
+html[data-theme="spring"] .spring-scene-inner {
+  width:min(1180px,90%);margin:0 auto;display:flex;align-items:center;padding:80px 0;
+}
+html[data-theme="spring"] .spring-scene-performance .spring-scene-inner {justify-content:flex-end;}
+html[data-theme="spring"] .spring-scene-copy {width:min(100%,510px);text-align:left;}
+html[data-theme="spring"] .spring-kicker {color:#f0baa1;font-size:12px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;margin-bottom:24px;}
+html[data-theme="spring"] .landing main .spring-scene h2 {
+  font-size:clamp(39px,4.6vw,65px) !important;line-height:1.03 !important;
+  color:#fff8ed !important;letter-spacing:-.065em !important;margin:0 0 23px;
+  text-shadow:0 5px 25px #101a1680;
+}
+html[data-theme="spring"] .landing main .spring-scene p {font-size:17px;line-height:1.65;color:#f0e9df;max-width:435px;margin:0 0 26px;text-shadow:0 2px 10px #101a16;}
+html[data-theme="spring"] .spring-feature-list {display:flex;flex-wrap:wrap;gap:8px;margin:0 0 32px;}
+html[data-theme="spring"] .spring-feature-list span {border:1px solid #ffffff35;background:#101a1666;padding:8px 11px;font-size:12px;color:#f7e9dd;border-radius:5px;}
+html[data-theme="spring"] .landing main #telemetry {
+  color:#202d24; background:#f4efe5; width:100%;padding:100px 0 !important; margin:0;
+}
+html[data-theme="spring"] .landing #telemetry .container {width:min(1060px,90%);margin:0 auto;}
+html[data-theme="spring"] .landing #telemetry .section-header {display:block;text-align:center;margin:0 0 42px;}
+html[data-theme="spring"] .landing #telemetry .section-eyebrow {display:none;}
+html[data-theme="spring"] .landing main #telemetry h2 {color:#233126 !important;font-size:clamp(36px,4.6vw,63px) !important;}
+html[data-theme="spring"] .landing #telemetry .section-subtitle {color:#657264;font-size:15px;}
+html[data-theme="spring"] .landing #telemetry .z-stats-top {
+  background:transparent;border:0;border-radius:0;border-block:1px solid #b5c1ad;box-shadow:none;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;backdrop-filter:none;
+}
+html[data-theme="spring"] .landing #telemetry .z-stat-card {border-left:1px solid #b5c1ad !important; padding:30px 24px !important;display:flex;justify-content:center;align-items:center;gap:16px;}
+html[data-theme="spring"] .landing #telemetry .z-stat-card {--surface-radius:0px;}
+html[data-theme="spring"] .landing #telemetry .z-stat-card:first-child {border-left:0 !important;}
+html[data-theme="spring"] .landing #telemetry .z-stat-ico {color:#4d765d;background:transparent !important;border:0 !important;}
+html[data-theme="spring"] .landing #telemetry .z-stat-lbl {color:#5d6e5e;font-weight:500;}
+html[data-theme="spring"] .landing #telemetry .z-stat-num {color:#233126;font-size:clamp(26px,4vw,47px);}
+html[data-theme="spring"] .landing main .reveal {opacity:1;transform:none;filter:none;}
+html[data-theme="spring"] .landing main .reveal .section-title {clip-path:none;animation:none;}
+html[data-theme="spring"] .landing main :is(#pricing,#start,#reviews,#faq) {width:min(1180px,90%);padding:88px 0 !important;}
+html[data-theme="spring"] .landing main #pricing {padding-top:96px !important;}
+html[data-theme="spring"] .landing #pricing .section-header {text-align:center;margin-bottom:42px;}
+html[data-theme="spring"] .landing #pricingGrid {gap:18px;grid-template-columns:repeat(3,minmax(0,1fr));}
+html[data-theme="spring"] .landing #pricingGrid button.edition {--cover:clamp(150px,17vw,224px);--pad:25px;min-height:calc(var(--cover) + 188px);background:#18221e !important;}
+html[data-theme="spring"] .landing #pricingGrid .edition[data-plan="month"] .plan-cover {background-image:url(/assets/spring/cinematic-speed.png) !important;background-position:50% 50% !important;}
+html[data-theme="spring"] .landing #pricingGrid .edition[data-plan="6months"] .plan-cover {background-image:url(/assets/spring/cinematic-features.png) !important;background-position:61% 45% !important;}
+html[data-theme="spring"] .landing #pricingGrid .edition[data-plan="lifetime"] .plan-cover {background-image:url(/assets/spring/cinematic-hero.png) !important;background-position:22% 45% !important;}
+html[data-theme="spring"] .landing .catalog .redeem {justify-content:center;}
+html[data-theme="spring"] .landing #start {border-top:1px solid #ffffff20;}
+html[data-theme="spring"] .landing #start h2 {text-align:center;}
+html[data-theme="spring"] .landing #start .steps > * {background:#1b2821 !important;border-color:#ffffff20 !important;}
+html[data-theme="spring"] .landing #start .steps > *::after {display:none !important;}
+html[data-theme="spring"] .landing #faq {border-top:1px solid #ffffff20;}
+html[data-theme="spring"] .landing #faq > div:first-child::after {background-image:url(/assets/spring/cinematic-speed.png) !important;mask-image:none;-webkit-mask-image:none;}
+html[data-theme="spring"] .landing main section.community {width:min(1180px,90%);padding:0 0 70px !important;gap:16px;}
+html[data-theme="spring"] .landing .footer-ref {background:#0b1410 !important;border-top:1px solid #ffffff20;}
+html[data-theme="spring"] .landing .footer-ref::after {display:none !important;}
+@media(max-width:900px) {
+  html[data-theme="spring"] .landing #navbar .mast {width:calc(100% - 32px);gap:12px;}
+  html[data-theme="spring"] .landing #navbar .mast-links {gap:14px;}
+  html[data-theme="spring"] .landing #hero .intro {width:54%;}
+  html[data-theme="spring"] .landing #pricingGrid button.edition {--pad:16px;}
+  html[data-theme="spring"] .landing #telemetry .z-stat-card {padding:24px 12px !important;gap:10px;}
+}
+@media(max-width:760px) {
+  html[data-theme="spring"] .landing main #hero {
+    min-height:700px;min-height:min(770px,calc(100svh - 68px));height:auto;
+    justify-content:flex-end;align-items:center;padding:220px 22px 84px;text-align:center;
+  }
+  html[data-theme="spring"] .landing main #hero::before {
+    background:linear-gradient(0deg,#101a16 0%,#101a16e8 16%,#101a16b0 43%,transparent 78%),
+    url(/assets/spring/cinematic-hero.png) 23% top/auto 100% no-repeat !important;
+  }
+  html[data-theme="spring"] .landing #hero .intro {width:100%;text-align:center;max-width:420px;display:flex;align-items:center;flex-direction:column;}
+  html[data-theme="spring"] .landing main #hero h1 {font-size:clamp(49px,12vw,70px) !important;}
+  html[data-theme="spring"] .landing #hero .spring-hero-title {font-size:clamp(29px,8vw,43px);margin-bottom:16px;}
+  html[data-theme="spring"] .landing main #hero p {font-size:15px;margin:0 auto;}
+  html[data-theme="spring"] .landing main #hero .actions {flex-flow:row wrap;justify-content:center;margin-top:22px;gap:8px;}
+  html[data-theme="spring"] .landing main #hero .actions .btn {width:auto;min-width:0;padding:0 15px;font-size:13px;}
+  html[data-theme="spring"] .landing main .spring-scroll {left:50%;transform:translateX(-50%);white-space:nowrap;bottom:20px;}
+  html[data-theme="spring"] .landing main .spring-scene {min-height:620px;align-items:end;}
+  html[data-theme="spring"] .spring-scene-features {
+    background:linear-gradient(0deg,#101a16 0%,#101a16ec 18%,#101a16ae 40%,transparent 78%),url(/assets/spring/cinematic-features.png) center top/auto 100% no-repeat;
+  }
+  html[data-theme="spring"] .spring-scene-performance {
+    background:linear-gradient(0deg,#101a16 0%,#101a16e8 15%,#101a16a0 39%,transparent 77%),url(/assets/spring/cinematic-speed.png) 45% top/auto 100% no-repeat;
+  }
+  html[data-theme="spring"] .spring-scene-inner {width:calc(100% - 44px);padding:190px 0 40px;}
+  html[data-theme="spring"] .spring-scene-copy {width:100%;max-width:520px;}
+  html[data-theme="spring"] .spring-scene-performance .spring-scene-inner {justify-content:flex-start;}
+  html[data-theme="spring"] .spring-kicker {margin-bottom:16px;}
+  html[data-theme="spring"] .landing main .spring-scene h2 {font-size:clamp(37px,9vw,54px) !important;margin-bottom:17px;}
+  html[data-theme="spring"] .landing main .spring-scene p {font-size:15px;}
+  html[data-theme="spring"] .landing main #telemetry {padding:60px 0 !important;}
+  html[data-theme="spring"] .landing #telemetry .z-stats-top {grid-template-columns:1fr;}
+  html[data-theme="spring"] .landing #telemetry .z-stat-card {border-left:0 !important;border-bottom:1px solid #b5c1ad !important;justify-content:flex-start;padding:21px 12px !important;}
+  html[data-theme="spring"] .landing #telemetry .z-stat-card:last-child {border-bottom:0 !important;}
+  html[data-theme="spring"] .landing #telemetry .z-stat-card > div:last-child {display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;gap:12px;}
+  html[data-theme="spring"] .landing #telemetry .z-stat-lbl {min-height:0;font-size:13px;}
+  html[data-theme="spring"] .landing main :is(#pricing,#start,#reviews,#faq) {width:calc(100% - 44px);padding:55px 0 !important;}
+  html[data-theme="spring"] .landing #pricingGrid {grid-template-columns:1fr;gap:15px;}
+  html[data-theme="spring"] .landing #pricingGrid button.edition {--cover:clamp(140px,43vw,230px);--pad:20px;min-height:0;}
+  html[data-theme="spring"] .landing #pricingGrid button.edition {grid-template-rows:auto auto auto;}
+  html[data-theme="spring"] .landing #pricingGrid .edition .plan-action {display:block;grid-area:3/1;}
+  html[data-theme="spring"] .landing #pricingGrid .edition i {grid-area:3/2;}
+  html[data-theme="spring"] .landing main section.community {width:calc(100% - 44px);padding-bottom:44px !important;}
+}
