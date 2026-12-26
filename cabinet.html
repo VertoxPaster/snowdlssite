@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="/december.css">
 <link rel="stylesheet" href="/grid.css">
 <link rel="stylesheet" href="/checkout.css">
-<link rel="stylesheet" href="/system.css?v=sync5">
+<link rel="stylesheet" href="/system.css?v=sync6">
 <script src="/theme.config.js?v=spring2"></script>
 <link rel="stylesheet" href="/spring.css?v=spring1">
 <script src="/static/valley.js?v=spring1"></script>
@@ -32,12 +32,19 @@
 <!-- ═════ NAVBAR (ZENITH PILL) ═════ -->
 <nav class="navbar scrolled" id="navbar">
   <div class="mast">
+    <a class="wordmark" href="/" aria-label="SnowClient">
+      <img class="nav-brand-logo" src="/static/client-logo.png" alt="SnowClient" width="26" height="26">
+    </a>
+
+    <span class="mast-sep" aria-hidden="true"></span>
+
     <ul class="mast-links" id="navCenter">
-      <li><a href="/#pricing"><svg class="line-icon nav-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#bag"/></svg><span data-i18n="nav3">Тарифы</span></a></li>
-      <li><a href="/documents"><svg class="line-icon nav-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#file"/></svg><span data-i18n="nav1">Документы</span></a></li>
+      <li><a href="/">Главная</a></li>
+      <li><a href="/#pricing"><span data-i18n="nav3">Тарифы</span></a></li>
+      <li><a href="/documents"><span data-i18n="nav1">Документы</span></a></li>
     </ul>
 
-    <a class="wordmark" href="/">SnowClient</a>
+    <span class="mast-sep" aria-hidden="true"></span>
 
     <div class="mast-actions">
       <div class="lang-selector" id="langSelector">
