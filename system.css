@@ -1326,29 +1326,46 @@ body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover)
 
 /* Frosted pricing, telemetry and account surfaces. */
 @layer shapes {
-  :is(.landing #pricingGrid, .landing #telemetry, .account .account-frame) {
-    position: relative;
-    isolation: isolate;
-  }
-  html[data-theme="winter"] :is(.landing #pricingGrid, .landing #telemetry, .account .account-frame)::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: var(--valley) center 44% / cover no-repeat;
-    opacity: .16;
-    filter: blur(18px);
-    mask-image: radial-gradient(ellipse 75% 80%, #000 36%, transparent 92%);
-  }
+  /* Paint the tint inside each rounded border. Grid gaps stay transparent. */
   :is(.landing #pricingGrid .edition, .landing #telemetry .z-stats-top,
+      .landing #start .steps > *, .landing #faq details, .landing .community > a,
       .account .profile-cover, .account .account-lines, .account #cabNav,
       .account .side-support, .account .account-payments, .account .orders,
       .account #cabKeyForm, .account .cab-card, .account #access:not(.subscribed),
       .account .client-locked, .account .cab-tabbar) {
     background-color: rgba(26,29,34,.48) !important;
+    background-clip: padding-box !important;
     -webkit-backdrop-filter: blur(32px) saturate(145%) !important;
     backdrop-filter: blur(32px) saturate(145%) !important;
+  }
+  html[data-theme="winter"] :is(.landing #pricingGrid .edition, .landing #telemetry .z-stats-top,
+      .landing #start .steps > *, .landing #faq details, .landing .community > a,
+      .account .profile-cover, .account .account-lines, .account #cabNav,
+      .account .side-support, .account .account-payments, .account .orders,
+      .account #cabKeyForm, .account .cab-card, .account #access:not(.subscribed),
+      .account .client-locked, .account .cab-tabbar) {
+    background-image:
+      radial-gradient(ellipse 85% 130% at 68% 12%, rgba(119,158,198,.095), transparent 85%),
+      linear-gradient(115deg, rgba(180,209,235,.025), rgba(79,106,140,.035)) !important;
+  }
+  .landing #faq details[open] { background-color: rgba(38,44,51,.56) !important; }
+  .landing #pricingGrid .edition, .landing #pricingGrid .plan-cover {
+    overflow: hidden !important;
+  }
+  .landing #pricingGrid .edition { contain: paint; }
+  .account :is(#cabNav .cab-nav-btn, .cab-logout, .side-support a, .cab-tabbar-btn),
+  .landing #faq .btn {
+    -webkit-backdrop-filter: blur(22px) saturate(145%) !important;
+    backdrop-filter: blur(22px) saturate(145%) !important;
+    background-image: linear-gradient(115deg, rgba(166,201,235,.065), rgba(121,155,190,.02)) !important;
+    background-clip: padding-box !important;
+  }
+  .account #cabNav .cab-nav-btn.active {
+    background-color: rgba(119,184,147,.14) !important;
+    border-color: rgba(162,213,181,.24) !important;
+  }
+  .account #cabNav .cab-nav-btn:not(.active):hover {
+    background-color: rgba(204,222,239,.085) !important;
   }
   /* Keep the snow trim on the stats group, with one continuous glass layer. */
   .landing #telemetry .z-stat-card.glass {
@@ -1357,12 +1374,13 @@ body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover)
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
+  .account #cabNav .cab-nav-btn:not(.active):not(:hover) { background-color: rgba(255,255,255,.035) !important; }
   .account #overviewSlot {
     background: transparent !important;
     border: 0 !important;
     box-shadow: none !important;
   }
-  .account :is(.cab-purchases li, #cabKeyInput, .cab-nav-btn:not(.active):not(:hover)) {
+  .account :is(.cab-purchases li, #cabKeyInput) {
     background-color: rgba(255,255,255,.042) !important;
     -webkit-backdrop-filter: var(--control-blur) !important;
     backdrop-filter: var(--control-blur) !important;
@@ -1375,7 +1393,7 @@ body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover)
     position: relative;
   }
   html[data-theme="winter"] .landing #pricingGrid .edition .plan-cover {
-    height: calc(var(--cover) + 52px);
+    height: calc(var(--cover) + 52px) !important;
     --fade: linear-gradient(#000 27%, #fffc 51%, transparent 97%);
   }
   html[data-theme="winter"] .landing #pricingGrid .plan-cover::after {
