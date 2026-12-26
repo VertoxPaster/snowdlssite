@@ -629,3 +629,158 @@ body.account .account-lines button.cab-logout {
     border-top: 1px solid var(--panel-line);
   }
 }
+
+/* ═════ Frosted glass blur, thin crisp borders & SVG polish (sync4) ═════ */
+:root {
+  --glass-bg: rgba(26, 31, 42, 0.44);
+  --glass-bg-hover: rgba(38, 45, 60, 0.56);
+  --glass-input-bg: rgba(18, 22, 30, 0.46);
+  --glass-border: rgba(255, 255, 255, 0.10);
+  --glass-border-hover: rgba(255, 255, 255, 0.19);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --glass-blur: blur(20px) saturate(150%);
+  --panel-line: rgba(255, 255, 255, 0.085);
+}
+
+/* Crisp SVG rendering everywhere */
+svg.line-icon, img.brand-logo {
+  shape-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Floating glass pill navbar (reference style) */
+#navbar {
+  background: transparent !important;
+  border-bottom: 0 !important;
+  padding: 12px 16px 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+#navbar .mast {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 8px 14px 8px 20px !important;
+  border-radius: 999px !important;
+  background: var(--glass-bg) !important;
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: var(--glass-rim), 0 8px 28px rgba(0, 0, 0, 0.28) !important;
+  backdrop-filter: var(--glass-blur) !important;
+  -webkit-backdrop-filter: var(--glass-blur) !important;
+}
+#navbar .mast-links {
+  gap: 6px !important;
+}
+#navbar .mast-links a {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: rgba(235, 240, 246, 0.78);
+  transition: color .18s ease, background-color .18s ease;
+}
+#navbar .mast-links a:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.07);
+}
+#navbar .mast-links .nav-ico {
+  width: 15px;
+  height: 15px;
+  opacity: 0.82;
+  flex: none;
+}
+
+/* Frosted glass blur & thin 1px borders on buttons */
+:is(
+  .btn-outline,
+  .landing main #hero .btn.btn-outline,
+  #navbar .lang-btn,
+  .modal-close,
+  .pay-btn-funpay,
+  .pay-method-card,
+  .pay-plan-tab:not(.active),
+  .account .slim,
+  .account .side-support a,
+  .cab-nav-btn:not(.active),
+  .doc-tab:not(.active),
+  .hamburger
+) {
+  background: var(--glass-bg) !important;
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: var(--glass-rim) !important;
+  backdrop-filter: var(--glass-blur) !important;
+  -webkit-backdrop-filter: var(--glass-blur) !important;
+  transition: background-color .2s ease, border-color .2s ease, box-shadow .22s ease !important;
+}
+:is(
+  .btn-outline,
+  .landing main #hero .btn.btn-outline,
+  #navbar .lang-btn,
+  .modal-close,
+  .pay-btn-funpay,
+  .pay-method-card,
+  .pay-plan-tab:not(.active),
+  .account .slim,
+  .account .side-support a,
+  .cab-nav-btn:not(.active),
+  .doc-tab:not(.active)
+):is(:hover, :focus-visible):not(:disabled) {
+  background: var(--glass-bg-hover) !important;
+  border-color: var(--glass-border-hover) !important;
+}
+#navbar .lang-btn {
+  height: 32px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  gap: 5px;
+}
+#navbar .mast-actions :is(.nav-auth, .nav-buy, #mastName) {
+  border-radius: 999px !important;
+  height: 32px !important;
+  padding-inline: 14px !important;
+}
+
+/* Frosted glass blur & thin 1px borders on ALL inputs / textareas / selects */
+:where(
+  input:not([type=checkbox],[type=radio]),
+  textarea,
+  select,
+  .pay-promo-input,
+  #cabKeyInput
+) {
+  background: var(--glass-input-bg) !important;
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: var(--glass-rim) !important;
+  backdrop-filter: var(--glass-blur) !important;
+  -webkit-backdrop-filter: var(--glass-blur) !important;
+  transition: border-color .18s ease, background-color .18s ease, box-shadow .2s ease !important;
+}
+:where(
+  input:not([type=checkbox],[type=radio]),
+  textarea,
+  select,
+  .pay-promo-input,
+  #cabKeyInput
+):focus {
+  background: rgba(24, 30, 40, 0.62) !important;
+  border-color: rgba(155, 205, 158, 0.48) !important;
+  box-shadow: var(--glass-rim), 0 0 0 3px rgba(155, 205, 158, 0.10) !important;
+}
+
+/* Thinner, cleaner glass borders on modals & cards */
+.modal.glass,
+.pay-modal,
+.landing #start .steps > *,
+.landing main section.community > a,
+.landing #telemetry .z-stats-top,
+body.account .account-payments,
+body.account #cabKeyForm {
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: var(--glass-rim) !important;
+}
+
+@media (max-width: 760px) {
+  #navbar { padding: 8px 10px 0 !important; }
+  #navbar .mast { padding: 7px 12px !important; }
+}

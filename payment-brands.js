@@ -1,9 +1,9 @@
 ﻿// Brand artwork served locally so checkout does not depend on third party CDNs.
 const PaymentBrands = (() => {
   const brands = new Map([
-    ['cryptobot', ['CryptoBot', 'png']], ['funpay', ['FunPay', 'png']],
-    ['btc', ['Bitcoin', 'png']], ['eth', ['Ethereum', 'png']],
-    ['usdt', ['USDT', 'png']], ['ton', ['TON', 'svg']],
+    ['cryptobot', ['CryptoBot', 'svg']], ['funpay', ['FunPay', 'svg']],
+    ['btc', ['Bitcoin', 'svg']], ['eth', ['Ethereum', 'svg']],
+    ['usdt', ['USDT', 'svg']], ['ton', ['TON', 'svg']],
     ['ltc', ['Litecoin', 'svg']], ['trx', ['TRON', 'svg']], ['usdc', ['USDC', 'svg']]
   ]);
 
