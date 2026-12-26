@@ -1323,3 +1323,97 @@ body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover)
     background-color: var(--glass-bg) !important;
   }
 }
+
+/* Frosted pricing, telemetry and account surfaces. */
+@layer shapes {
+  :is(.landing #pricingGrid, .landing #telemetry, .account .account-frame) {
+    position: relative;
+    isolation: isolate;
+  }
+  html[data-theme="winter"] :is(.landing #pricingGrid, .landing #telemetry, .account .account-frame)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--valley) center 44% / cover no-repeat;
+    opacity: .16;
+    filter: blur(18px);
+    mask-image: radial-gradient(ellipse 75% 80%, #000 36%, transparent 92%);
+  }
+  :is(.landing #pricingGrid .edition, .landing #telemetry .z-stats-top,
+      .account .profile-cover, .account .account-lines, .account #cabNav,
+      .account .side-support, .account .account-payments, .account .orders,
+      .account #cabKeyForm, .account .cab-card, .account #access:not(.subscribed),
+      .account .client-locked, .account .cab-tabbar) {
+    background-color: rgba(26,29,34,.48) !important;
+    -webkit-backdrop-filter: blur(32px) saturate(145%) !important;
+    backdrop-filter: blur(32px) saturate(145%) !important;
+  }
+  /* Keep the snow trim on the stats group, with one continuous glass layer. */
+  .landing #telemetry .z-stat-card.glass {
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .account #overviewSlot {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  .account :is(.cab-purchases li, #cabKeyInput, .cab-nav-btn:not(.active):not(:hover)) {
+    background-color: rgba(255,255,255,.042) !important;
+    -webkit-backdrop-filter: var(--control-blur) !important;
+    backdrop-filter: var(--control-blur) !important;
+  }
+  html[data-theme="winter"] .account #access.subscribed {
+    background: rgba(22,25,30,.54) !important;
+    -webkit-backdrop-filter: blur(30px) saturate(140%) !important;
+    backdrop-filter: blur(30px) saturate(140%) !important;
+    isolation: isolate;
+    position: relative;
+  }
+  html[data-theme="winter"] .landing #pricingGrid .edition .plan-cover {
+    height: calc(var(--cover) + 52px);
+    --fade: linear-gradient(#000 27%, #fffc 51%, transparent 97%);
+  }
+  html[data-theme="winter"] .landing #pricingGrid .plan-cover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: inherit;
+    filter: blur(12px);
+    mask-image: linear-gradient(transparent 35%, black 70%);
+  }
+
+  /* Scale independently of layout and existing reveal transitions. */
+  @media (hover:hover) and (pointer:fine) {
+    :is(button, .btn, .slim, .side-support a, .redeem a, .pay-btn-funpay, .nav-profile-link, #mastName):not(:disabled,[aria-disabled="true"],.loading) {
+      transition: scale 180ms ease-out, box-shadow 180ms ease-out,
+        background-color 180ms ease-out, border-color 180ms ease-out !important;
+    }
+    :is(button, .btn, .slim, .side-support a, .redeem a, .pay-btn-funpay, .nav-profile-link, #mastName):not(:disabled,[aria-disabled="true"],.loading):hover {
+      box-shadow: inset 0 0 0 1px rgba(220,241,233,.09), 0 0 14px rgba(169,218,191,.105) !important;
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      :is(button, .btn, .slim, .side-support a, .redeem a, .pay-btn-funpay, .nav-profile-link, #mastName):not(:disabled,[aria-disabled="true"],.loading):hover {
+        scale: 1.018 !important;
+      }
+      .landing #pricingGrid button.edition:hover { scale: 1.01 !important; }
+    }
+  }
+}
+
+  html[data-theme="winter"] .account #access.subscribed::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: url(/static/garland-mini.svg?v=motion1) right 24px top / 160px 30px no-repeat, var(--valley) right 54% / auto 154% no-repeat;
+    mask-image: linear-gradient(90deg, transparent 30%, #0003 52%, #fffc 90%);
+  }
