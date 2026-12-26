@@ -1345,41 +1345,7 @@ body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover)
     backdrop-filter: var(--glass-blur) !important;
   }
   .landing #faq details[open] { border-color: rgba(255,255,255,.13) !important; }
-  html[data-theme="winter"] .landing :is(#pricingGrid .edition, #telemetry .z-stats-top) {
-    isolation: isolate;
-    background: transparent !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-  }
-  html[data-theme="winter"] .landing .glass-scene,
-  html[data-theme="winter"] .landing :is(#pricingGrid .edition, #telemetry .z-stats-top)::after {
-    position: absolute;
-    inset: 0;
-    border-radius: calc(var(--surface-radius) - var(--hairline));
-    pointer-events: none;
-  }
-  html[data-theme="winter"] .landing .glass-scene {
-    z-index: -2;
-    background: var(--valley) center 58% / cover no-repeat;
-    opacity: .27;
-  }
-  html[data-theme="winter"] .landing #pricingGrid .glass-scene {
-    align-self: stretch;
-    justify-self: stretch;
-    width: 100%;
-    height: 100%;
-    opacity: .42;
-    background-size: 252% auto;
-  }
-  html[data-theme="winter"] .landing #pricingGrid .edition:first-child .glass-scene { background-position: left 66%; }
-  html[data-theme="winter"] .landing #pricingGrid .edition:last-child .glass-scene { background-position: right 52%; }
-  html[data-theme="winter"] .landing :is(#pricingGrid .edition, #telemetry .z-stats-top)::after {
-    content: "";
-    z-index: -1;
-    background: var(--glass-surface);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
-  }
+  .glass-scene { display: none !important; }
   .landing #pricingGrid .edition, .landing #pricingGrid .plan-cover {
     overflow: hidden !important;
   }
@@ -1416,99 +1382,15 @@ body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover)
     backdrop-filter: var(--control-blur) !important;
   }
 
-  /* A winter scene below the same glass as the dock. Keep snow trim above it. */
-  html[data-theme="winter"] :is(
-    .landing #start .steps > *, .landing #faq details, .landing #faq .btn,
-    .landing .community > a, .account .profile-cover, .account .account-lines,
-    .account #cabNav, .account .side-support, .account .account-payments,
-    .account .orders, .account #cabKeyForm, .account .cab-card,
-    .account #access:not(.subscribed), .account .client-locked, .account .cab-tabbar,
-    .account .cab-nav-btn, .account .cab-logout, .account .side-support a,
-    .account .cab-tabbar-btn, .account .cab-purchases li
-  ) {
-    --scene-shade: rgba(11,12,14,.68);
-    --scene-crop: center 56%;
-    isolation: isolate;
-    background: linear-gradient(var(--scene-shade),var(--scene-shade)),
-      var(--valley) var(--scene-crop) / cover no-repeat !important;
-    background-clip: padding-box !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-  }
-  html[data-theme="winter"] :is(
-    .landing #start .steps > *, .landing #faq details, .landing #faq .btn,
-    .landing .community > a, .account .profile-cover, .account .account-lines,
-    .account #cabNav, .account .side-support, .account .account-payments,
-    .account .orders, .account #cabKeyForm, .account .cab-card,
-    .account #access:not(.subscribed), .account .client-locked, .account .cab-nav-btn,
-    .account .cab-logout, .account .side-support a, .account .cab-tabbar-btn,
-    .account .cab-purchases li
-  ) { position: relative; }
-  html[data-theme="winter"] :is(
-    .landing #start .steps > *, .landing #faq .btn, .landing .community > a,
-    .account .account-lines, .account #cabNav, .account .side-support,
-    .account .account-payments, .account #cabKeyForm, .account .cab-card,
-    .account .client-locked, .account .cab-tabbar, .account .cab-nav-btn,
-    .account .cab-logout, .account .side-support a, .account .cab-tabbar-btn,
-    .account .cab-purchases li
-  )::after,
-  html[data-theme="winter"] :is(.landing #faq details, .account .profile-cover,
-    .account .orders, .account #access:not(.subscribed))::before {
-    content: "" !important;
-    display: block !important;
-    position: absolute !important;
-    inset: 0 !important;
-    width: auto !important;
-    height: auto !important;
-    z-index: -1 !important;
-    border-radius: inherit !important;
-    pointer-events: none;
-    opacity: 1 !important;
-    mask-image: none !important;
-    background: var(--glass-surface) !important;
-    -webkit-backdrop-filter: var(--glass-blur) !important;
-    backdrop-filter: var(--glass-blur) !important;
-  }
-  html[data-theme="winter"] .landing #start .steps > * { --scene-shade: rgba(11,12,14,.58); }
-  html[data-theme="winter"] :is(.landing #faq details:nth-child(even), .landing .community > a:last-child,
-    .account .cab-card:nth-child(even), .account #cabNav .cab-nav-btn:nth-child(even)) { --scene-crop: center 68%; }
-  html[data-theme="winter"] .account #cabNav .cab-nav-btn.active::after {
-    background: rgba(36,71,56,.65) !important;
-  }
-  html[data-theme="winter"] .account #cabNav .cab-nav-btn:not(.active):hover::after {
-    background: rgba(60,64,69,.42) !important;
-  }
-  html[data-theme="winter"] .account #access.subscribed {
-    isolation: isolate;
-    position: relative;
-    background: url(/static/garland-mini.svg?v=motion1) right 24px top / 160px 30px no-repeat,
-      linear-gradient(90deg, rgba(11,12,14,.68) 28%, transparent 85%),
-      var(--valley) right 54% / cover no-repeat !important;
-    background-clip: padding-box !important;
-  }
-  /* The glass sits inside the border. Match the inner curve at each corner. */
-  html[data-theme="winter"] :is(.landing #faq details, .account .orders, .account #access, .account .profile-cover)::before,
-  html[data-theme="winter"] :is(.landing #start .steps > *, .landing .community > a,
-      .account .cab-card, .account .account-lines, .account #cabNav, .account .side-support,
-      .account .account-payments, .account #cabKeyForm, .account .client-locked, .account .cab-tabbar, .account .cab-purchases li)::after {
-    border-radius: calc(var(--surface-radius) - var(--hairline)) !important;
-  }
-  html[data-theme="winter"] .landing #faq .btn::after {
-    border-radius: calc(var(--control-radius) - var(--hairline)) !important;
-  }
+  /* Pure frosted glass without background scenery images behind the blur. */
   html[data-theme="winter"] .landing #faq details {
     overflow: clip;
   }
-  html[data-theme="winter"] .account .profile-cover::before {
-    border-bottom-left-radius: 0 !important;
-    border-bottom-right-radius: 0 !important;
-  }
-  html[data-theme="winter"] .account .account-lines::after {
-    border-top-left-radius: 0 !important;
-    border-top-right-radius: 0 !important;
-  }
-  html[data-theme="winter"] .account :is(.cab-nav-btn, .cab-logout, .side-support a, .cab-tabbar-btn)::after {
-    border-radius: calc(var(--control-radius) - var(--hairline)) !important;
+  html[data-theme="winter"] .account #access.subscribed {
+    background: url(/static/garland-mini.svg?v=motion1) right 24px top / 160px 30px no-repeat,
+      var(--glass-surface) !important;
+    -webkit-backdrop-filter: var(--glass-blur) !important;
+    backdrop-filter: var(--glass-blur) !important;
   }
   .account .orders { clip-path: inset(-12px 0 0 round 0 0 var(--surface-radius) var(--surface-radius)); }
   .account .cab-card { overflow: clip; }
@@ -1530,18 +1412,4 @@ body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover)
   }
 }
 
-  html[data-theme="winter"] .account #access.subscribed::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    width: auto;
-    height: auto;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    background: var(--glass-surface);
-    mask-image: linear-gradient(90deg, black 32%, transparent 76%);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
-  }
-html:not([data-theme="winter"]) .glass-scene { display: none !important; }
+
