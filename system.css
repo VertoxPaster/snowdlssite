@@ -1487,10 +1487,17 @@ body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover)
     background-clip: padding-box !important;
   }
   /* The glass sits inside the border. Match the inner curve at each corner. */
-  html[data-theme="winter"] .account :is(.orders, #access, .profile-cover)::before,
-  html[data-theme="winter"] .account :is(.cab-card, .account-lines, #cabNav, .side-support,
-      .account-payments, #cabKeyForm, .client-locked, .cab-tabbar, .cab-purchases li)::after {
+  html[data-theme="winter"] :is(.landing #faq details, .account .orders, .account #access, .account .profile-cover)::before,
+  html[data-theme="winter"] :is(.landing #start .steps > *, .landing .community > a,
+      .account .cab-card, .account .account-lines, .account #cabNav, .account .side-support,
+      .account .account-payments, .account #cabKeyForm, .account .client-locked, .account .cab-tabbar, .account .cab-purchases li)::after {
     border-radius: calc(var(--surface-radius) - var(--hairline)) !important;
+  }
+  html[data-theme="winter"] .landing #faq .btn::after {
+    border-radius: calc(var(--control-radius) - var(--hairline)) !important;
+  }
+  html[data-theme="winter"] .landing #faq details {
+    overflow: clip;
   }
   html[data-theme="winter"] .account .profile-cover::before {
     border-bottom-left-radius: 0 !important;
