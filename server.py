@@ -3144,7 +3144,23 @@ CREATE INDEX IF NOT EXISTS idx_used_nonces_exp ON used_nonces(expires_at);
 """
 
 
+def _ensure_ephemeral_table_schema(table_name: str, required_cols: set):
+    rows = _db(
+        "SELECT column_name FROM information_schema.columns"
+        " WHERE table_schema = current_schema() AND table_name = ?",
+        (table_name,),
+    )
+    if rows:
+        existing = {r["column_name"] for r in rows}
+        if not required_cols.issubset(existing):
+            logger.warning("Recreating legacy ephemeral table %s (cols=%s)", table_name, sorted(existing))
+            _run(f"DROP TABLE IF EXISTS {table_name}", (), False)
+
+
 def migrate():
+    _ensure_ephemeral_table_schema("rate_limits", {"bucket_key", "hits", "reset_at"})
+    _ensure_ephemeral_table_schema("used_nonces", {"nonce", "expires_at"})
+    _ensure_ephemeral_table_schema("session_paks", {"token", "session_key", "hwid", "created_at"})
     _exec_script(_EXTRA_TABLES)
     _exec_script("""
         ALTER TABLE payments ADD COLUMN IF NOT EXISTS payment_method TEXT;
