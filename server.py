@@ -1403,7 +1403,6 @@ def launcher_auth(h, body, user):
 
     if throttled("launch_cd:%s" % u["id"], 3, 30):
         return h.json_out({"status": "error", "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
-    note_fail("launch_cd:%s" % u["id"], 30)
 
     if not _bind_or_verify_hwid(u["id"], hwid):
         _db(
@@ -1421,6 +1420,8 @@ def launcher_auth(h, body, user):
         envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub, pak_token_raw)
     except ValueError:
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
+
+    note_fail("launch_cd:%s" % u["id"], 30)
 
     _store_session_pak(pak_token, session_vault_key, hwid)
 
@@ -1495,7 +1496,6 @@ def launcher_web_session(h, body, user):
 
     if throttled("launch_cd:%s" % u["id"], 3, 30):
         return h.json_out({"status": "error", "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
-    note_fail("launch_cd:%s" % u["id"], 30)
 
     if not _bind_or_verify_hwid(u["id"], hwid):
         _db(
@@ -1510,6 +1510,8 @@ def launcher_web_session(h, body, user):
         envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub, pak_token_raw)
     except ValueError:
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
+
+    note_fail("launch_cd:%s" % u["id"], 30)
 
     _store_session_pak(pak_token, session_vault_key, hwid)
 
@@ -3162,6 +3164,7 @@ def migrate():
     _ensure_ephemeral_table_schema("used_nonces", {"nonce", "expires_at"})
     _ensure_ephemeral_table_schema("session_paks", {"token", "session_key", "hwid", "created_at"})
     _exec_script(_EXTRA_TABLES)
+    _run("DELETE FROM rate_limits WHERE bucket_key LIKE 'launch_cd:%'", (), False)
     _exec_script("""
         ALTER TABLE payments ADD COLUMN IF NOT EXISTS payment_method TEXT;
         ALTER TABLE purchases ADD COLUMN IF NOT EXISTS payment_method TEXT;
