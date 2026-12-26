@@ -1,5 +1,5 @@
 /* SnowClient UI dimensions */
-:root {--surface-radius:16px;--control-radius:10px;--badge-radius:999px;--panel-line:rgba(255,255,255,.08);--core-green:#a3cfa9}
+:root {--surface-radius:10px;--control-radius:6px;--badge-radius:999px;--panel-line:rgba(255,255,255,.08);--core-green:#a3cfa9}
 html body:is(.landing,.account)::before,html .landing main:before,html .landing #hero:before,html body .bg-base:before,html body .bg-base:after,body #snow,body .snowbg,body .cab-snow {display:none!important;content:none!important}
 html body:is(.account,.landing) {background:#0b0c0e!important}
 /* Important layer keeps the shared shape tokens above older per-page rules. */
@@ -15,8 +15,8 @@ html body:is(.account,.landing) {background:#0b0c0e!important}
     .pay-plan-tab,.cab-nav-btn,.modal-close,.cab-load,.mobile-auth,.nav-buy-pill,#mastName) {
     border-radius:var(--control-radius)!important;
   }
-  .profile-cover {border-radius:16px 16px 0 0!important}
-  .account-lines {border-radius:0 0 16px 16px!important}
+  .profile-cover {border-radius:var(--surface-radius) var(--surface-radius) 0 0!important}
+  .account-lines {border-radius:0 0 var(--surface-radius) var(--surface-radius)!important}
   .cab-avatar,.cab-avatar-btn,.nav-auth-avatar {border-radius:50%!important}
   .pay-summary {border-radius:0!important}
   .steps > * {border-radius:var(--surface-radius)!important}
@@ -622,13 +622,13 @@ body.account .account-lines button.cab-logout {
 
 /* ═════ Pure colorless frosted glass, compact dock navbar & full alignment (sync6) ═════ */
 :root {
-  --glass-bg: rgba(255, 255, 255, 0.032);
+  --glass-bg: rgba(255, 255, 255, 0.045);
   --glass-bg-hover: rgba(255, 255, 255, 0.072);
   --glass-input-bg: rgba(255, 255, 255, 0.028);
-  --glass-border: rgba(255, 255, 255, 0.095);
+  --glass-border: rgba(255, 255, 255, 0.13);
   --glass-border-hover: rgba(255, 255, 255, 0.19);
   --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --glass-blur: blur(24px) saturate(130%);
+  --glass-blur: blur(28px) saturate(125%);
   --panel-line: rgba(255, 255, 255, 0.085);
 }
 
@@ -1086,3 +1086,200 @@ body.account .cab-purchases li {
   body.account #cabKeyForm { grid-template-columns: 1fr !important; }
   body.account #cabKeyForm #cabKeyBtn { width: 100% !important; }
 }
+
+/* Shared compact frosted UI — glass7 */
+:root {
+  --surface-radius: 10px;
+  --control-radius: 6px;
+  --panel-frost: rgba(255, 255, 255, .045);
+  --panel-frost-border: rgba(255, 255, 255, .12);
+  --glass-blur: blur(28px) saturate(125%);
+}
+@layer shapes {
+  :where(.plan,.plan-card,.price-card,.pricing-card,.z-stat-card,.support-card,
+    .account .cab-nav,.account #cabKeyForm,.account #access,.account .cab-purchases li,
+    .landing #telemetry .z-stats-top,.landing .community > a,.pay-method-card,.pay-modal) {
+    border-radius: var(--surface-radius) !important;
+  }
+  .profile-cover { border-radius: var(--surface-radius) var(--surface-radius) 0 0 !important; }
+  .account-lines { border-radius: 0 0 var(--surface-radius) var(--surface-radius) !important; }
+  .landing #faq details { border-radius: 12px !important; }
+  #navbar :is(#navAuth,#mastName,.nav-profile-link) { border-radius: 50% !important; }
+  #navbar #cabAdminBtn { border-radius: var(--control-radius) !important; }
+}
+/* Compact outline dock; the avatar itself is the account control. */
+html body #navbar.navbar .mast {
+  background: rgba(23, 24, 27, .66) !important;
+  border: 1px solid rgba(255,255,255,.16) !important;
+  border-bottom-color: rgba(255,255,255,.28) !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 5px 20px rgba(0,0,0,.26) !important;
+  backdrop-filter: var(--glass-blur) !important;
+  -webkit-backdrop-filter: var(--glass-blur) !important;
+  gap: 5px !important;
+  padding: 0 7px 0 12px !important;
+}
+html body #navbar .mast-links { gap: 2px !important; }
+html body #navbar .mast-links a { padding-inline: 8px !important; }
+html body #navbar .mast-actions :is(#navAuth,#mastName,.nav-profile-link) {
+  display: grid !important;
+  place-items: center;
+  flex: none;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 1px solid rgba(255,255,255,.10) !important;
+  background: rgba(100,155,113,.16) !important;
+  color: #bce7c4 !important;
+  box-shadow: none !important;
+  overflow: hidden;
+  text-decoration: none;
+}
+html body #navbar .mast-actions :is(#navAuth,#mastName,.nav-profile-link):is(:hover,:focus-visible) {
+  background: rgba(100,155,113,.28) !important;
+  border-color: rgba(155,205,158,.50) !important;
+  box-shadow: 0 0 0 2px rgba(155,205,158,.12) !important;
+}
+html body #navbar .mast-actions .nav-auth-avatar {
+  display: grid !important;
+  place-items: center;
+  width: 100% !important;
+  height: 100% !important;
+  background: transparent !important;
+  border: 0 !important;
+  color: inherit !important;
+  font-size: 15px;
+  font-weight: 650;
+  overflow: hidden;
+}
+html body #navbar .mast-actions .nav-auth-avatar svg { width: 18px !important; height: 18px !important; color: inherit !important; }
+html body #navbar .mast-actions .nav-auth-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Frosted independent surfaces, with restrained corners and more visible outlines. */
+html body :is(.landing main .edition,.landing #telemetry .z-stats-top,.landing #start .steps > *,
+ .landing main .community > a,.account .profile-cover,.account .account-lines,.account .cab-nav,
+ .account .side-support,.account .account-payments,.account #cabKeyForm,.account .orders,
+ .account .cab-card,.account .cab-purchases li,.account #access:not(.subscribed),.client-locked,
+ .doc-main,.doc-side,.legal-card,.modal.glass,.pay-modal,.pay-method-card) {
+  background: var(--panel-frost) !important;
+  border-color: var(--panel-frost-border) !important;
+  backdrop-filter: var(--glass-blur) !important;
+  -webkit-backdrop-filter: var(--glass-blur) !important;
+}
+html body.account .profile-cover { border-bottom: 0 !important; }
+html body.account .account-lines { border-top-color: rgba(255,255,255,.08) !important; }
+html body :is(.btn,.slim,.cab-nav-btn,.doc-tab,.pay-plan-tab,.pay-btn-continue,.cab-tabbar button,.side-support a) {
+  backdrop-filter: blur(12px) saturate(115%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(115%) !important;
+}
+html[data-theme="winter"] body :is(.btn.btn-primary,.pay-btn-continue) {
+  background: rgba(155,205,158,.88) !important;
+}
+html[data-theme="winter"] body :is(.btn.btn-primary,.pay-btn-continue):hover {
+  background: rgba(175,220,178,.96) !important;
+}
+html body.landing #faq > div:last-child { display: grid; gap: 8px; }
+html body.landing #faq details {
+  margin: 0;
+  padding: 17px 18px !important;
+  background: var(--panel-frost) !important;
+  border: 1px solid var(--panel-frost-border) !important;
+  box-shadow: var(--glass-rim) !important;
+  backdrop-filter: var(--glass-blur) !important;
+  -webkit-backdrop-filter: var(--glass-blur) !important;
+  overflow: hidden;
+}
+html body.landing #faq details[open] { background: rgba(255,255,255,.065) !important; }
+html body.landing #faq summary { cursor: pointer; }
+html body.landing #faq details p { margin: 12px 0 0; }
+html body #mobileMenu.mobile-menu {
+  background: rgba(23,24,27,.76) !important;
+  border: 1px solid var(--panel-frost-border) !important;
+  backdrop-filter: var(--glass-blur) !important;
+  -webkit-backdrop-filter: var(--glass-blur) !important;
+}
+@media (max-width: 760px) {
+  html body.landing #navbar .mast-links { display: none !important; }
+  html body.landing #navbar .hamburger { display: grid !important; place-items:center; }
+  html body #navbar .mast-links a { padding-inline: 5px !important; font-size: 12px !important; }
+  html body #navbar.navbar .mast { gap: 4px !important; padding-inline: 7px !important; }
+  html body #navbar .mast .wordmark { width: 29px !important; }
+  html body.landing #faq details { padding: 14px !important; }
+}
+
+/* Glass refinement: compact controls, outlined dock and avatar-only navigation. */
+@layer shapes {
+  :where(.cab-tabbar, .cab-purchases li, .z-stats-top, .orders, .pay-method-card,
+    .landing #faq details, .landing .community > a, .ap-wrap, .edition, .mobile-menu) {
+    border-radius: var(--surface-radius) !important;
+  }
+  #navbar .mast-actions :is(#navAuth, #mastName, #docProfile) {
+    border-radius: 50% !important;
+  }
+  #navbar .mast-links a { border-radius: var(--control-radius) !important; }
+}
+@layer buttonEffects {
+  html body #navbar .mast-actions :is(#navAuth, #mastName, #docProfile) {
+    display: grid !important;
+    place-items: center !important;
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    flex: none !important;
+    background: rgba(255,255,255,.065) !important;
+    border: 1px solid rgba(255,255,255,.16) !important;
+    color: #eef2ef !important;
+    backdrop-filter: var(--glass-blur) !important;
+    -webkit-backdrop-filter: var(--glass-blur) !important;
+  }
+  html body #navbar .mast-actions :is(#navAuth, #mastName, #docProfile):hover {
+    background: rgba(255,255,255,.12) !important;
+    border-color: rgba(255,255,255,.28) !important;
+  }
+  html body #navbar .mast-actions :is(#navAuth, #mastName, #docProfile) .nav-auth-avatar {
+    display: grid !important;
+    place-items: center !important;
+    width: 30px !important;
+    height: 30px !important;
+    flex: none !important;
+    margin: 0 !important;
+    overflow: hidden;
+    border: 0 !important;
+    background: transparent !important;
+    color: #eef2ef !important;
+  }
+  html body #navbar .mast-actions :is(#navAuth, #mastName, #docProfile) .nav-auth-avatar svg {
+    width: 18px !important;
+    height: 18px !important;
+    color: #eef2ef !important;
+  }
+  body.account :is(.cab-nav-btn, .cab-tabbar-btn, .cab-logout, .side-support a, .slim, .cab-card .btn),
+  body .pay-modal :is(.pay-plan-tab, .pay-method-card) {
+    backdrop-filter: var(--glass-blur) !important;
+    -webkit-backdrop-filter: var(--glass-blur) !important;
+  }
+}
+#navbar .nav-auth-text { display: none !important; }
+body #modalAuth .ap-wrap,
+body.account .cab-tabbar,
+body.account .cab-info {
+  background: rgba(18,20,22,.58) !important;
+  border: 1px solid var(--glass-border) !important;
+  backdrop-filter: var(--glass-blur) !important;
+  -webkit-backdrop-filter: var(--glass-blur) !important;
+  border-radius: var(--surface-radius) !important;
+}
+html body.landing #pricingGrid .edition[data-plan="lifetime"] { border-color: #80aa88 !important; }
+html body.landing #pricingGrid .edition:is(:hover,:focus-visible) { border-color: #a3cfa9 !important; }
+body.account #access.subscribed {
+  backdrop-filter: var(--glass-blur) !important;
+  -webkit-backdrop-filter: var(--glass-blur) !important;
+}
+body.account .cab-nav-btn.active { background: rgba(155,205,158,.14) !important; }
+body.account .cab-nav-btn:not(.active) { background: rgba(255,255,255,.025) !important; }
+body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover) !important; }
+.landing #start .steps > *::after { border-radius: var(--surface-radius) var(--surface-radius) 0 0; }

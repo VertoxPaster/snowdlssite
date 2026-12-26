@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="/december.css">
 <link rel="stylesheet" href="/grid.css">
 <link rel="stylesheet" href="/checkout.css">
-<link rel="stylesheet" href="/system.css?v=sync6">
+<link rel="stylesheet" href="/system.css?v=glass7">
 <script src="/theme.config.js?v=spring2"></script>
 <link rel="stylesheet" href="/spring.css?v=spring1">
 <script src="/static/valley.js?v=spring1"></script>
@@ -40,24 +40,15 @@
 
     <ul class="mast-links" id="navCenter">
       <li><a href="/">Главная</a></li>
-      <li><a href="/#pricing"><span data-i18n="nav3">Тарифы</span></a></li>
+      <li><a href="/#pricing"><span>Тарифы</span></a></li>
       <li><a href="/documents"><span data-i18n="nav1">Документы</span></a></li>
     </ul>
 
     <span class="mast-sep" aria-hidden="true"></span>
 
     <div class="mast-actions">
-      <div class="lang-selector" id="langSelector">
-        <button class="lang-btn" id="langBtn" type="button" onclick="toggleLangDropdown()">
-          
-          <span id="langLabel">RU</span>
-          <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#down"/></svg>
-        </button>
-        <div class="lang-dropdown" id="langDropdown"></div>
-      </div>
-
       <a class="btn btn-outline cab-nav-link" id="cabAdminBtn" href="/admin" hidden data-i18n="cabAdmin">Админ</a>
-      <a href="#overview" id="mastName" onclick="switchCabTab('overview')"></a>
+      <a href="#overview" id="mastName" onclick="switchCabTab('overview')" aria-label="Кабинет" title="Кабинет"><span class="nav-auth-avatar" id="mastAvatar"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#person"/></svg></span></a>
       
     </div>
   </div>
@@ -409,7 +400,7 @@
   requestAnimationFrame(frame);
 })();
 </script>
-<script src="cabinet.js?v=motion1"></script>
+<script src="cabinet.js?v=glass7"></script>
 <script src="client-auth.js"></script>
 <script src="/spring-petals.js?v=spring1" defer></script>
 

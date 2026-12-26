@@ -4,7 +4,7 @@
 
 'use strict';
 
-let currentLang = localStorage.getItem('snow_lang') || CONFIG.defaultLanguage || 'ru';
+const currentLang = 'ru';
 const TOKEN_KEY = CONFIG.auth?.tokenKey || 'vortex_token';
 const CUR = CONFIG.auth?.balanceCurrency || '₽';
 const FUNPAY_URL = CONFIG.payment?.funpayUrl || 'https://funpay.com/lots/offer?id=78533148';
@@ -56,8 +56,7 @@ async function api(path, { method = 'GET', body, token = getToken(), timeout = 8
 document.addEventListener('DOMContentLoaded', async () => {
   applyColors();
   bindPaymentLinks();
-  buildLangDropdown();
-  setLanguage(currentLang);
+  setLanguage();
   setupSpotlight();
 
   document.getElementById('avatarFile')?.addEventListener('change', e => {
@@ -66,13 +65,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (f) uploadAvatar(f);
   });
 
-  document.addEventListener('click', e => {
-    const sel = document.getElementById('langSelector');
-    if (sel && !sel.contains(e.target)) closeLangDropdown();
-  });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeLangDropdown();
-  });
 
   setupCabNav();
 
@@ -163,7 +155,7 @@ function renderProfile() {
 
   const hasSub = Boolean(u.has_subscription);
   document.getElementById('access').classList.toggle('subscribed',hasSub);
-  document.getElementById('mastName').textContent = uname;
+  renderAvatar(document.getElementById('mastAvatar'), u);
   document.getElementById('joined').textContent = u.created_at ? ' · ' + new Date(u.created_at).toLocaleDateString('ru-RU') : '';
   const subPill = document.getElementById('cabSubPill');
   subPill.textContent = hasSub ? tt('cabSubActive') : tt('cabSubInactive');
@@ -197,11 +189,14 @@ function renderProfile() {
 function renderAvatar(el, u) {
   if (!el || !u) return;
   const initial = () => { el.textContent = (u.username || '?').charAt(0).toUpperCase(); };
-  if (!u.avatar || !/^\/uploads\/local\/[\w.-]+$/.test(String(u.avatar))) return initial();
+  const custom = u.avatar && /^\/uploads\/local\/[\w.-]+$/.test(String(u.avatar));
   const img = document.createElement('img');
   img.alt = '';
-  img.addEventListener('error', initial, {once:true});
-  img.src = u.avatar;
+  img.addEventListener('error', () => {
+    if (custom && img.getAttribute('src') !== '/static/ava.png') img.src = '/static/ava.png';
+    else initial();
+  });
+  img.src = custom ? u.avatar : '/static/ava.png';
   el.textContent = '';
   el.append(img);
 }
@@ -523,38 +518,9 @@ async function logout() {
 }
 
 /* ── Языки ── */
-function buildLangDropdown() {
-  const dropdown = document.getElementById('langDropdown');
-  if (!dropdown) return;
-  dropdown.innerHTML = CONFIG.languages.map(l => `
-    <div class="lang-option ${l.code === currentLang ? 'active' : ''}" onclick="setLanguage('${l.code}')">
-      <svg class="line-icon lang-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#check"/></svg>
-      <span>${l.full}</span>
-      <span class="lang-code-badge">${l.label}</span>
-    </div>
-  `).join('');
-}
-
-function toggleLangDropdown() {
-  document.getElementById('langBtn')?.classList.toggle('open');
-  document.getElementById('langDropdown')?.classList.toggle('open');
-}
-
-function closeLangDropdown() {
-  document.getElementById('langBtn')?.classList.remove('open');
-  document.getElementById('langDropdown')?.classList.remove('open');
-}
-
-function setLanguage(lang) {
-  currentLang = lang;
+function setLanguage() {
+  const lang = currentLang;
   try { localStorage.setItem('snow_lang', lang); } catch {}
-  const found = CONFIG.languages.find(l => l.code === lang);
-  document.getElementById('langLabel').textContent = found?.label ?? lang.toUpperCase();
-  
-
-  document.querySelectorAll('.lang-option').forEach((el, i) => {
-    el.classList.toggle('active', CONFIG.languages[i]?.code === lang);
-  });
 
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.getAttribute('data-i18n');
@@ -571,7 +537,6 @@ function setLanguage(lang) {
   if (keyInput) keyInput.placeholder = tt('cabKeyPh');
 
   document.documentElement.lang = lang;
-  closeLangDropdown();
   if (currentUser) {
     renderProfile();
     loadPurchases();

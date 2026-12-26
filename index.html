@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="/december.css">
 <link rel="stylesheet" href="/grid.css">
 <link rel="stylesheet" href="/checkout.css">
-<link rel="stylesheet" href="/system.css?v=sync6">
+<link rel="stylesheet" href="/system.css?v=glass7">
 <script src="/theme.config.js?v=spring2"></script>
 <link rel="stylesheet" href="/spring.css?v=spring2">
 <script src="/static/valley.js?v=spring1"></script>
@@ -44,31 +44,17 @@
     <ul class="mast-links" id="navCenter">
       <li class="spring-only"><a href="#spring-features">Возможности</a></li>
       <li><a href="#hero" class="nav-home active" onclick="scrollTo({top:0,behavior:'smooth'});return false;">Главная</a></li>
-      <li><a href="#pricing"><span data-i18n="nav3">Тарифы</span></a></li>
+      <li><a href="#pricing"><span>Тарифы</span></a></li>
       <li><a href="/documents"><span data-i18n="nav1">Документы</span></a></li>
-      <li><a href="#start">Как начать</a></li>
-      <li><a href="#faq">FAQ</a></li>
+      <li><a href="#faq">Вопросы</a></li>
     </ul>
 
     <span class="mast-sep" aria-hidden="true"></span>
 
     <div class="mast-actions">
-      <div class="lang-selector" id="langSelector">
-        <button class="lang-btn" id="langBtn" type="button" onclick="toggleLangDropdown()">
-          
-          <span id="langLabel">RU</span>
-          <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#down"/></svg>
-        </button>
-        <div class="lang-dropdown" id="langDropdown"></div>
-      </div>
-
-      <button class="nav-auth" id="navAuth" type="button" onclick="onAuthClick()">
+      <button class="nav-auth" id="navAuth" type="button" onclick="onAuthClick()" aria-label="Войти" title="Войти">
         <span class="nav-auth-avatar" id="navAuthAvatar">
           <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#person"/></svg>
-        </span>
-        <span class="nav-auth-text">
-          <span class="nav-auth-name" id="navAuthName" data-i18n="navLogin">Войти</span>
-          <span class="nav-auth-bal" id="navAuthBal" style="display:none !important;"></span>
         </span>
       </button>
 
@@ -80,9 +66,9 @@
 
 <div class="mobile-menu" id="mobileMenu">
   <a class="spring-only" href="#spring-features" onclick="closeMobileMenu()">Возможности</a>
-  <a href="#pricing"  onclick="closeMobileMenu()" data-mob-i18n="nav3">Тарифы</a>
+  <a href="#pricing"  onclick="closeMobileMenu()">Тарифы</a>
   <a href="/documents" onclick="closeMobileMenu()" data-mob-i18n="nav1">Документы</a>
-<a href="#start" onclick="closeMobileMenu()">Как начать</a><a href="#faq" onclick="closeMobileMenu()">FAQ</a>  <button class="mobile-auth" id="mobileAuth" type="button" onclick="closeMobileMenu(); onAuthClick()">
+<a href="#faq" onclick="closeMobileMenu()">Вопросы</a>  <button class="mobile-auth" id="mobileAuth" type="button" onclick="closeMobileMenu(); onAuthClick()">
     <span id="mobileAuthLabel" data-i18n="navLogin">Войти</span>
   </button>
 </div>
@@ -414,7 +400,7 @@
 <script src="config.js?v=motion1"></script>
 <script src="/payment-brands.js"></script>
 
-<script src="script.js?v=valley1"></script>
+<script src="script.js?v=glass7"></script>
 <script src="client-auth.js"></script>
 
 
