@@ -628,7 +628,7 @@ body.account .account-lines button.cab-logout {
   --glass-border: rgba(255, 255, 255, .075);
   --glass-border-hover: rgba(255, 255, 255, 0.19);
   --glass-rim: none;
-  --glass-blur: blur(28px) saturate(125%);
+  --glass-surface: rgba(23,24,27,.48);
   --panel-line: rgba(255, 255, 255, 0.085);
 }
 
@@ -1109,7 +1109,7 @@ body.account .cab-purchases li {
 }
 /* Compact outline dock; the avatar itself is the account control. */
 html body #navbar.navbar .mast {
-  background: rgba(23, 24, 27, .48) !important;
+  background: var(--glass-surface) !important;
   border: var(--hairline) solid rgba(255,255,255,.085) !important;
   border-bottom-color: rgba(255,255,255,.12) !important;
   border-radius: 24px !important;
@@ -1326,39 +1326,62 @@ body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover)
 
 /* Frosted pricing, telemetry and account surfaces. */
 @layer shapes {
-  /* Paint the tint inside each rounded border. Grid gaps stay transparent. */
+  /* Share the dock material. Only the scenery sits behind the glass. */
   :is(.landing #pricingGrid .edition, .landing #telemetry .z-stats-top,
       .landing #start .steps > *, .landing #faq details, .landing .community > a,
       .account .profile-cover, .account .account-lines, .account #cabNav,
       .account .side-support, .account .account-payments, .account .orders,
       .account #cabKeyForm, .account .cab-card, .account #access:not(.subscribed),
       .account .client-locked, .account .cab-tabbar) {
-    background-color: rgba(26,29,34,.48) !important;
-    background-clip: padding-box !important;
-    -webkit-backdrop-filter: blur(32px) saturate(145%) !important;
-    backdrop-filter: blur(32px) saturate(145%) !important;
+    background: var(--glass-surface) !important;
+    -webkit-backdrop-filter: var(--glass-blur) !important;
+    backdrop-filter: var(--glass-blur) !important;
   }
-  html[data-theme="winter"] :is(.landing #pricingGrid .edition, .landing #telemetry .z-stats-top,
-      .landing #start .steps > *, .landing #faq details, .landing .community > a,
-      .account .profile-cover, .account .account-lines, .account #cabNav,
-      .account .side-support, .account .account-payments, .account .orders,
-      .account #cabKeyForm, .account .cab-card, .account #access:not(.subscribed),
-      .account .client-locked, .account .cab-tabbar) {
-    background-image:
-      radial-gradient(ellipse 85% 130% at 68% 12%, rgba(119,158,198,.095), transparent 85%),
-      linear-gradient(115deg, rgba(180,209,235,.025), rgba(79,106,140,.035)) !important;
+  .landing #faq details[open] { border-color: rgba(255,255,255,.13) !important; }
+  html[data-theme="winter"] .landing :is(#pricingGrid .edition, #telemetry .z-stats-top) {
+    isolation: isolate;
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
-  .landing #faq details[open] { background-color: rgba(38,44,51,.56) !important; }
+  html[data-theme="winter"] .landing .glass-scene,
+  html[data-theme="winter"] .landing :is(#pricingGrid .edition, #telemetry .z-stats-top)::after {
+    position: absolute;
+    inset: 0;
+    border-radius: calc(var(--surface-radius) - var(--hairline));
+    pointer-events: none;
+  }
+  html[data-theme="winter"] .landing .glass-scene {
+    z-index: -2;
+    background: var(--valley) center 58% / cover no-repeat;
+    opacity: .27;
+  }
+  html[data-theme="winter"] .landing #pricingGrid .glass-scene {
+    align-self: stretch;
+    justify-self: stretch;
+    width: 100%;
+    height: 100%;
+    opacity: .42;
+    background-size: 252% auto;
+  }
+  html[data-theme="winter"] .landing #pricingGrid .edition:first-child .glass-scene { background-position: left 66%; }
+  html[data-theme="winter"] .landing #pricingGrid .edition:last-child .glass-scene { background-position: right 52%; }
+  html[data-theme="winter"] .landing :is(#pricingGrid .edition, #telemetry .z-stats-top)::after {
+    content: "";
+    z-index: -1;
+    background: var(--glass-surface);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
   .landing #pricingGrid .edition, .landing #pricingGrid .plan-cover {
     overflow: hidden !important;
   }
   .landing #pricingGrid .edition { contain: paint; }
   .account :is(#cabNav .cab-nav-btn, .cab-logout, .side-support a, .cab-tabbar-btn),
   .landing #faq .btn {
-    -webkit-backdrop-filter: blur(22px) saturate(145%) !important;
-    backdrop-filter: blur(22px) saturate(145%) !important;
-    background-image: linear-gradient(115deg, rgba(166,201,235,.065), rgba(121,155,190,.02)) !important;
-    background-clip: padding-box !important;
+    -webkit-backdrop-filter: var(--glass-blur) !important;
+    backdrop-filter: var(--glass-blur) !important;
+    background: var(--glass-surface) !important;
   }
   .account #cabNav .cab-nav-btn.active {
     background-color: rgba(119,184,147,.14) !important;
@@ -1386,25 +1409,12 @@ body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover)
     backdrop-filter: var(--control-blur) !important;
   }
   html[data-theme="winter"] .account #access.subscribed {
-    background: rgba(22,25,30,.54) !important;
-    -webkit-backdrop-filter: blur(30px) saturate(140%) !important;
-    backdrop-filter: blur(30px) saturate(140%) !important;
+    background: var(--glass-surface) !important;
+    -webkit-backdrop-filter: var(--glass-blur) !important;
+    backdrop-filter: var(--glass-blur) !important;
     isolation: isolate;
     position: relative;
   }
-  html[data-theme="winter"] .landing #pricingGrid .edition .plan-cover {
-    height: calc(var(--cover) + 52px) !important;
-    --fade: linear-gradient(#000 27%, #fffc 51%, transparent 97%);
-  }
-  html[data-theme="winter"] .landing #pricingGrid .plan-cover::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: inherit;
-    filter: blur(12px);
-    mask-image: linear-gradient(transparent 35%, black 70%);
-  }
-
   /* Scale independently of layout and existing reveal transitions. */
   @media (hover:hover) and (pointer:fine) {
     :is(button, .btn, .slim, .side-support a, .redeem a, .pay-btn-funpay, .nav-profile-link, #mastName):not(:disabled,[aria-disabled="true"],.loading) {
@@ -1435,3 +1445,4 @@ body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover)
     background: url(/static/garland-mini.svg?v=motion1) right 24px top / 160px 30px no-repeat, var(--valley) right 54% / auto 154% no-repeat;
     mask-image: linear-gradient(90deg, transparent 30%, #0003 52%, #fffc 90%);
   }
+html:not([data-theme="winter"]) .glass-scene { display: none !important; }
