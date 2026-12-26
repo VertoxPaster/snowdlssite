@@ -17,7 +17,7 @@ html body:is(.account,.landing) {background:#0b0c0e!important}
   }
   .profile-cover {border-radius:20px 20px 0 0!important}
   .account-lines {border-radius:0 0 20px 20px!important}
-  .cab-avatar,.cab-avatar-btn,.nav-auth-avatar {border-radius:50%!important}
+  .cab-avatar,.cab-avatar-btn,.nav-auth-avatar,#navAuth.logged,#mastName {border-radius:50%!important}
   .pay-summary {border-radius:0!important}
   .steps > * {border-radius:var(--surface-radius)!important}
   :where(.badge,.tag,.chip,.cab-hb,.cab-role,.cab-badge,.cab-purchase-badge,.cab-sub-pill,
@@ -196,21 +196,35 @@ body.account .account-payments .payment-strip {justify-content:end}
     border-color: #39393a !important;
   }
 
-  #navbar .mast-actions :is(.nav-auth, .nav-buy, #mastName), #mobileAuth {
+  #navbar .mast-actions :is(.nav-auth:not(.logged), .nav-buy), #mobileAuth {
     background: #9bcd9e !important;
     color: #0c1a10 !important;
     border: 1px solid transparent !important;
-    border-radius: 10px !important;
+    border-radius: 14px !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     font-weight: 600;
-    transition: box-shadow 240ms ease, background-color 200ms ease !important;
+    transition: transform 180ms cubic-bezier(.22, 1, .36, 1), background-color 180ms ease !important;
   }
 
-  #navbar .mast-actions :is(.nav-auth, .nav-buy, #mastName) {
+  #navbar .mast-actions :is(.nav-auth:not(.logged), .nav-buy) {
     height: 32px !important;
     padding-inline: 16px !important;
     font-size: 12px;
+  }
+
+  #navbar .mast-actions #navAuth.logged,
+  body.account #navbar .mast-actions #mastName {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    max-width: 40px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
   }
 
   #navAuth :is(.nav-auth-name, .nav-auth-avatar, svg), #mobileAuth span {
@@ -218,17 +232,26 @@ body.account .account-payments .payment-strip {justify-content:end}
   }
 
   #navAuth.logged .nav-auth-avatar {
-    background: #0c1a1020 !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 50% !important;
   }
 
   :is(.btn-outline, .account .slim, .account .side-support a, .account #cabKeyBtn,
       #heroBtnPrices, #navAuth, #mastName, #navbar .nav-buy, #mobileAuth):is(:hover, :focus-visible):not(:disabled) {
-    box-shadow: var(--button-halo) !important;
+    box-shadow: none !important;
   }
 
   @media (max-width: 760px) {
-    #navbar .mast-actions :is(.nav-auth, .nav-buy, #mastName) {
+    #navbar .mast-actions :is(.nav-auth:not(.logged), .nav-buy) {
       padding-inline: 8px !important;
+    }
+    #navbar .mast-actions #navAuth.logged,
+    body.account #navbar .mast-actions #mastName {
+      width: 36px !important;
+      height: 36px !important;
+      min-width: 36px !important;
+      max-width: 36px !important;
     }
   }
 }
@@ -712,16 +735,29 @@ body #modalAuth .ap-wrap { padding: 20px !important; }
 #modalAuth .ap-wrap .ap-title { margin: 6px 0 16px !important; }
 #modalAuth .ap-wrap .ap-form { gap: 10px !important; }
 
-/* 2. Avatar-only (no nickname) & larger */
-#navbar .mast-actions #navAuth.logged {
-  width: 40px !important;
-  height: 40px !important;
-  min-width: 40px !important;
-  padding: 0 !important;
-  gap: 0 !important;
+/* 2. Avatar-only (no nickname), purely circular, borderless & larger */
+#navbar .mast-actions #navAuth.logged,
+#navbar .mast-actions #navAuth.logged .nav-auth-avatar,
+body.account #navbar .mast-actions #mastName,
+body.account .profile-cover :is(.cab-avatar-btn, .cab-avatar),
+#setAvatarPreview,
+#modalCabinet .cab-user .cab-avatar {
   border-radius: 50% !important;
-  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
   overflow: hidden !important;
+}
+#navbar .mast-actions #navAuth.logged :is(img),
+body.account #navbar .mast-actions #mastName img,
+body.account .profile-cover .cab-avatar img,
+#setAvatarPreview img,
+#modalCabinet .cab-user .cab-avatar img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+  border-radius: 50% !important;
+  border: 0 !important;
 }
 #navbar .mast-actions #navAuth.logged .nav-auth-text,
 #navbar .mast-actions #navAuth.logged .nav-auth-name,
@@ -731,29 +767,12 @@ body #modalAuth .ap-wrap { padding: 20px !important; }
 #navbar .mast-actions #navAuth.logged .nav-auth-avatar {
   width: 40px !important;
   height: 40px !important;
-  border-radius: 50% !important;
   font-size: 16px !important;
-  overflow: hidden !important;
   display: grid !important;
   place-items: center !important;
 }
-#navbar .mast-actions #navAuth.logged .nav-auth-avatar img {
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: cover !important;
-  display: block !important;
-  border-radius: 50% !important;
-}
-
 body.account #navbar .mast-actions #mastName {
-  width: 40px !important;
-  height: 40px !important;
-  min-width: 40px !important;
-  max-width: 40px !important;
-  padding: 0 !important;
-  border-radius: 50% !important;
-  background: rgba(255, 255, 255, .05) !important;
-  overflow: hidden !important;
+  background: rgba(255, 255, 255, .06) !important;
   display: grid !important;
   place-items: center !important;
   font-size: 16px !important;
@@ -761,12 +780,87 @@ body.account #navbar .mast-actions #mastName {
   color: #f0f3f1 !important;
   text-transform: uppercase;
 }
-body.account #navbar .mast-actions #mastName img {
+#setAvatarPreview {
+  width: 72px !important;
+  height: 72px !important;
+  font-size: 24px !important;
+}
+
+/* Center cabinet Settings & Keys cards + fix floating label overlap */
+body.account #panel-settings .cab-card,
+body.account #panel-keys .cab-card {
+  text-align: center !important;
+}
+body.account #panel-settings .cab-card h2,
+body.account #panel-keys .cab-card h2,
+body.account #panel-keys .cab-card-sub {
+  text-align: center !important;
+}
+body.account #panel-settings .cab-settings-form {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+body.account #panel-settings .cab-avatar-row {
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
   width: 100% !important;
-  height: 100% !important;
-  object-fit: cover !important;
-  display: block !important;
-  border-radius: 50% !important;
+}
+body.account #panel-settings .cab-avatar-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+}
+body.account #panel-settings .cab-field-hint {
+  text-align: center !important;
+  margin: 0 !important;
+}
+body.account #panel-settings .field {
+  width: 100% !important;
+  position: relative !important;
+}
+body.account #panel-settings .cab-card .field input {
+  height: 52px !important;
+  padding: 20px 14px 6px !important;
+  text-align: center !important;
+  border: 1px solid var(--subtle-border) !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+body.account #panel-settings .cab-card .field input:focus {
+  border-color: rgba(255, 255, 255, .18) !important;
+  box-shadow: none !important;
+}
+body.account #panel-settings .field > span {
+  left: 50% !important;
+  top: 17px !important;
+  transform: translateX(-50%) !important;
+  transform-origin: center top !important;
+  white-space: nowrap !important;
+}
+body.account #panel-settings .field input:focus + span,
+body.account #panel-settings .field input:not(:placeholder-shown) + span {
+  transform: translate(-50%, -10px) scale(0.75) !important;
+}
+body.account #panel-settings .cab-settings-form .btn {
+  align-self: center !important;
+}
+body.account #panel-keys #keySlot #cabKeyForm {
+  justify-content: center !important;
+  max-width: 560px !important;
+  margin: 0 auto !important;
+}
+body.account #panel-keys .cab-funpay-row {
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  gap: 12px !important;
 }
 
 /* Larger avatar-only header inside cabinet sidebar */
