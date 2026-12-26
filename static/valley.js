@@ -16,7 +16,7 @@
     if (root.dataset.scene === scene) return;
     const previous = root.dataset.scene;
     root.dataset.scene = scene;
-    const path = '/static/valley-' + scene + '.jpg';
+    const path = '/static/valley-' + scene + '.jpg?v=red1';
     const next = 'url("' + path + '")';
     if (!previous || previous === 'aurora' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       root.style.setProperty('--valley', next);
@@ -27,7 +27,7 @@
     photo.src = path;
     photo.decode().then(() => {
       if (root.dataset.scene !== scene) return;
-      const from = 'url("/static/valley-' + previous + '.jpg")';
+      const from = 'url("/static/valley-' + previous + '.jpg?v=red1")';
       const start = performance.now();
       function blend(now) {
         if (root.dataset.scene !== scene) return;
