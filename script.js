@@ -889,6 +889,8 @@ function renderAuthUI() {
   if (currentUser) {
     const uname = currentUser.username || currentUser.display_name || '?';
     btn.classList.add('logged');
+    btn.title = uname;
+    btn.setAttribute('aria-label', uname);
     name.removeAttribute('data-i18n');
     name.textContent = uname;
     fillAvatar(av, currentUser.avatar, uname);
@@ -897,6 +899,8 @@ function renderAuthUI() {
     if (mob) { mob.removeAttribute('data-i18n'); mob.textContent = `${uname}${userBalance !== null ? ' · ' + fmtMoney(userBalance) : ''}`; }
   } else {
     btn.classList.remove('logged');
+    btn.removeAttribute('title');
+    btn.removeAttribute('aria-label');
     name.setAttribute('data-i18n', 'navLogin');
     name.textContent = tt('navLogin');
     av.innerHTML = '<svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#person"/></svg>';

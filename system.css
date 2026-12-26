@@ -1,5 +1,5 @@
 /* SnowClient UI dimensions */
-:root {--surface-radius:16px;--control-radius:10px;--badge-radius:999px;--panel-line:rgba(255,255,255,.08);--core-green:#a3cfa9}
+:root {--surface-radius:20px;--control-radius:14px;--badge-radius:999px;--panel-line:rgba(255,255,255,.06);--subtle-border:rgba(255,255,255,.06);--core-green:#a3cfa9}
 html body:is(.landing,.account)::before,html .landing main:before,html .landing #hero:before,html body .bg-base:before,html body .bg-base:after,body #snow,body .snowbg,body .cab-snow {display:none!important;content:none!important}
 html body:is(.account,.landing) {background:#0b0c0e!important}
 /* Important layer keeps the shared shape tokens above older per-page rules. */
@@ -15,8 +15,8 @@ html body:is(.account,.landing) {background:#0b0c0e!important}
     .pay-plan-tab,.cab-nav-btn,.modal-close,.cab-load,.mobile-auth,.nav-buy-pill,#mastName) {
     border-radius:var(--control-radius)!important;
   }
-  .profile-cover {border-radius:16px 16px 0 0!important}
-  .account-lines {border-radius:0 0 16px 16px!important}
+  .profile-cover {border-radius:20px 20px 0 0!important}
+  .account-lines {border-radius:0 0 20px 20px!important}
   .cab-avatar,.cab-avatar-btn,.nav-auth-avatar {border-radius:50%!important}
   .pay-summary {border-radius:0!important}
   .steps > * {border-radius:var(--surface-radius)!important}
@@ -143,7 +143,7 @@ body.account .account-payments .payment-strip {justify-content:end}
 .laptop-view {aspect-ratio:3/2;position:relative;justify-self:center;min-width:0}
 .laptop-view[role] {cursor:grab;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
 .laptop-view[role]:active {cursor:grabbing}
-.laptop-view:focus-visible {outline:2px solid var(--sage);outline-offset:4px;border-radius:16px}
+.laptop-view:focus-visible {outline:2px solid var(--sage);outline-offset:4px;border-radius:20px}
 .laptop-model,.laptop-model * {position:absolute;pointer-events:none}
 .laptop-model,.laptop-part {transform-style:preserve-3d}
 .laptop-model {width:1536px;height:1024px;left:50%;top:50%;margin:-500px 0 0 -768px;transform:scale3d(var(--scale),var(--scale),var(--scale)) rotateX(-16deg) rotateY(var(--turn))}
@@ -151,7 +151,7 @@ body.account .account-payments .payment-strip {justify-content:end}
 .laptop-lid {--h:728px;--depth:18px;top:124px;transform:translateZ(-380px) rotateX(5deg)}
 .laptop-base {--h:760px;--depth:32px;top:852px;transform-origin:top center;transform:translateZ(-380px) rotateX(90deg)}
 .laptop-part > span {backface-visibility:hidden;display:block}
-.laptop-face,.laptop-back {inset:0;overflow:hidden;background:#272932;border:2px solid #83848b;border-radius:20px}
+.laptop-face,.laptop-back {inset:0;overflow:hidden;background:#272932;border:1px solid rgba(255,255,255,.08);border-radius:24px}
 .laptop-view .laptop-face canvas {display:block;inset:0;width:100%;height:100%;max-width:none;image-rendering:auto}
 .laptop-back {transform:translateZ(calc(-1 * var(--depth))) rotateY(180deg);background:linear-gradient(125deg,#595b65,#30323b 60%,#41434b);display:grid!important;place-items:center;color:#bec2c9;font:700 56px Arial;letter-spacing:-3px}
 .laptop-edge {background:linear-gradient(#8b8d95,#41424a 28%,#2c2d35 88%,#17181c)}
@@ -161,7 +161,7 @@ body.account .account-payments .payment-strip {justify-content:end}
 .laptop-near,.laptop-far {width:100%;height:var(--depth);transform-origin:top}
 .laptop-near {top:100%;transform:rotateX(-90deg)}
 .laptop-far {top:0;transform:translateZ(calc(-1 * var(--depth))) rotateX(90deg)}
-.laptop-base .laptop-near::after {content:"";display:block;width:176px;height:12px;background:#a5a6ae;margin:auto;border-radius:0 0 16px 16px}
+.laptop-base .laptop-near::after {content:"";display:block;width:176px;height:12px;background:#a5a6ae;margin:auto;border-radius:0 0 20px 20px}
 @media(min-width:761px){.laptop-view {width:100%}}
 
 /* Shared button states across the landing page, checkout and account. */
@@ -627,5 +627,297 @@ body.account .account-lines button.cab-logout {
     padding: 16px 20px 20px;
     border-left: 0 !important;
     border-top: 1px solid var(--panel-line);
+  }
+}
+
+/* ═════ Final UI polish: compact spacing, avatar-only, unified button scale, +4px radius, subtle 1px borders ═════ */
+
+/* 1. Tighter vertical & internal spacing across site */
+body:has(> #navbar) { padding-top: 48px !important; }
+body #navbar.navbar, #navbar .mast { height: 48px !important; }
+#navbar .mast { gap: 14px !important; }
+#navbar .mast-links { gap: 16px !important; }
+#navbar .mast-actions { gap: 6px !important; }
+
+.landing main #hero { min-height: 360px !important; padding: 28px 0 24px !important; gap: 20px !important; }
+.landing main #hero h1 { margin: 10px 0 12px !important; }
+.landing main #hero .actions { margin: 18px 0 0 !important; gap: 8px !important; }
+.landing main .btn { height: 40px !important; padding: 0 16px !important; }
+.garland { max-height: 52px !important; }
+.garland-hero { margin-block: 0 !important; }
+.garland-end { margin-block: 4px 0 !important; }
+
+.landing main #pricing { padding: 18px 0 22px !important; }
+.landing #pricing .section-header { margin-bottom: 16px !important; gap: 6px 16px !important; }
+.landing #pricingGrid { gap: 10px !important; }
+html body.landing #pricingGrid button.edition {
+  --pad: 16px;
+  --cover: clamp(112px, 12vw, 152px);
+  padding: calc(var(--cover) + var(--pad)) var(--pad) var(--pad) !important;
+  min-height: calc(var(--cover) + 152px) !important;
+  gap: 10px !important;
+}
+.landing .catalog .redeem { padding: 12px 0 0 !important; gap: 6px 12px !important; }
+
+.landing main #telemetry { padding: 18px 0 22px !important; }
+.landing #telemetry .z-stats-top { padding: 2px 0 !important; }
+.landing #telemetry .z-stat-card { padding: 14px 16px !important; }
+
+.landing main #start { padding: 18px 0 26px !important; }
+.landing main #start .steps { margin-top: 16px !important; gap: 10px !important; }
+.landing #start .steps > * { padding: 16px !important; }
+.landing #start .steps small { top: 14px !important; right: 14px !important; }
+.landing #start .steps strong { margin: 8px 0 2px !important; }
+
+.landing main #reviews { padding: 18px 0 22px !important; }
+.landing main #faq { padding: 20px 0 26px !important; gap: 20px !important; }
+.landing #faq > div:first-child::after { margin-top: 12px !important; }
+.landing #faq .btn { margin-top: 14px !important; }
+
+.landing main .community { padding: 12px 0 20px !important; gap: 10px !important; }
+.landing main section.community > a { padding: 16px 18px !important; gap: 2px 12px !important; }
+.landing .footer-ref { padding-top: 18px !important; }
+.landing .footer-ref-inner .footer-dash { margin: 14px 0 0 !important; }
+.landing .footer-ref-inner .payment-strip { padding: 12px 0 !important; }
+
+/* Cabinet compact spacing */
+body.account .cab-page { padding: 20px 0 28px !important; }
+body.account .page-name { margin: 0 0 16px !important; line-height: 1.1 !important; }
+body.account .account-frame { gap: 10px !important; }
+body.account .account-lines { padding: 0 14px 10px !important; }
+body.account .account-lines > div { padding: 8px 0 !important; }
+body.account #cabNav { margin: 10px 0 !important; padding: 6px !important; gap: 2px !important; }
+body.account .side-support { padding: 12px !important; gap: 6px !important; }
+body.account .cab-main .cab-panel.active { gap: 10px !important; }
+body.account .access { padding: 16px !important; }
+body.account .access p { margin: 4px 0 12px !important; }
+body.account .account-payments { padding: 10px 14px !important; }
+body.account #cabKeyForm { padding: 8px 12px !important; gap: 8px !important; }
+body.account .orders { padding: 12px 14px !important; }
+body.account .cab-shell .cab-card,
+body.account .cab-shell .cab-stat,
+body.account .cab-shell .cab-step-card { padding: 14px !important; }
+body.account .cab-shell :is(.cab-settings-grid, .cab-steps-grid) { gap: 10px !important; }
+
+/* Docs & modals compact spacing */
+.doc-layout { gap: 10px !important; }
+.doc-side { padding: 8px !important; }
+.doc-main { padding: 20px !important; }
+body .pay-modal .pay-modal-head { padding: 14px 18px !important; }
+body .pay-left-col { padding: 16px !important; gap: 12px !important; }
+body .pay-left-col .pay-methods-grid { gap: 8px !important; }
+body .pay-modal .pay-summary { padding: 16px !important; gap: 10px !important; }
+body #modalAuth.auth-page { padding: 24px 16px !important; }
+body #modalAuth .ap-wrap { padding: 20px !important; }
+#modalAuth .ap-wrap .ap-title { margin: 6px 0 16px !important; }
+#modalAuth .ap-wrap .ap-form { gap: 10px !important; }
+
+/* 2. Avatar-only (no nickname) & larger */
+#navbar .mast-actions #navAuth.logged {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  overflow: hidden !important;
+}
+#navbar .mast-actions #navAuth.logged .nav-auth-text,
+#navbar .mast-actions #navAuth.logged .nav-auth-name,
+#navbar .mast-actions #navAuth.logged .nav-auth-bal {
+  display: none !important;
+}
+#navbar .mast-actions #navAuth.logged .nav-auth-avatar {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 50% !important;
+  font-size: 16px !important;
+  overflow: hidden !important;
+  display: grid !important;
+  place-items: center !important;
+}
+#navbar .mast-actions #navAuth.logged .nav-auth-avatar img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+  border-radius: 50% !important;
+}
+
+body.account #navbar .mast-actions #mastName {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  max-width: 40px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, .05) !important;
+  overflow: hidden !important;
+  display: grid !important;
+  place-items: center !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: #f0f3f1 !important;
+  text-transform: uppercase;
+}
+body.account #navbar .mast-actions #mastName img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+  border-radius: 50% !important;
+}
+
+/* Larger avatar-only header inside cabinet sidebar */
+body.account .profile-top .profile-cover {
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  padding: 16px 14px 12px !important;
+  gap: 8px !important;
+}
+body.account .profile-cover :is(.cab-avatar-btn, .cab-avatar) {
+  width: 76px !important;
+  height: 76px !important;
+  border-radius: 50% !important;
+}
+body.account .profile-cover .cab-avatar {
+  font-size: 28px !important;
+}
+body.account .profile-cover .cab-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+body.account .profile-cover .identity {
+  align-items: center !important;
+  justify-content: center !important;
+}
+body.account .profile-cover #cabName {
+  display: none !important;
+}
+body.account .profile-cover .account-id {
+  justify-content: center !important;
+}
+#modalCabinet .cab-user .cab-avatar {
+  width: 56px !important;
+  height: 56px !important;
+  border-radius: 50% !important;
+}
+#modalCabinet .cab-user .cab-name {
+  display: none !important;
+}
+
+/* 3. Extra +4px border radius on elements outside @layer shapes */
+.landing #start .steps > *,
+.landing main section.community > a {
+  border-radius: 20px !important;
+}
+.landing #start .steps > *::after {
+  border-radius: 20px 20px 0 0 !important;
+}
+.account #cabNav .cab-nav-btn {
+  border-radius: 12px !important;
+}
+#navbar .mast-actions :is(.nav-auth:not(.logged), .nav-buy),
+#mobileAuth {
+  border-radius: 14px !important;
+}
+body img.brand-funpay,
+body #payFunpayBtn img.brand-logo {
+  border-radius: 8px !important;
+}
+
+/* 4. Barely visible 1px borders everywhere */
+:is(
+  .card, .box, .stat, .tw, .panel, .glass, .modal, .rd-glass, .doc-main, .doc-side,
+  .legal-card, .lang-dropdown, .mobile-menu, .cab-card, .cab-purchase, .cab-info,
+  .client-locked, .toast, .pay-info-box, .access, .orders, #overviewSlot, #cabNav,
+  .side-support, .ap-ts, .cab-step-card, .auth-error, .account-payments, .admin-card,
+  .table-wrap, .feature-card, .edition, .profile-cover, .account-lines,
+  .landing #start .steps > *, .landing main section.community > a,
+  .landing #telemetry .z-stats-top, #modalAuth .ap-wrap,
+  .pay-method-card, .pay-btn-funpay, .pay-promo-input,
+  #cabKeyForm #cabKeyInput, #modalAuth .ap-wrap .ap-field input,
+  .btn-outline:not(.cab-logout), .account .slim, .account .side-support a,
+  .account #cabKeyBtn, .account .identity #cabRole, #navbar .mast .nav-buy,
+  .cab-nav-btn, .doc-tab, .modal-close, .lang-btn
+) {
+  border-width: 1px !important;
+  border-color: var(--subtle-border) !important;
+}
+body.account .profile-top .profile-cover { border-bottom: 0 !important; }
+body.account .profile-top .account-lines { border-top: 0 !important; }
+body.account .account-lines > div,
+body.account .account-lines button.cab-logout,
+.landing #telemetry .z-stat-card + .z-stat-card,
+.landing #faq details,
+body .pay-modal .pay-summary {
+  border-color: var(--subtle-border) !important;
+}
+
+/* 5. Same animation on ALL buttons: simply scale up slightly */
+@layer buttonEffects {
+  :is(
+    button:not(:disabled), .btn, .nav-auth, .nav-buy, #mastName, .mobile-auth,
+    .lang-btn, .modal-close, .slim, .side-support a, .cab-nav-btn, .doc-tab,
+    .pay-plan-tab, .pay-method-card, .pay-btn-funpay, .edition,
+    .landing #start .steps > *, .landing main section.community > a,
+    .ap-switch, .cab-avatar-btn, .cab-tabbar-btn, .cab-load
+  ) {
+    transition: transform 180ms cubic-bezier(.22, 1, .36, 1),
+                background-color 180ms ease,
+                border-color 180ms ease,
+                color 180ms ease !important;
+    translate: none !important;
+    box-shadow: none !important;
+  }
+
+  :is(
+    button:not(:disabled), .btn, .nav-auth, .nav-buy, #mastName, .mobile-auth,
+    .lang-btn, .modal-close, .slim, .side-support a, .cab-nav-btn, .doc-tab,
+    .pay-plan-tab, .pay-method-card, .pay-btn-funpay, .edition,
+    .landing #start .steps > *, .landing main section.community > a,
+    .ap-switch, .cab-avatar-btn, .cab-tabbar-btn, .cab-load
+  ):is(:hover, :focus-visible) {
+    transform: scale(1.035) !important;
+    box-shadow: none !important;
+  }
+
+  :is(
+    button:not(:disabled), .btn, .nav-auth, .nav-buy, #mastName, .mobile-auth,
+    .lang-btn, .modal-close, .slim, .side-support a, .cab-nav-btn, .doc-tab,
+    .pay-plan-tab, .pay-method-card, .pay-btn-funpay, .edition,
+    .landing #start .steps > *, .landing main section.community > a,
+    .ap-switch, .cab-avatar-btn, .cab-tabbar-btn, .cab-load
+  ):active {
+    transform: scale(0.985) !important;
+  }
+
+  html body.landing #pricingGrid .edition:is(:hover, :focus-visible) i,
+  html body.landing #pricingGrid .edition:is(:hover, :focus-visible) img,
+  .cab-load:hover svg {
+    transform: none !important;
+    translate: none !important;
+  }
+}
+
+@media (max-width: 760px) {
+  #navbar .mast-actions #navAuth.logged,
+  body.account #navbar .mast-actions #mastName {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    max-width: 36px !important;
+  }
+  #navbar .mast-actions #navAuth.logged .nav-auth-avatar {
+    width: 36px !important;
+    height: 36px !important;
+  }
+  body.account .profile-cover :is(.cab-avatar-btn, .cab-avatar) {
+    width: 64px !important;
+    height: 64px !important;
   }
 }

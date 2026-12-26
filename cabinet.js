@@ -163,7 +163,12 @@ function renderProfile() {
 
   const hasSub = Boolean(u.has_subscription);
   document.getElementById('access').classList.toggle('subscribed',hasSub);
-  document.getElementById('mastName').textContent = uname;
+  const mastNameEl = document.getElementById('mastName');
+  if (mastNameEl) {
+    mastNameEl.title = uname;
+    mastNameEl.setAttribute('aria-label', uname);
+    renderAvatar(mastNameEl, u);
+  }
   document.getElementById('joined').textContent = u.created_at ? ' · ' + new Date(u.created_at).toLocaleDateString('ru-RU') : '';
   const subPill = document.getElementById('cabSubPill');
   subPill.textContent = hasSub ? tt('cabSubActive') : tt('cabSubInactive');
