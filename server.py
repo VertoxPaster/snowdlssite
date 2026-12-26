@@ -3,6 +3,7 @@ import calendar
 import hashlib
 import hmac
 import http.server
+import ipaddress
 import logging
 import math
 import struct
@@ -24,7 +25,7 @@ import urllib.parse
 import urllib.error
 from urllib.parse import urlsplit, unquote
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric import ec, utils
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
@@ -64,15 +65,59 @@ if not logger.handlers:
 _pool = psycopg2.pool.ThreadedConnectionPool(1, 5, DATABASE_URL)
 _pool_sem = threading.BoundedSemaphore(5)
 
-_USED_NONCES = {}
+_USED_NONCES_FALLBACK = {}
 _NONCE_LOCK = threading.Lock()
 _NONCE_TTL = 180
+_NONCE_LAST_SWEEP = 0.0
 _SESSION_PAK_TTL = 600
+_MAX_CONCURRENT_REQUESTS = max(8, int(os.environ.get("MAX_CONCURRENT_REQUESTS", "64")))
+_REQ_SEM = threading.BoundedSemaphore(_MAX_CONCURRENT_REQUESTS)
+
+_DEFAULT_TRUSTED_PROXY_CIDRS = (
+    "127.0.0.0/8",
+    "::1/128",
+    # Cloudflare IPv4
+    "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22",
+    "141.101.64.0/18", "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20",
+    "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+    "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+    # Cloudflare IPv6
+    "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32",
+    "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32",
+)
+
+
+def _build_trusted_proxy_nets():
+    raw = os.environ.get("TRUSTED_PROXY_CIDRS", "").strip()
+    cidrs = [c.strip() for c in raw.split(",") if c.strip()] if raw else list(_DEFAULT_TRUSTED_PROXY_CIDRS)
+    nets = []
+    for c in cidrs:
+        try:
+            nets.append(ipaddress.ip_network(c, strict=False))
+        except ValueError:
+            logger.warning("Ignoring invalid TRUSTED_PROXY_CIDRS entry: %s", c)
+    return tuple(nets)
+
+
+_TRUSTED_PROXY_NETS = _build_trusted_proxy_nets()
+
+
+def _is_trusted_proxy_peer(peer_ip: str) -> bool:
+    try:
+        addr = ipaddress.ip_address(peer_ip)
+    except ValueError:
+        return False
+    return any(addr in net for net in _TRUSTED_PROXY_NETS)
+
 
 # Кэш базового пака на диске вместо оперативной памяти
 _BASE_PAK_CACHE_LOCK = threading.Lock()
 _BASE_PAK_FILE = os.path.join(tempfile.gettempdir(), "snow_base_pak.bin")
 _BASE_PAK_META = {"key": None, "path": None}
+
+_SIGN_KEY_CACHE = {"key": None}
+_MANIFEST_CACHE = {"mtime": -1.0, "data": {}}
+_MANIFEST_LOCK = threading.Lock()
 
 
 def _get_env_hex32(name: str) -> bytes:
@@ -86,13 +131,144 @@ def _get_env_hex32(name: str) -> bytes:
     return raw
 
 
+def _load_server_sign_key() -> ec.EllipticCurvePrivateKey:
+    if _SIGN_KEY_CACHE["key"] is not None:
+        return _SIGN_KEY_CACHE["key"]
+    pem_val = os.environ.get("SERVER_SIGN_PRIV_PEM", "").strip()
+    hex_val = os.environ.get("SERVER_SIGN_PRIV_KEY", "").strip()
+    priv = None
+    if pem_val:
+        pem_bytes = pem_val.replace("\\n", "\n").encode("utf-8")
+        loaded = serialization.load_pem_private_key(pem_bytes, password=None)
+        if not isinstance(loaded, ec.EllipticCurvePrivateKey) or not isinstance(loaded.curve, ec.SECP256R1):
+            raise RuntimeError("SERVER_SIGN_PRIV_PEM must be an ECDSA P-256 (prime256v1) private key")
+        priv = loaded
+    elif hex_val:
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", hex_val):
+            raise RuntimeError("SERVER_SIGN_PRIV_KEY must be a 64-character hex scalar (32 bytes)")
+        scalar = int(hex_val, 16)
+        if scalar <= 0:
+            raise RuntimeError("SERVER_SIGN_PRIV_KEY scalar must be non-zero")
+        priv = ec.derive_private_key(scalar, ec.SECP256R1())
+    else:
+        raise RuntimeError("SERVER_SIGN_PRIV_KEY or SERVER_SIGN_PRIV_PEM must be set")
+    _SIGN_KEY_CACHE["key"] = priv
+    return priv
+
+
+def _ecdsa_sign_raw64(msg: bytes) -> bytes:
+    priv = _load_server_sign_key()
+    der_sig = priv.sign(msg, ec.ECDSA(hashes.SHA256()))
+    r, s = utils.decode_dss_signature(der_sig)
+    return r.to_bytes(32, "big") + s.to_bytes(32, "big")
+
+
+def _compute_libs_manifest_sha256(libraries: dict, allowed_mods: dict) -> str:
+    h = hashlib.sha256()
+    for rel_path in sorted(libraries.keys()):
+        norm_rel = rel_path.replace("\\", "/").lstrip("/")
+        sha = str(libraries[rel_path]).strip().lower()
+        h.update(f"lib:{norm_rel}={sha}\n".encode("utf-8"))
+    for mod_name in sorted(allowed_mods.keys()):
+        norm_mod = mod_name.strip().lower()
+        sha = str(allowed_mods[mod_name]).strip().lower()
+        h.update(f"mod:{norm_mod}={sha}\n".encode("utf-8"))
+    return h.hexdigest()
+
+
+def _load_integrity_manifest() -> dict:
+    manifest_file = os.environ.get("CLIENT_MANIFEST_PATH") or os.path.join(ROOT, "private", "client_integrity_manifest.json")
+    raw_data = {}
+    with _MANIFEST_LOCK:
+        try:
+            st = os.stat(manifest_file)
+            if st.st_mtime != _MANIFEST_CACHE["mtime"]:
+                with open(manifest_file, "r", encoding="utf-8") as mf:
+                    loaded = json.load(mf)
+                    if isinstance(loaded, dict):
+                        _MANIFEST_CACHE["data"] = loaded
+                        _MANIFEST_CACHE["mtime"] = st.st_mtime
+            raw_data = dict(_MANIFEST_CACHE["data"])
+        except FileNotFoundError:
+            raw_data = {}
+        except Exception as exc:
+            logger.error("Failed to parse %s: %s", manifest_file, exc)
+            raw_data = dict(_MANIFEST_CACHE["data"])
+
+    def pick_hash(env_name: str, json_key: str) -> str:
+        v = os.environ.get(env_name, "").strip().lower()
+        if not v:
+            v = str(raw_data.get(json_key) or "").strip().lower()
+        return v
+
+    raw_libs = raw_data.get("libraries") if isinstance(raw_data.get("libraries"), dict) else {}
+    libraries = {}
+    for k, v in raw_libs.items():
+        nk = str(k).replace("\\", "/").lstrip("/")
+        nv = str(v).strip().lower()
+        if nk and re.fullmatch(r"[0-9a-f]{64}", nv):
+            libraries[nk] = nv
+
+    raw_mods = raw_data.get("allowed_mods") if isinstance(raw_data.get("allowed_mods"), dict) else {}
+    allowed_mods = {}
+    for k, v in raw_mods.items():
+        nk = os.path.basename(str(k)).strip().lower()
+        nv = str(v).strip().lower()
+        if nk and nk != "snowbeta_1.21.11.jar" and re.fullmatch(r"[0-9a-f]{64}", nv):
+            allowed_mods[nk] = nv
+
+    libs_manifest_sha = os.environ.get("LIBS_MANIFEST_SHA256", "").strip().lower()
+    if not libs_manifest_sha and (libraries or allowed_mods):
+        libs_manifest_sha = _compute_libs_manifest_sha256(libraries, allowed_mods)
+
+    return {
+        "javaw_sha256": pick_hash("JAVA_EXE_SHA256", "javaw_sha256"),
+        "jvm_sha256": pick_hash("JVM_DLL_SHA256", "jvm_sha256"),
+        "dll_sha256": pick_hash("DLL_SHA256", "dll_sha256"),
+        "stub_sha256": pick_hash("STUB_SHA256", "stub_sha256"),
+        "fabric_jar_sha256": pick_hash("FABRIC_JAR_SHA256", "fabric_jar_sha256"),
+        "stub_init_class_sha256": pick_hash("STUB_INIT_CLASS_SHA256", "stub_init_class_sha256"),
+        "native_bridge_class_sha256": pick_hash("NATIVE_BRIDGE_CLASS_SHA256", "native_bridge_class_sha256"),
+        "libs_manifest_sha256": libs_manifest_sha,
+        "libraries": libraries,
+        "allowed_mods": allowed_mods,
+    }
+
+
 def _validate_crypto_env():
     _get_env_hex32("MOD_MASTER_KEY")
     _get_env_hex32("SERVER_HB_PEPPER")
-    _get_env_hex32("SERVER_ENVELOPE_SIGN_KEY")
-    for opt in ("LOADER_SHA256", "STUB_SHA256", "DLL_SHA256", "JVM_DLL_SHA256"):
-        if not os.environ.get(opt, "").strip():
-            logger.warning("Optional integrity env %s is not set", opt)
+    _load_server_sign_key()
+
+    dev_mode = os.environ.get("SNOW_DEV_MODE", "0") == "1"
+    if not SITE_URL:
+        if not dev_mode:
+            raise RuntimeError("SITE_URL must be configured in production (e.g. https://snowdlc.xyz)")
+        logger.warning("SITE_URL is not set (SNOW_DEV_MODE=1)")
+    elif not (SITE_URL.startswith("https://") or (dev_mode and SITE_URL.startswith("http://127.0.0.1"))):
+        raise RuntimeError("SITE_URL must start with https://")
+
+    loader_sha = os.environ.get("LOADER_SHA256", "").strip().lower()
+    allowed_loaders = [x.strip() for x in loader_sha.split(",") if re.fullmatch(r"[0-9a-f]{64}", x.strip())]
+    if not allowed_loaders and not dev_mode:
+        raise RuntimeError("LOADER_SHA256 must contain at least one valid 64-hex SHA-256 in production")
+
+    im = _load_integrity_manifest()
+    required_hashes = (
+        ("STUB_SHA256", im["stub_sha256"]),
+        ("DLL_SHA256", im["dll_sha256"]),
+        ("JVM_DLL_SHA256", im["jvm_sha256"]),
+        ("JAVA_EXE_SHA256", im["javaw_sha256"]),
+        ("FABRIC_JAR_SHA256", im["fabric_jar_sha256"]),
+        ("STUB_INIT_CLASS_SHA256", im["stub_init_class_sha256"]),
+        ("NATIVE_BRIDGE_CLASS_SHA256", im["native_bridge_class_sha256"]),
+        ("LIBS_MANIFEST_SHA256", im["libs_manifest_sha256"]),
+    )
+    for label, val in required_hashes:
+        if not re.fullmatch(r"[0-9a-f]{64}", val or ""):
+            if not dev_mode:
+                raise RuntimeError(f"Mandatory integrity SHA-256 {label} is missing or invalid")
+            logger.warning("Integrity SHA-256 %s is not set (SNOW_DEV_MODE=1)", label)
 
 
 def _store_session_pak(pak_token: str, session_key: bytes, hwid: str) -> None:
@@ -188,19 +364,70 @@ def _ensure_base_pak_file() -> str:
 
 
 def _consume_nonce(nonce_hex: str) -> bool:
+    global _NONCE_LAST_SWEEP
     now = time.time()
-    with _NONCE_LOCK:
-        expired = [k for k, ts in _USED_NONCES.items() if now - ts > _NONCE_TTL]
-        for k in expired:
-            del _USED_NONCES[k]
-        if nonce_hex in _USED_NONCES:
-            return False
-        if len(_USED_NONCES) > 5000:
-            oldest = sorted(_USED_NONCES.items(), key=lambda x: x[1])[:1000]
-            for k, _ in oldest:
-                del _USED_NONCES[k]
-        _USED_NONCES[nonce_hex] = now
-        return True
+    exp_at = now + _NONCE_TTL
+    try:
+        with _NONCE_LOCK:
+            do_sweep = (now - _NONCE_LAST_SWEEP) > 30.0
+            if do_sweep:
+                _NONCE_LAST_SWEEP = now
+        if do_sweep:
+            _db("DELETE FROM used_nonces WHERE expires_at < ?", (now,))
+        row = _db1(
+            "INSERT INTO used_nonces(nonce, expires_at) VALUES(?, ?)"
+            " ON CONFLICT (nonce) DO UPDATE SET expires_at = EXCLUDED.expires_at"
+            " WHERE used_nonces.expires_at < ?"
+            " RETURNING nonce",
+            (nonce_hex, exp_at, now),
+        )
+        return row is not None
+    except Exception as exc:
+        logger.error("DB nonce store failed, falling back to fail-closed memory guard: %s", exc)
+        with _NONCE_LOCK:
+            expired = [k for k, exp in _USED_NONCES_FALLBACK.items() if now >= exp]
+            for k in expired:
+                del _USED_NONCES_FALLBACK[k]
+            if nonce_hex in _USED_NONCES_FALLBACK:
+                return False
+            if len(_USED_NONCES_FALLBACK) >= 16384:
+                return False  # fail-closed: never evict active nonces
+            _USED_NONCES_FALLBACK[nonce_hex] = exp_at
+            return True
+
+
+def _tx(fn):
+    with _pool_sem:
+        last = None
+        for _ in range(2):
+            conn = _pool.getconn()
+            try:
+                conn.autocommit = False
+                try:
+                    with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                        res = fn(cur)
+                    conn.commit()
+                    return res
+                except Exception:
+                    try:
+                        conn.rollback()
+                    except Exception:
+                        pass
+                    raise
+                finally:
+                    try:
+                        conn.autocommit = True
+                    except Exception:
+                        pass
+            except (psycopg2.OperationalError, psycopg2.InterfaceError) as e:
+                last = e
+                _pool.putconn(conn, close=True)
+            except Exception:
+                _pool.putconn(conn)
+                raise
+            else:
+                _pool.putconn(conn)
+        raise last
 
 
 def _run(sql, params=(), want_rows=True):
@@ -653,33 +880,27 @@ def add_balance(uid, amount, deposit=True):
 def _resolve_base_url(h=None) -> str:
     if SITE_URL:
         return SITE_URL
-    if h is not None:
-        raw_host = (
-            (h.headers.get("X-Forwarded-Host") if TRUST_PROXY else None)
-            or h.headers.get("Host")
-            or ""
-        ).split(",")[0].strip()
-        raw_proto = (
-            (h.headers.get("X-Forwarded-Proto") if TRUST_PROXY else None)
-            or "https"
-        ).split(",")[0].strip().lower()
-        proto = "https" if raw_proto == "https" else "http"
-        if raw_host and re.fullmatch(r"[A-Za-z0-9.-]+(?::\d{1,5})?", raw_host):
-            return f"{proto}://{raw_host}".rstrip("/")
     return f"http://127.0.0.1:{PORT}"
 
 
-def _client_manifest(pak_token: str = "", base_url: str = "") -> dict:
+def _client_manifest(use_session_pak: bool = True, base_url: str = "") -> dict:
     resolved_base = (base_url or SITE_URL or f"http://127.0.0.1:{PORT}").rstrip("/")
     pak_url = (
-        f"{resolved_base}/api/launcher/pak?token={pak_token}"
-        if pak_token
+        f"{resolved_base}/api/launcher/pak"
+        if use_session_pak
         else (os.environ.get("PAK_URL", "").strip() or DEFAULT_PAK_URL)
     )
+    im = _load_integrity_manifest()
     return {
-        "stub_sha256": os.environ.get("STUB_SHA256", "").strip().lower(),
-        "pak_sha256": "" if pak_token else os.environ.get("PAK_SHA256", "").strip().lower(),
-        "dll_sha256": os.environ.get("DLL_SHA256", "").strip().lower(),
+        "stub_sha256": im["stub_sha256"],
+        "pak_sha256": "" if use_session_pak else os.environ.get("PAK_SHA256", "").strip().lower(),
+        "dll_sha256": im["dll_sha256"],
+        "javaw_sha256": im["javaw_sha256"],
+        "jvm_sha256": im["jvm_sha256"],
+        "fabric_jar_sha256": im["fabric_jar_sha256"],
+        "libs_manifest_sha256": im["libs_manifest_sha256"],
+        "libraries_sha256": im["libraries"],
+        "allowed_mods_sha256": im["allowed_mods"],
         "urls": {
             "archive": os.environ.get("ARCHIVE_URL", "").strip(),
             "stub": os.environ.get("STUB_URL", "").strip(),
@@ -701,11 +922,12 @@ def _is_valid_hwid(hwid: str) -> bool:
 
 def _check_loader_hash(h, body: dict) -> bool:
     raw_expected = os.environ.get("LOADER_SHA256", "").strip().lower()
+    dev_mode = os.environ.get("SNOW_DEV_MODE", "0") == "1"
     if not raw_expected:
-        return True
+        return dev_mode
     allowed = [x.strip() for x in raw_expected.split(",") if re.fullmatch(r"[0-9a-f]{64}", x.strip())]
     if not allowed:
-        return True
+        return dev_mode
     actual = str(body.get("loader_hash") or "").strip().lower()
     matched = bool(re.fullmatch(r"[0-9a-f]{64}", actual)) and any(
         secrets.compare_digest(actual, exp) for exp in allowed
@@ -799,10 +1021,18 @@ def _obf_mask_chain_32(v: int, m1: int, m2: int, m3: int, m4: int = 0x9E3779B9) 
     return ((u2 + k1) - 2 * (u2 & k1)) & 0xFFFFFFFF
 
 
+def _vm_mix_32(v: int, k1: int, k2: int) -> int:
+    x = (v ^ k1) & 0xFFFFFFFF
+    x = ((x ^ (x >> 16)) * 0x85EBCA6B) & 0xFFFFFFFF
+    x = ((x ^ (x >> 13) ^ k2) * 0xC2B2AE35) & 0xFFFFFFFF
+    return (x ^ (x >> 16)) & 0xFFFFFFFF
+
+
 def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes) -> tuple[bytes, int]:
     """
     Генерирует 32 инструкции (224 байта) для самомодифицирующейся ВМ лаунчера,
-    вычисляет эталонный expected_magic и шифрует байткод потоковым ключом для RunVmBytecodeCore.
+    вычисляет эталонный expected_magic (НЕ передаётся клиенту в открытом виде!)
+    и шифрует байткод потоковым ключом для RunVmBytecodeCore.
     """
     rng = secrets.SystemRandom()
     seed_u32 = struct.unpack("<I", vm_seed_bytes[:4])[0]
@@ -821,7 +1051,7 @@ def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes)
         raw_insns += struct.pack("<BBBI", op, dst, src, imm)
 
     regs = [0] * 16
-    regs[0] = _obf_mask_chain_32(seed_u32, 0x811C9DC5, 0x01000193, 0x9E3779B1, 0x85EBCA6B)
+    regs[0] = _vm_mix_32(seed_u32, 0x811C9DC5, 0x9E3779B1)
     regs[1] = mix_u32
     regs[2] = hwid_hash32
     regs[3] = nonce_u32
@@ -892,14 +1122,25 @@ def _generate_server_vm_program(hwid: str, nonce_hex: str, vm_seed_bytes: bytes)
     return bytes(enc_insns), final_magic
 
 
-def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[str, str, bytes, str]:
+def _hex64_to_bytes32(hex_str: str) -> bytes:
+    h = (hex_str or "").strip().lower()
+    if re.fullmatch(r"[0-9a-f]{64}", h):
+        return bytes.fromhex(h)
+    return b"\x00" * 32
+
+
+def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str, pak_token_raw: bytes) -> tuple[str, str, bytes, str]:
     """
-    Формирует защищённый крипто-конверт (221 байт для jvm_ext.dll — формат строго сохранён!)
-    и отдельный зашифрованный блок динамической ВМ для лаунчера (vm_payload_b64).
+    Формирует асимметрично подписанный ECDSA P-256 крипто-конверт для jvm_ext.dll
+    и зашифрованный блок динамической ВМ для лаунчера (без открытого expected_magic).
     """
+    if len(pak_token_raw) != 32:
+        raise ValueError("pak_token_raw must be 32 bytes")
+
     session_vault_key = os.urandom(32)
+    vm_env_mask = os.urandom(32)
     hb_pepper = _get_env_hex32("SERVER_HB_PEPPER")
-    sign_key = _get_env_hex32("SERVER_ENVELOPE_SIGN_KEY")
+    im = _load_integrity_manifest()
 
     server_hb_secret = hmac.new(
         hb_pepper,
@@ -907,11 +1148,14 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
         hashlib.sha256,
     ).digest()
 
-    jvm_sha_hex = os.environ.get("JVM_DLL_SHA256", "").strip().lower()
-    if re.fullmatch(r"[0-9a-f]{64}", jvm_sha_hex):
-        jvm_sha_bytes = bytes.fromhex(jvm_sha_hex)
-    else:
-        jvm_sha_bytes = b"\x00" * 32
+    javaw_sha_bytes = _hex64_to_bytes32(im["javaw_sha256"])
+    jvm_sha_bytes = _hex64_to_bytes32(im["jvm_sha256"])
+    dll_sha_bytes = _hex64_to_bytes32(im["dll_sha256"])
+    stub_sha_bytes = _hex64_to_bytes32(im["stub_sha256"])
+    fabric_jar_sha_bytes = _hex64_to_bytes32(im["fabric_jar_sha256"])
+    libs_manifest_sha_bytes = _hex64_to_bytes32(im["libs_manifest_sha256"])
+    stub_init_sha_bytes = _hex64_to_bytes32(im["stub_init_class_sha256"])
+    native_bridge_sha_bytes = _hex64_to_bytes32(im["native_bridge_class_sha256"])
 
     try:
         client_pub_bytes = base64.b64decode(client_pub_b64, validate=True)
@@ -932,41 +1176,70 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
     )
 
     shared_secret = server_priv_key.exchange(ec.ECDH(), client_pub_key)
-    wrap_key = HKDF(
+    aad = f"{hwid}:{nonce_hex}".encode("utf-8")
+
+    # 1. Динамический ВМ-пакет для лаунчера (без expected_magic в открытом виде!)
+    vm_seed = os.urandom(16)
+    enc_vm_bytecode, expected_magic = _generate_server_vm_program(hwid, nonce_hex, vm_seed)
+
+    vm_unlock_key = HKDF(
         algorithm=hashes.SHA256(),
         length=32,
         salt=nonce_hex.encode("utf-8"),
-        info=f"snow-v3:{hwid}".encode("utf-8"),
-    ).derive(shared_secret)
+        info=b"vm-unlock-v1",
+    ).derive(struct.pack("<I", expected_magic))
 
-    # 1. Стандартный 221-байтный конверт для jvm_ext.dll (без изменений формата!)
-    iv = os.urandom(12)
-    aad = f"{hwid}:{nonce_hex}".encode("utf-8")
-    plaintext = session_vault_key + server_hb_secret + jvm_sha_bytes
-    ct_and_tag = AESGCM(wrap_key).encrypt(iv, plaintext, aad)
+    unlock_iv = os.urandom(12)
+    unlock_plain = (
+        pak_token_raw
+        + vm_env_mask
+        + javaw_sha_bytes
+        + jvm_sha_bytes
+        + dll_sha_bytes
+        + stub_sha_bytes
+        + fabric_jar_sha_bytes
+        + libs_manifest_sha_bytes
+    )
+    unlock_ct_tag = AESGCM(vm_unlock_key).encrypt(unlock_iv, unlock_plain, aad)
 
-    ciphertext = ct_and_tag[:-16]
-    tag = ct_and_tag[-16:]
-
-    core_blob = iv + tag + ciphertext + server_pub_bytes
-    env_mac = hmac.new(sign_key, core_blob + aad, hashlib.sha256).digest()
-    envelope = core_blob + env_mac
-    envelope_b64 = base64.b64encode(envelope).decode("ascii")
-
-    # 2. Динамический ВМ-пакет для лаунчера (плавающий ключ + самомодифицирующийся байткод)
-    vm_seed = os.urandom(16)
-    enc_vm_bytecode, expected_magic = _generate_server_vm_program(hwid, nonce_hex, vm_seed)
-    vm_plain = vm_seed + struct.pack("<I", expected_magic) + enc_vm_bytecode
+    vm_plain = vm_seed + unlock_iv + unlock_ct_tag + enc_vm_bytecode
     vm_iv = os.urandom(12)
     vm_key = HKDF(
         algorithm=hashes.SHA256(),
         length=32,
         salt=nonce_hex.encode("utf-8"),
-        info=f"snow-vm-v4:{hwid}".encode("utf-8"),
+        info=f"snow-vm-v5:{hwid}".encode("utf-8"),
     ).derive(shared_secret)
     vm_ct = AESGCM(vm_key).encrypt(vm_iv, vm_plain, aad)
-    vm_blob = vm_iv + server_pub_bytes + vm_ct
+    vm_signed_core = vm_iv + server_pub_bytes + vm_ct
+    ecdsa_vm_sig = _ecdsa_sign_raw64(vm_signed_core + aad)
+    vm_blob = vm_signed_core + ecdsa_vm_sig
     vm_payload_b64 = base64.b64encode(vm_blob).decode("ascii")
+
+    # 2. Конверт для jvm_ext.dll: iv(12) + tag(16) + ct(160) + server_pub(65) + ecdsa_sig(64)
+    wrap_key = HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=nonce_hex.encode("utf-8"),
+        info=f"snow-v4:{hwid}".encode("utf-8"),
+    ).derive(shared_secret + vm_env_mask)
+
+    iv = os.urandom(12)
+    plaintext = (
+        session_vault_key
+        + server_hb_secret
+        + jvm_sha_bytes
+        + stub_init_sha_bytes
+        + native_bridge_sha_bytes
+    )
+    ct_and_tag = AESGCM(wrap_key).encrypt(iv, plaintext, aad)
+    ciphertext = ct_and_tag[:-16]
+    tag = ct_and_tag[-16:]
+
+    core_blob = iv + tag + ciphertext + server_pub_bytes
+    ecdsa_sig = _ecdsa_sign_raw64(core_blob + aad)
+    envelope = core_blob + ecdsa_sig
+    envelope_b64 = base64.b64encode(envelope).decode("ascii")
 
     verifier_msg = f"verify-v3:{hwid}:{nonce_hex}".encode("utf-8")
     verifier_key = hashlib.sha256(session_vault_key + server_hb_secret).digest()
@@ -975,18 +1248,26 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str) -> tuple[s
     return envelope_b64, session_verifier, session_vault_key, vm_payload_b64
 
 
-@route("GET", "/api/launcher/pak")
+@route("POST", "/api/launcher/pak")
 def launcher_session_pak(h, body, user):
     k_ip = "pak_ip:" + h.client_ip()
     if throttled(k_ip, 30, 300):
         return h.json_out({"status": "error", "message": "Слишком много запросов пакета"}, 429)
 
-    qs = urllib.parse.parse_qs(urlsplit(h.path).query)
-    pak_token = (qs.get("token") or [""])[0].strip()
+    pak_token = (
+        h.headers.get("X-Pak-Token")
+        or (body.get("pak_token") if isinstance(body, dict) else "")
+        or ""
+    ).strip().lower()
+    req_hwid = (
+        h.headers.get("X-HWID")
+        or (body.get("hwid") if isinstance(body, dict) else "")
+        or ""
+    ).strip()
 
-    if not re.fullmatch(r"[0-9a-f]{64}", pak_token):
-        note_fail(k_ip)
-        return h.json_out({"status": "error", "message": "Некорректный токен пакета"}, 400)
+    if not re.fullmatch(r"[0-9a-f]{64}", pak_token) or not _is_valid_hwid(req_hwid):
+        note_fail(k_ip, 300)
+        return h.json_out({"status": "error", "message": "Некорректный запрос пакета"}, 400)
 
     try:
         storage_key = _get_env_hex32("MOD_MASTER_KEY")
@@ -997,8 +1278,12 @@ def launcher_session_pak(h, body, user):
 
     sess = _pop_session_pak(pak_token)
     if not sess:
-        note_fail(k_ip)
+        note_fail(k_ip, 300)
         return h.json_out({"status": "error", "message": "Токен пакета истёк или уже использован"}, 401)
+
+    if not secrets.compare_digest(str(sess.get("hwid") or ""), req_hwid):
+        note_fail(k_ip, 300)
+        return h.json_out({"status": "error", "message": "Несовпадение устройства сессии"}, 403)
 
     try:
         file_size = os.path.getsize(pak_path)
@@ -1130,12 +1415,13 @@ def launcher_auth(h, body, user):
             403,
         )
 
+    pak_token_raw = os.urandom(32)
+    pak_token = pak_token_raw.hex()
     try:
-        envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub)
+        envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub, pak_token_raw)
     except ValueError:
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
-    pak_token = secrets.token_hex(32)
     _store_session_pak(pak_token, session_vault_key, hwid)
 
     remember_token = ""
@@ -1144,7 +1430,7 @@ def launcher_auth(h, body, user):
         remember_token = issue_remember(u, hwid)
 
     note_launch(u["id"])
-    manifest = _client_manifest(pak_token, _resolve_base_url(h))
+    manifest = _client_manifest(True, _resolve_base_url(h))
     return h.json_out({
         "status": "ok",
         "username": u["username"],
@@ -1218,12 +1504,13 @@ def launcher_web_session(h, body, user):
         )
         return h.json_out({"status": "error", "message": "Аккаунт привязан к другому ПК (HWID mismatch)"}, 403)
 
+    pak_token_raw = os.urandom(32)
+    pak_token = pak_token_raw.hex()
     try:
-        envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub)
+        envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub, pak_token_raw)
     except ValueError:
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
-    pak_token = secrets.token_hex(32)
     _store_session_pak(pak_token, session_vault_key, hwid)
 
     remember_token = ""
@@ -1234,7 +1521,7 @@ def launcher_web_session(h, body, user):
         remember_token = issue_remember(u, hwid, u["_expires"])
 
     note_launch(u["id"])
-    manifest = _client_manifest(pak_token, _resolve_base_url(h))
+    manifest = _client_manifest(True, _resolve_base_url(h))
     return h.json_out({
         "status": "ok",
         "username": u["username"],
@@ -1307,7 +1594,7 @@ def loader_download(h, body, user):
         h.end_headers()
         return
 
-    local_exe = os.path.join(ROOT, "static", "SnowClient.exe")
+    local_exe = os.path.join(ROOT, "private", "SnowClient.exe")
     if os.path.isfile(local_exe):
         if want_json:
             return h.json_out({"success": True, "direct": True, "filename": "SnowClient.exe"})
@@ -1326,7 +1613,7 @@ def loader_download(h, body, user):
         return
 
     return h.json_out({
-        "message": "Файл клиента ещё не загружен на сервер (добавьте static/SnowClient.exe или LOADER_URL)"
+        "message": "Файл клиента ещё не загружен на сервер (добавьте private/SnowClient.exe или LOADER_URL)"
     }, 404)
 
 
@@ -1509,6 +1796,51 @@ def balance_get(h, body, user):
     return h.json_out({"success": True, "data": dict(d), **d})
 
 
+def _grant_product_cur(cur, user_id, product, source, payment_method=None):
+    now_s = now_iso()
+    if is_hwid_reset(product):
+        cur.execute("UPDATE users SET hwid='', hwid_bound_at='' WHERE id=%s", (user_id,))
+        cur.execute("DELETE FROM launcher_remember WHERE user_id=%s", (user_id,))
+        cur.execute(
+            "INSERT INTO purchases(user_id,product_id,title,price,source,purchased_at,expires_at,payment_method)"
+            " VALUES(%s,%s,%s,%s,%s,%s,%s,%s)",
+            (
+                user_id, int(product.get("id") or 0), product.get("title") or "Сброс HWID",
+                float(product.get("price") or 0), source, now_s, EXPIRED_TS, payment_method,
+            ),
+        )
+        return
+    title = (product or {}).get("title") or "Подписка SnowClient"
+    price = float((product or {}).get("price") or 0)
+    duration = (product or {}).get("duration")
+    expires = None
+    if duration:
+        base_ts = time.time()
+        cur.execute(
+            "SELECT expires_at FROM purchases WHERE user_id=%s AND expires_at > %s ORDER BY expires_at DESC LIMIT 1",
+            (user_id, now_s),
+        )
+        active_row = cur.fetchone()
+        if active_row and active_row.get("expires_at"):
+            try:
+                cur_exp = calendar.timegm(time.strptime(active_row["expires_at"][:19], "%Y-%m-%dT%H:%M:%S"))
+                if cur_exp > base_ts:
+                    base_ts = cur_exp
+            except ValueError:
+                pass
+        expires = time.strftime(
+            "%Y-%m-%dT%H:%M:%S", time.gmtime(base_ts + int(duration) * 86400)
+        ) + ".000Z"
+    cur.execute(
+        "INSERT INTO purchases(user_id,product_id,title,price,source,purchased_at,expires_at,payment_method)"
+        " VALUES(%s,%s,%s,%s,%s,%s,%s,%s)",
+        (user_id, int((product or {}).get("id") or 0), title, price, source, now_s, expires, payment_method),
+    )
+    role = (product or {}).get("grant_role")
+    if role in ("beta_tester", "moderator"):
+        cur.execute("UPDATE users SET role=%s WHERE id=%s", (role, user_id))
+
+
 @route("POST", "/api/balance/purchase-product")
 def purchase_product(h, body, user):
     if not require(user):
@@ -1518,21 +1850,32 @@ def purchase_product(h, body, user):
     if not prod or prod.get("hidden"):
         return h.json_out({"message": "Товар не найден"}, 400)
     price = float(prod.get("price") or 0)
-    if is_hwid_reset(prod) and not (user.get("hwid") or "").strip():
-        return h.json_out({"message": "HWID не привязан — сбрасывать нечего"}, 400)
-    ok = _db1(
-        "UPDATE users SET balance=balance-?, total_purchases=total_purchases+?"
-        " WHERE id=? AND balance>=? RETURNING id",
-        (price, price, user["id"], price),
-    )
-    if not ok:
-        b, dep, pur = get_balance(user["id"])
-        return h.json_out(
-            {"message": "Недостаточно средств. Требуется: %.2f ₽, у вас: %.2f ₽" % (price, b)}, 400
+
+    def do_buy(cur):
+        cur.execute("SELECT balance, hwid FROM users WHERE id=%s FOR UPDATE", (user["id"],))
+        urow = cur.fetchone()
+        if not urow:
+            return ("err", 401, {"message": "Не авторизован"})
+        if is_hwid_reset(prod) and not (urow.get("hwid") or "").strip():
+            return ("err", 400, {"message": "HWID не привязан — сбрасывать нечего"})
+        cur_bal = float(urow["balance"])
+        if cur_bal < price:
+            return ("err", 400, {"message": "Недостаточно средств. Требуется: %.2f ₽, у вас: %.2f ₽" % (price, cur_bal)})
+        cur.execute(
+            "UPDATE users SET balance=balance-%s, total_purchases=total_purchases+%s"
+            " WHERE id=%s AND balance>=%s RETURNING balance",
+            (price, price, user["id"], price),
         )
-    grant_product(user["id"], prod, "buy")
-    b, dep, pur = get_balance(user["id"])
-    d = {"balance": b}
+        upd = cur.fetchone()
+        if not upd:
+            return ("err", 400, {"message": "Недостаточно средств"})
+        _grant_product_cur(cur, user["id"], prod, "buy")
+        return ("ok", 200, float(upd["balance"]))
+
+    status_tag, http_code, payload = _tx(do_buy)
+    if status_tag != "ok":
+        return h.json_out(payload, http_code)
+    d = {"balance": payload}
     return h.json_out({"success": True, "message": "Товар успешно приобретен", "data": dict(d), **d})
 
 
@@ -1545,29 +1888,49 @@ def purchase_cosmetic(h, body, user):
         cid = int(cid)
     except (TypeError, ValueError):
         return h.json_out({"message": "Некорректный товар"}, 400)
-    if _db1("SELECT 1 FROM inventory WHERE user_id=? AND cosmetic_id=?", (user["id"], cid)):
-        return h.json_out({"message": "Эта косметика уже у вас"}, 400)
     cos = find_cosmetic(cid)
     if not cos:
         return h.json_out({"message": "Косметика не найдена"}, 400)
     price = float(cos.get("price") or 0)
-    ok = _db1(
-        "UPDATE users SET balance=balance-?, total_purchases=total_purchases+?"
-        " WHERE id=? AND balance>=? RETURNING id",
-        (price, price, user["id"], price),
-    )
-    if not ok:
-        b, dep, pur = get_balance(user["id"])
-        return h.json_out(
-            {"message": "Недостаточно средств. Требуется: %.2f ₽, у вас: %.2f ₽" % (price, b)}, 400
+
+    def do_buy_cosmetic(cur):
+        cur.execute("SELECT balance FROM users WHERE id=%s FOR UPDATE", (user["id"],))
+        urow = cur.fetchone()
+        if not urow:
+            return ("err", 401, {"message": "Не авторизован"})
+        cur.execute(
+            "INSERT INTO inventory(user_id,cosmetic_id,active,granted_at) VALUES(%s,%s,0,%s)"
+            " ON CONFLICT (user_id, cosmetic_id) DO NOTHING RETURNING cosmetic_id",
+            (user["id"], cid, now_iso()),
         )
-    _db(
-        "INSERT INTO inventory(user_id,cosmetic_id,active,granted_at) VALUES(?,?,0,?)"
-        " ON CONFLICT DO NOTHING",
-        (user["id"], cid, now_iso()),
-    )
-    b, dep, pur = get_balance(user["id"])
-    d = {"balance": b}
+        if not cur.fetchone():
+            return ("err", 400, {"message": "Эта косметика уже у вас"})
+        cur_bal = float(urow["balance"])
+        if cur_bal < price:
+            raise ValueError("INSUFFICIENT_FUNDS:%.2f" % cur_bal)
+        cur.execute(
+            "UPDATE users SET balance=balance-%s, total_purchases=total_purchases+%s"
+            " WHERE id=%s AND balance>=%s RETURNING balance",
+            (price, price, user["id"], price),
+        )
+        upd = cur.fetchone()
+        if not upd:
+            raise ValueError("INSUFFICIENT_FUNDS:%.2f" % cur_bal)
+        return ("ok", 200, float(upd["balance"]))
+
+    try:
+        status_tag, http_code, payload = _tx(do_buy_cosmetic)
+    except ValueError as ve:
+        msg = str(ve)
+        if msg.startswith("INSUFFICIENT_FUNDS:"):
+            cur_b = float(msg.split(":", 1)[1])
+            return h.json_out(
+                {"message": "Недостаточно средств. Требуется: %.2f ₽, у вас: %.2f ₽" % (price, cur_b)}, 400
+            )
+        raise
+    if status_tag != "ok":
+        return h.json_out(payload, http_code)
+    d = {"balance": payload}
     return h.json_out({"success": True, "message": "Косметика приобретена", "data": dict(d), **d})
 
 
@@ -1944,40 +2307,48 @@ def promo_lookup(code, uid=None):
     return p, None
 
 
-def settle_payment(order_id):
-    if order_id.startswith("BAL-"):
-        return bool(_db1(
-            """WITH credited AS (
-                 UPDATE payments SET status='paid', paid_at=?
-                 WHERE order_id=? AND product_id=0 AND status='pending' AND amount>0
-                 RETURNING user_id, amount
-               )
-               UPDATE users AS u SET balance=u.balance+c.amount,
-                 total_deposits=u.total_deposits+c.amount
-               FROM credited AS c WHERE u.id=c.user_id RETURNING u.id""",
-            (now_iso(), order_id),
-        ))
-    row = _db1(
-        "UPDATE payments SET status='paid', paid_at=? WHERE order_id=? AND status='pending' RETURNING *",
-        (now_iso(), order_id),
+def _release_reserved_promo_cur(cur, order_id: str, user_id: int, promo_code: str | None):
+    if not promo_code:
+        return
+    cur.execute(
+        "DELETE FROM promo_uses WHERE code=%s AND user_id=%s AND order_id=%s RETURNING code",
+        (promo_code, user_id, order_id),
     )
-    if not row:
-        return False
-    try:
+    if cur.fetchone():
+        cur.execute("UPDATE promocodes SET uses=GREATEST(0, uses-1) WHERE code=%s", (promo_code,))
+
+
+def settle_payment(order_id):
+    def do_settle(cur):
+        cur.execute(
+            "UPDATE payments SET status='paid', paid_at=%s WHERE order_id=%s AND status='pending' RETURNING *",
+            (now_iso(), order_id),
+        )
+        row = cur.fetchone()
+        if not row:
+            return False
         prod = dict(find_product(row["product_id"]) or {"id": row["product_id"], "title": "Подписка SnowClient", "duration": None})
         prod["price"] = row["amount"]
-        grant_product(row["user_id"], prod, "pay", row.get("payment_method") or "cryptobot")
-    except Exception:
-        _db("UPDATE payments SET status='pending', paid_at=NULL WHERE order_id=?", (order_id,))
-        raise
-    if row["promo"]:
-        d = _db1("SELECT discount FROM promocodes WHERE code=?", (row["promo"],))
-        _db("UPDATE promocodes SET uses=uses+1 WHERE code=?", (row["promo"],))
-        _db(
-            "INSERT INTO promo_uses(code,user_id,order_id,discount,amount,used_at) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
-            (row["promo"], row["user_id"], order_id, int(d["discount"]) if d else 0, row["amount"], now_iso()),
-        )
-    return True
+        _grant_product_cur(cur, row["user_id"], prod, "pay", row.get("payment_method") or "cryptobot")
+        if row["promo"]:
+            cur.execute("SELECT 1 FROM promo_uses WHERE code=%s AND user_id=%s", (row["promo"], row["user_id"]))
+            if not cur.fetchone():
+                cur.execute(
+                    "UPDATE promocodes SET uses=uses+1"
+                    " WHERE code=%s AND (max_uses=0 OR uses<max_uses)"
+                    " RETURNING discount",
+                    (row["promo"],),
+                )
+                d = cur.fetchone()
+                if d:
+                    cur.execute(
+                        "INSERT INTO promo_uses(code,user_id,order_id,discount,amount,used_at)"
+                        " VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                        (row["promo"], row["user_id"], order_id, int(d["discount"]), row["amount"], now_iso()),
+                    )
+        return True
+
+    return _tx(do_settle)
 
 
 @route("POST", "/api/payments/create")
@@ -1991,7 +2362,7 @@ def payments_create(h, body, user):
     k = "pay:%s" % user["id"]
     if throttled(k, 10, 600):
         return h.json_out({"message": "Слишком много попыток, подождите немного"}, 429)
-    note_fail(k)
+    note_fail(k, 600)
     prod = find_product(body.get("planId") or body.get("productId"))
     if not prod or prod.get("hidden"):
         return h.json_out({"message": "Тариф не найден"}, 400)
@@ -1999,14 +2370,53 @@ def payments_create(h, body, user):
     if not assets:
         return h.json_out({"message": "Способ оплаты недоступен"}, 400)
     price = float(prod.get("price") or 0)
-    promo_code, discount = None, 0
-    if str(body.get("promoCode") or "").strip():
-        p, err = promo_lookup(body.get("promoCode"), user["id"])
-        if not p:
-            return h.json_out({"message": err or "Промокод не найден"}, 400)
-        promo_code, discount = p["code"], int(p["discount"])
-    amount = max(1, int(price * (100 - discount) / 100 + 0.5)) if discount else int(price)
     order_id = "SNW-" + secrets.token_hex(6).upper()
+    raw_promo = str(body.get("promoCode") or "").strip().upper()[:32]
+    promo_code, discount, amount = None, 0, int(price)
+
+    if raw_promo:
+        def reserve_promo(cur):
+            now_s = now_iso()
+            # Release any earlier unpaid pending order by this same user for this promo code
+            cur.execute(
+                "UPDATE payments SET status='cancelled' WHERE user_id=%s AND promo=%s AND status='pending' RETURNING order_id",
+                (user["id"], raw_promo),
+            )
+            for old_ord in cur.fetchall():
+                _release_reserved_promo_cur(cur, old_ord["order_id"], user["id"], raw_promo)
+
+            cur.execute("SELECT * FROM promocodes WHERE code=%s FOR UPDATE", (raw_promo,))
+            p = cur.fetchone()
+            if not p or not p["active"]:
+                return (None, 0, 0, "Промокод не найден")
+            if p["expires_at"] and p["expires_at"] < now_s:
+                return (None, 0, 0, "Срок действия промокода истёк")
+            cur.execute("SELECT 1 FROM promo_uses WHERE code=%s AND user_id=%s", (raw_promo, user["id"]))
+            if cur.fetchone():
+                return (None, 0, 0, "Вы уже использовали этот промокод")
+            cur.execute(
+                "UPDATE promocodes SET uses=uses+1"
+                " WHERE code=%s AND active=1"
+                " AND (expires_at IS NULL OR expires_at>=%s)"
+                " AND (max_uses=0 OR uses<max_uses)"
+                " RETURNING code, discount",
+                (raw_promo, now_s),
+            )
+            upd = cur.fetchone()
+            if not upd:
+                return (None, 0, 0, "Промокод закончился")
+            disc = int(upd["discount"])
+            amt = max(1, int(price * (100 - disc) / 100 + 0.5)) if disc else int(price)
+            cur.execute(
+                "INSERT INTO promo_uses(code,user_id,order_id,discount,amount,used_at) VALUES(%s,%s,%s,%s,%s,%s)",
+                (upd["code"], user["id"], order_id, disc, amt, now_s),
+            )
+            return (upd["code"], disc, amt, None)
+
+        promo_code, discount, amount, promo_err = _tx(reserve_promo)
+        if not promo_code:
+            return h.json_out({"message": promo_err or "Промокод не найден"}, 400)
+
     params = {
         "currency_type": "fiat", "fiat": "RUB", "amount": str(amount),
         "accepted_assets": assets, "description": prod["title"][:200],
@@ -2019,6 +2429,11 @@ def payments_create(h, body, user):
     try:
         inv = crypto_call("createInvoice", params, post=True)
     except Exception:
+        if promo_code:
+            try:
+                _tx(lambda cur: _release_reserved_promo_cur(cur, order_id, user["id"], promo_code))
+            except Exception:
+                logger.exception("Failed to release promo reservation after invoice error")
         traceback.print_exc()
         return h.json_out({"message": "Не удалось создать счёт, попробуйте позже или купите через FunPay"}, 502)
     method = str(body.get("method") or "cryptobot").strip().lower()
@@ -2035,19 +2450,35 @@ def payments_create(h, body, user):
 
 @route("POST", "/api/payments/webhook")
 def payments_webhook(h, body, user):
-    if not CRYPTO_TOKEN or not isinstance(body, dict):
+    raw_body = getattr(h, "raw_body", None)
+    if not CRYPTO_TOKEN or not isinstance(body, dict) or not isinstance(raw_body, (bytes, bytearray)) or not raw_body:
         return h.json_out({"ok": False}, 400)
     sig = (h.headers.get("Crypto-Pay-API-Signature") or "").strip().lower()
     secret = hashlib.sha256(CRYPTO_TOKEN.encode("utf-8")).digest()
-    raw_check = json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    expected = hmac.new(secret, raw_check, hashlib.sha256).hexdigest()
+    expected = hmac.new(secret, bytes(raw_body), hashlib.sha256).hexdigest()
     if not sig or not secrets.compare_digest(sig, expected):
         return h.json_out({"ok": False}, 403)
     if body.get("update_type") == "invoice_paid":
-        inv = body.get("payload") or {}
+        inv = body.get("payload")
+        if not isinstance(inv, dict) or inv.get("status") != "paid":
+            return h.json_out({"ok": False}, 400)
         order_id = str(inv.get("payload") or "").strip()
-        if order_id:
-            settle_payment(order_id)
+        if not order_id:
+            return h.json_out({"ok": False}, 400)
+        pay_row = _db1("SELECT * FROM payments WHERE order_id=?", (order_id,))
+        if not pay_row:
+            return h.json_out({"ok": True})
+        try:
+            inv_id_match = pay_row.get("invoice_id") is not None and int(inv.get("invoice_id")) == int(pay_row["invoice_id"])
+            inv_amt = float(inv.get("amount") or 0)
+        except (TypeError, ValueError):
+            return h.json_out({"ok": False}, 400)
+        if not inv_id_match or (inv_amt + 1e-6) < float(pay_row["amount"]):
+            logger.warning("Webhook invoice mismatch for order_id=%s", order_id)
+            return h.json_out({"ok": False}, 400)
+        if inv.get("currency_type") == "fiat" and str(inv.get("fiat") or "").upper() != "RUB":
+            return h.json_out({"ok": False}, 400)
+        settle_payment(order_id)
     return h.json_out({"ok": True})
 
 
@@ -2063,12 +2494,22 @@ def payments_status(h, mo, body, user):
         try:
             res = crypto_call("getInvoices", {"invoice_ids": str(row["invoice_id"])})
             items = res.get("items", []) if isinstance(res, dict) else res
-            st = items[0]["status"] if items else "active"
-            if st == "paid":
-                settle_payment(row["order_id"])
-                status = "paid"
+            inv = items[0] if items else None
+            st = inv.get("status", "active") if isinstance(inv, dict) else "active"
+            if st == "paid" and isinstance(inv, dict):
+                if int(inv.get("invoice_id") or 0) == int(row["invoice_id"] or -1) and (float(inv.get("amount") or 0) + 1e-6) >= float(row["amount"]):
+                    settle_payment(row["order_id"])
+                    status = "paid"
             elif st == "expired":
-                _db("UPDATE payments SET status='expired' WHERE order_id=? AND status='pending'", (row["order_id"],))
+                def expire_ord(cur):
+                    cur.execute(
+                        "UPDATE payments SET status='expired' WHERE order_id=%s AND status='pending' RETURNING user_id, promo",
+                        (row["order_id"],),
+                    )
+                    er = cur.fetchone()
+                    if er and er.get("promo"):
+                        _release_reserved_promo_cur(cur, row["order_id"], er["user_id"], er["promo"])
+                _tx(expire_ord)
                 status = "expired"
         except Exception:
             traceback.print_exc()
@@ -2464,12 +2905,17 @@ def _totp_code(secret, step=None):
     return "%06d" % code
 
 
-def _totp_verify(secret, code):
+def _totp_verify(secret, code) -> int | None:
     code = re.sub(r"\s+", "", str(code or ""))
     if not secret or not re.fullmatch(r"\d{6}", code):
-        return False
+        return None
     now = int(time.time()) // 30
-    return any(secrets.compare_digest(_totp_code(secret, now + d), code) for d in (-1, 0, 1))
+    matched = None
+    for d in (-1, 0, 1):
+        step = now + d
+        if secrets.compare_digest(_totp_code(secret, step), code):
+            matched = step
+    return matched
 
 
 @route("GET", "/api/admin/mfa/status")
@@ -2502,13 +2948,22 @@ def admin_mfa_verify(h, body, user):
     if not is_admin_role(user):
         return h.json_out({"message": "Доступ только для админа"}, 403)
     k = "mfa:%s" % user["id"]
-    if throttled(k, 5):
+    if throttled(k, 5, 900):
         return h.json_out({"message": "Слишком много попыток. Подождите 15 минут"}, 429)
-    if not _totp_verify(user["totp_secret"], body.get("code")):
-        note_fail(k)
+    matched_step = _totp_verify(user["totp_secret"], body.get("code"))
+    if matched_step is None:
+        note_fail(k, 900)
         return h.json_out({"message": "Неверный код"}, 401)
+    claimed = _db1(
+        "UPDATE users SET totp_last_step=?, totp_enabled=1"
+        " WHERE id=? AND COALESCE(totp_last_step, 0) < ?"
+        " RETURNING id",
+        (matched_step, user["id"], matched_step),
+    )
+    if not claimed:
+        note_fail(k, 900)
+        return h.json_out({"message": "Этот код уже был использован. Дождитесь нового кода"}, 401)
     if not user["totp_enabled"]:
-        _db("UPDATE users SET totp_enabled=1 WHERE id=?", (user["id"],))
         audit(user, "mfa_enabled", "")
     _db("UPDATE tokens SET mfa_at=? WHERE token=?", (time.time(), user["_token"]))
     return h.json_out({"success": True})
@@ -2533,27 +2988,89 @@ def admin_audit(h, body, user):
     return h.json_out({"success": True, "data": out})
 
 
-_ATTEMPTS = {}
+_ATTEMPTS_BY_NS = {}
 _ATTEMPTS_LOCK = threading.Lock()
-_ATTEMPTS_MAX = 1000
+_ATTEMPTS_PER_NS_MAX = 4096
+_DB_PERSISTED_RL_NS = frozenset({"mfa", "id", "lnc_id", "pw", "key_u", "launch_cd"})
+_RL_LAST_DB_SWEEP = 0.0
+
+
+def _rl_namespace(key: str) -> str:
+    return key.split(":", 1)[0] if ":" in key else "default"
 
 
 def throttled(key, limit, window=900):
     now = time.time()
+    ns = _rl_namespace(key)
     with _ATTEMPTS_LOCK:
-        arr = [t for t in _ATTEMPTS.get(key, ()) if now - t < window]
-        if arr:
-            _ATTEMPTS[key] = arr
-        else:
-            _ATTEMPTS.pop(key, None)
-        return len(arr) >= limit
+        bucket = _ATTEMPTS_BY_NS.get(ns)
+        if bucket:
+            arr = [t for t in bucket.get(key, ()) if now - t < window]
+            if arr:
+                bucket[key] = arr
+            else:
+                bucket.pop(key, None)
+            if len(arr) >= limit:
+                return True
+            if key not in bucket and len(bucket) >= _ATTEMPTS_PER_NS_MAX:
+                # Sweep expired keys across this namespace before deciding fail-closed
+                stale_keys = [
+                    k for k, ts_list in bucket.items()
+                    if not any(now - t < window for t in ts_list)
+                ]
+                for k in stale_keys:
+                    del bucket[k]
+                if len(bucket) >= _ATTEMPTS_PER_NS_MAX:
+                    return True  # fail-closed on namespace flood, NEVER evict active counters
+
+    if ns in _DB_PERSISTED_RL_NS:
+        try:
+            row = _db1(
+                "SELECT hits FROM rate_limits WHERE bucket_key=? AND reset_at>?",
+                (key, now),
+            )
+            if row and int(row["hits"]) >= limit:
+                return True
+        except Exception as exc:
+            logger.error("DB rate_limit check failed for %s: %s", ns, exc)
+    return False
 
 
-def note_fail(key):
+def note_fail(key, window=900):
+    global _RL_LAST_DB_SWEEP
+    now = time.time()
+    ns = _rl_namespace(key)
+    do_db_sweep = False
     with _ATTEMPTS_LOCK:
-        if key not in _ATTEMPTS and len(_ATTEMPTS) >= _ATTEMPTS_MAX:
-            _ATTEMPTS.pop(next(iter(_ATTEMPTS)))
-        _ATTEMPTS.setdefault(key, []).append(time.time())
+        bucket = _ATTEMPTS_BY_NS.setdefault(ns, {})
+        if key not in bucket and len(bucket) >= _ATTEMPTS_PER_NS_MAX:
+            stale_keys = [
+                k for k, ts_list in list(bucket.items())
+                if not any(now - t < max(window, 3600) for t in ts_list)
+            ]
+            for k in stale_keys:
+                del bucket[k]
+        if key in bucket or len(bucket) < _ATTEMPTS_PER_NS_MAX:
+            arr = [t for t in bucket.get(key, ()) if now - t < max(window, 3600)]
+            arr.append(now)
+            bucket[key] = arr
+        if ns in _DB_PERSISTED_RL_NS and (now - _RL_LAST_DB_SWEEP) > 60.0:
+            _RL_LAST_DB_SWEEP = now
+            do_db_sweep = True
+
+    if ns in _DB_PERSISTED_RL_NS:
+        try:
+            if do_db_sweep:
+                _db("DELETE FROM rate_limits WHERE reset_at<?", (now,))
+            _db(
+                "INSERT INTO rate_limits(bucket_key, hits, reset_at) VALUES(?, 1, ?)"
+                " ON CONFLICT (bucket_key) DO UPDATE SET"
+                " hits = CASE WHEN rate_limits.reset_at <= ? THEN 1 ELSE rate_limits.hits + 1 END,"
+                " reset_at = CASE WHEN rate_limits.reset_at <= ? THEN EXCLUDED.reset_at ELSE rate_limits.reset_at END",
+                (key, now + window, now, now),
+            )
+        except Exception as exc:
+            logger.error("DB rate_limit update failed for %s: %s", ns, exc)
 
 
 _EXTRA_TABLES = """
@@ -2613,6 +3130,17 @@ CREATE TABLE IF NOT EXISTS session_paks(
     hwid TEXT NOT NULL,
     created_at DOUBLE PRECISION NOT NULL
 );
+CREATE TABLE IF NOT EXISTS rate_limits(
+    bucket_key TEXT PRIMARY KEY,
+    hits INTEGER NOT NULL DEFAULT 1,
+    reset_at DOUBLE PRECISION NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_rate_limits_reset ON rate_limits(reset_at);
+CREATE TABLE IF NOT EXISTS used_nonces(
+    nonce TEXT PRIMARY KEY,
+    expires_at DOUBLE PRECISION NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_used_nonces_exp ON used_nonces(expires_at);
 """
 
 
@@ -2625,6 +3153,7 @@ def migrate():
         ALTER TABLE users ADD COLUMN IF NOT EXISTS banned INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT DEFAULT '';
         ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT NOT NULL DEFAULT 0;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TEXT DEFAULT '';
         ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_version TEXT DEFAULT '';
         ALTER TABLE users ADD COLUMN IF NOT EXISTS hwid TEXT DEFAULT '';
@@ -2653,9 +3182,12 @@ MIME = {
     ".woff": "font/woff",
     ".ttf": "font/ttf",
     ".txt": "text/plain; charset=utf-8",
-    ".exe": "application/octet-stream",
-    ".zip": "application/zip",
 }
+
+_FORBIDDEN_STATIC_EXTS = frozenset({
+    ".exe", ".dll", ".zip", ".bin", ".py", ".pyc", ".pyo",
+    ".sh", ".bat", ".cmd", ".ps1", ".pem", ".key", ".env", ".sql", ".patch",
+})
 
 PAGES = {
     "/documents": "documents.html",
@@ -2687,18 +3219,30 @@ class Handler(http.server.BaseHTTPRequestHandler):
     server_version = "web"
     sys_version = ""
 
+    def setup(self):
+        self.request.settimeout(15.0)
+        super().setup()
+
     def log_message(self, fmt, *args):
         logger.debug("HTTP %s - %s", self.client_ip(), fmt % args)
 
     def client_ip(self):
-        if TRUST_PROXY:
+        peer = self.client_address[0]
+        if TRUST_PROXY and _is_trusted_proxy_peer(peer):
             cf_ip = (self.headers.get("CF-Connecting-IP") or "").strip()
             if cf_ip and len(cf_ip) <= 64:
-                return cf_ip
+                try:
+                    return str(ipaddress.ip_address(cf_ip))
+                except ValueError:
+                    pass
             xff = [p.strip() for p in (self.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
-            if xff:
-                return xff[-1][:64]
-        return self.client_address[0]
+            for candidate in reversed(xff):
+                if len(candidate) <= 64 and not _is_trusted_proxy_peer(candidate):
+                    try:
+                        return str(ipaddress.ip_address(candidate))
+                    except ValueError:
+                        break
+        return peer
 
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -2748,7 +3292,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_error(404)
             return
         ext = os.path.splitext(path)[1].lower()
-        ctype = MIME.get(ext, "application/octet-stream")
+        if ext in _FORBIDDEN_STATIC_EXTS or ext not in MIME:
+            self.send_error(404)
+            return
+        ctype = MIME[ext]
         if ext in TEXT_EXT and SITE_URL:
             with open(path, "rb") as f:
                 data = f.read().replace(b"https://snowclient.ru", SITE_URL.encode("utf-8"))
@@ -2810,10 +3357,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = unquote(raw_path)
 
         try:
+            self.raw_body = b""
             if path.startswith("/api/"):
                 raw = self.read_body(MAX_UPLOAD if path in UPLOAD_PATHS else MAX_JSON)
+                if raw is None:
+                    return self.json_out({"message": "Некорректный заголовок Content-Length"}, 400)
                 if raw is False:
                     return self.json_out({"message": "Слишком большой запрос"}, 413)
+                self.raw_body = raw
                 body = raw
                 if path not in UPLOAD_PATHS:
                     if raw:
@@ -2848,20 +3399,30 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path in PAGES:
                 return self.serve_file(os.path.join(ROOT, PAGES[path]))
             if path.startswith("/static/"):
+                if os.path.splitext(path)[1].lower() in _FORBIDDEN_STATIC_EXTS:
+                    self.send_error(404)
+                    return
                 return self.serve_file(_safe_join(os.path.join(ROOT, "static"), path[8:]))
             if path.startswith("/assets/"):
+                if os.path.splitext(path)[1].lower() in _FORBIDDEN_STATIC_EXTS:
+                    self.send_error(404)
+                    return
                 return self.serve_file(_safe_join(os.path.join(ROOT, "assets"), path[8:]))
             if path.startswith("/uploads/local/"):
                 name = os.path.basename(path)
+                uext = os.path.splitext(name)[1].lower()
+                if uext not in (".png", ".jpg", ".jpeg", ".gif", ".webp"):
+                    self.send_error(404)
+                    return
                 row = _db1("SELECT data FROM uploads WHERE name=?", (name,))
                 if row:
-                    ctype = MIME.get(os.path.splitext(name)[1].lower(), "application/octet-stream")
+                    ctype = MIME[uext]
                     return self.send_bytes(bytes(row["data"]), ctype)
                 return self.serve_file(_safe_join(UPLOADS_LOCAL, path[15:]))
-            if path.startswith("/uploads/") or path == "/favicon.ico":
-                return self.serve_file(_safe_join(ROOT, path.lstrip("/")))
+            if path == "/favicon.ico":
+                return self.serve_file(_safe_join(ROOT, "favicon.ico"))
             ext = os.path.splitext(path)[1].lower()
-            if ext in MIME and ext not in (".py", ".txt", ".exe", ".zip") and "/" not in path.lstrip("/"):
+            if ext in MIME and ext not in _FORBIDDEN_STATIC_EXTS and ext != ".txt" and "/" not in path.lstrip("/"):
                 return self.serve_file(_safe_join(ROOT, path.lstrip("/")))
             self.send_error(404)
         except Exception as e:
@@ -2875,6 +3436,29 @@ class Handler(http.server.BaseHTTPRequestHandler):
 class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    request_queue_size = 64
+
+    def process_request(self, request, client_address):
+        if not _REQ_SEM.acquire(timeout=2.0):
+            self.shutdown_request(request)
+            return
+        try:
+            t = threading.Thread(
+                target=self._process_request_guarded,
+                args=(request, client_address),
+                daemon=self.daemon_threads,
+            )
+            t.start()
+        except Exception:
+            _REQ_SEM.release()
+            self.shutdown_request(request)
+            raise
+
+    def _process_request_guarded(self, request, client_address):
+        try:
+            self.process_request_thread(request, client_address)
+        finally:
+            _REQ_SEM.release()
 
 
 def main():

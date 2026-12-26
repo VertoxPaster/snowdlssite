@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="/december.css">
 <link rel="stylesheet" href="/grid.css">
 <link rel="stylesheet" href="/checkout.css">
-<link rel="stylesheet" href="/system.css?v=accountwinter1">
+<link rel="stylesheet" href="/system.css?v=sync3">
 <script src="/theme.config.js?v=spring2"></script>
 <link rel="stylesheet" href="/spring.css?v=spring1">
 <script src="/static/valley.js?v=spring1"></script>
@@ -276,7 +276,6 @@
 
       </div>
     </div>
-  <a class="profile-doc" href="/documents">&#1044;&#1086;&#1082;&#1091;&#1084;&#1077;&#1085;&#1090;&#1099; <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a>
   </div>
 </main>
 
@@ -312,7 +311,13 @@
     </div>
 
     <div class="pay-modal-grid">
-      <div class="pay-methods-grid" id="payMethodsGrid"></div>
+      <div class="pay-left-col">
+        <div class="pay-methods-grid" id="payMethodsGrid"></div>
+        <div class="pay-info-box">
+          <strong>Информация</strong>
+          <span class="pay-info-warn">Важно:</span> после прямой оплаты подписка активируется автоматически на ваш аккаунт. При покупке через FunPay полученный ключ активируется в личном кабинете.
+        </div>
+      </div>
 
       <div class="pay-summary">
         <h4 class="pay-summary-title" id="paySummaryTitle">Покупка «SnowClient — 30 Дней»</h4>
@@ -330,7 +335,7 @@
 
         <div class="pay-promo-row">
           <input type="text" id="payPromoInput" class="pay-promo-input" placeholder="Введите промокод (не обязательно)" autocomplete="off" />
-          <button type="button" class="btn btn-outline" style="height:40px;padding:0 16px;" onclick="applyPayPromo()">OK</button>
+          <button type="button" class="btn btn-outline" style="height:42px;padding:0 16px;" onclick="applyPayPromo()">OK</button>
         </div>
 
         <button type="button" class="btn btn-primary pay-btn-continue" id="payContinueBtn" onclick="submitPayment()">
@@ -343,16 +348,7 @@
           <span>Купить через FunPay</span>
           
         </a>
-
-        <div class="pay-info-box">
-          <strong>Информация</strong>
-          <span class="pay-info-warn">Важно:</span> после прямой оплаты подписка активируется автоматически на ваш аккаунт. При покупке через FunPay полученный ключ активируется в личном кабинете.
-        </div>
       </div>
-    </div>
-
-    <div class="pay-modal-foot">
-      <button type="button" class="btn btn-outline" style="height:36px;padding:0 16px;" onclick="closeModal('payment')">Отмена</button>
     </div>
   </div>
 </div>

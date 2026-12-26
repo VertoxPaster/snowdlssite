@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="/december.css">
 <link rel="stylesheet" href="/grid.css">
 <link rel="stylesheet" href="/checkout.css">
-<link rel="stylesheet" href="/system.css?v=sync2">
+<link rel="stylesheet" href="/system.css?v=sync3">
 <script src="/theme.config.js?v=spring2"></script>
 <link rel="stylesheet" href="/spring.css?v=spring2">
 <script src="/static/valley.js?v=spring1"></script>
@@ -136,7 +136,6 @@
 
   </div>
 </section>
-<div class="garland garland-plans" aria-hidden="true"></div>
 <section id="telemetry">
   <div class="container">
     <div class="section-header reveal">
@@ -211,7 +210,6 @@
   <details><summary>Как активировать ключ?<svg class="line-icon expand" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#plus"/></svg><svg class="line-icon collapse" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#minus"/></svg></summary><p>Войди в личный кабинет, открой раздел ключей и введи код активации.</p></details>
  </div>
 </section>
-<div class="garland garland-social" aria-hidden="true"></div>
 <section class="community">
  <a id="scTelegram" href="https://t.me/Snowdls" target="_blank" rel="noopener"><img class="social-logo" src="/static/telegram-symbol.svg" alt=""><b>Telegram</b><span>Новости и обновления</span><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a>
  <a id="scDiscord" href="https://discord.gg/7pJcgXMPKj" target="_blank" rel="noopener"><img class="social-logo" src="/static/discord-symbol.svg" alt=""><b>Discord</b><span>Общение и поддержка</span><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a>
@@ -261,7 +259,13 @@
     </div>
 
     <div class="pay-modal-grid">
-      <div class="pay-methods-grid" id="payMethodsGrid"></div>
+      <div class="pay-left-col">
+        <div class="pay-methods-grid" id="payMethodsGrid"></div>
+        <div class="pay-info-box">
+          <strong>Информация</strong>
+          <span class="pay-info-warn">Важно:</span> после прямой оплаты подписка активируется автоматически на ваш аккаунт. При покупке через FunPay полученный ключ активируется в личном кабинете.
+        </div>
+      </div>
 
       <div class="pay-summary">
         <h4 class="pay-summary-title" id="paySummaryTitle">Покупка «SnowClient — 30 Дней»</h4>
@@ -279,7 +283,7 @@
 
         <div class="pay-promo-row">
           <input type="text" id="payPromoInput" class="pay-promo-input" placeholder="Введите промокод (не обязательно)" autocomplete="off" />
-          <button type="button" class="btn btn-outline" style="height:40px;padding:0 16px;" onclick="applyPayPromo()">OK</button>
+          <button type="button" class="btn btn-outline" style="height:42px;padding:0 16px;" onclick="applyPayPromo()">OK</button>
         </div>
 
         <button type="button" class="btn btn-primary pay-btn-continue" id="payContinueBtn" onclick="submitPayment()">
@@ -292,16 +296,7 @@
           <span>Купить через FunPay</span>
           
         </a>
-
-        <div class="pay-info-box">
-          <strong>Информация</strong>
-          <span class="pay-info-warn">Важно:</span> после прямой оплаты подписка активируется автоматически на ваш аккаунт. При покупке через FunPay полученный ключ активируется в личном кабинете.
-        </div>
       </div>
-    </div>
-
-    <div class="pay-modal-foot">
-      <button type="button" class="btn btn-outline" style="height:36px;padding:0 16px;" onclick="closeModal('payment')">Отмена</button>
     </div>
   </div>
 </div>
