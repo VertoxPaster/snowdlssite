@@ -1412,4 +1412,45 @@ body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover)
   }
 }
 
+/* Global blurred atmospheric background for winter theme (real blur behind all glass). */
+html[data-theme="winter"] {
+  background: #0b0c0e;
+}
+html[data-theme="winter"] body,
+html[data-theme="winter"] body:is(.landing, .account) {
+  background: transparent !important;
+}
+html[data-theme="winter"] body .bg-base {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: -2 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+  background: #0b0c0e !important;
+}
+html[data-theme="winter"] body .bg-base::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  inset: -48px !important;
+  background:
+    radial-gradient(ellipse 68% 52% at 18% 22%, rgba(255, 168, 92, 0.14), transparent 62%),
+    radial-gradient(ellipse 62% 48% at 82% 72%, rgba(112, 164, 212, 0.16), transparent 60%),
+    linear-gradient(180deg, rgba(11, 12, 14, 0.56) 0%, rgba(11, 12, 14, 0.68) 50%, rgba(11, 12, 14, 0.74) 100%),
+    var(--valley) center / cover no-repeat !important;
+  filter: blur(42px) saturate(1.22) brightness(0.72) !important;
+  transform: scale(1.06) !important;
+  will-change: transform;
+}
+html[data-theme="winter"] body .bg-base::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  pointer-events: none !important;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 0%, transparent 0%, rgba(9, 10, 13, 0.38) 100%),
+    linear-gradient(180deg, rgba(9, 10, 13, 0.14) 0%, rgba(9, 10, 13, 0.30) 100%) !important;
+}
+
 
