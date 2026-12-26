@@ -4,7 +4,7 @@
 
 'use strict';
 
-const currentLang = 'ru';
+let currentLang = localStorage.getItem('snow_lang') || CONFIG.defaultLanguage;
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TOUCH   = window.matchMedia('(hover: none)').matches;
 
@@ -14,7 +14,8 @@ const TOUCH   = window.matchMedia('(hover: none)').matches;
 document.addEventListener('DOMContentLoaded', () => {
   applyColors();
   splitTitle();
-  setLanguage();
+  buildLangDropdown();
+  setLanguage(currentLang);
   populateContact();
   setupNavScroll();
   setupScrollMotion();
@@ -274,12 +275,46 @@ function countUp(el) {
 /* ════════════════════════════════════════
    LANGUAGE SYSTEM
 ════════════════════════════════════════ */
-function setLanguage() {
-  const lang = currentLang;
+function buildLangDropdown() {
+  const dropdown = document.getElementById('langDropdown');
+  dropdown.innerHTML = CONFIG.languages.map(l => `
+    <div class="lang-option ${l.code === currentLang ? 'active' : ''}" onclick="setLanguage('${l.code}')">
+      <svg class="line-icon lang-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#check"/></svg>
+      <span>${l.full}</span>
+      <span class="lang-code-badge">${l.label}</span>
+    </div>
+  `).join('');
+}
+
+function toggleLangDropdown() {
+  document.getElementById('langBtn').classList.toggle('open');
+  document.getElementById('langDropdown').classList.toggle('open');
+}
+
+document.addEventListener('click', e => {
+  const sel = document.getElementById('langSelector');
+  if (sel && !sel.contains(e.target)) closeLangDropdown();
+});
+
+function closeLangDropdown() {
+  document.getElementById('langBtn')?.classList.remove('open');
+  document.getElementById('langDropdown')?.classList.remove('open');
+}
+
+function setLanguage(lang) {
+  currentLang = lang;
   try { localStorage.setItem('snow_lang', lang); } catch {}
 
   const t     = CONFIG.i18n[lang];
   const nav   = CONFIG.nav.links[lang];
+  const found = CONFIG.languages.find(l => l.code === lang);
+
+  document.getElementById('langLabel').textContent = found?.label ?? lang.toUpperCase();
+  
+
+  document.querySelectorAll('.lang-option').forEach((el, i) => {
+    el.classList.toggle('active', CONFIG.languages[i]?.code === lang);
+  });
 
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.getAttribute('data-i18n');
@@ -325,6 +360,7 @@ function setLanguage() {
 
   document.documentElement.lang = lang;
 
+  closeLangDropdown();
 
   buildFeatures();
   buildPricing();
@@ -380,7 +416,6 @@ function buildPricing() {
       <button class="edition" type="button" data-plan="${plan.id}"
         aria-label="${t.btnBuy} — ${dur}, ${price} ${cur}"
         onclick="handleBuy('${plan.id}', '${dur}', '${price} ${cur}')">
-        <span class="glass-scene" aria-hidden="true"></span>
         <span aria-hidden="true" class="plan-cover cover-${winterCover[plan.id]}"></span>
         <strong>${dur}</strong>
         ${plan.id === 'lifetime' ? `<span class="value-badge">${valueLabel}</span>` : ''}
@@ -845,6 +880,8 @@ function fillAvatar(el, avatar, uname) {
 
 function renderAuthUI() {
   const btn   = document.getElementById('navAuth');
+  const name  = document.getElementById('navAuthName');
+  const bal   = document.getElementById('navAuthBal');
   const av    = document.getElementById('navAuthAvatar');
   const mob   = document.getElementById('mobileAuthLabel');
   if (!btn) return;
@@ -852,15 +889,18 @@ function renderAuthUI() {
   if (currentUser) {
     const uname = currentUser.username || currentUser.display_name || '?';
     btn.classList.add('logged');
-    btn.setAttribute('aria-label', 'Личный кабинет');
-    btn.title = 'Личный кабинет';
+    name.removeAttribute('data-i18n');
+    name.textContent = uname;
     fillAvatar(av, currentUser.avatar, uname);
-    if (mob) { mob.removeAttribute('data-i18n'); mob.textContent = 'Кабинет'; }
+    bal.hidden = userBalance === null;
+    if (userBalance !== null) bal.textContent = fmtMoney(userBalance);
+    if (mob) { mob.removeAttribute('data-i18n'); mob.textContent = `${uname}${userBalance !== null ? ' · ' + fmtMoney(userBalance) : ''}`; }
   } else {
     btn.classList.remove('logged');
-    btn.setAttribute('aria-label', tt('navLogin'));
-    btn.title = tt('navLogin');
+    name.setAttribute('data-i18n', 'navLogin');
+    name.textContent = tt('navLogin');
     av.innerHTML = '<svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#person"/></svg>';
+    bal.hidden = true;
     if (mob) { mob.setAttribute('data-i18n', 'navLogin'); mob.textContent = tt('navLogin'); }
   }
 }
