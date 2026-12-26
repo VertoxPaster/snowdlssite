@@ -1403,7 +1403,7 @@ def launcher_auth(h, body, user):
 
     if throttled("launch_cd:%s" % u["id"], 3, 30):
         return h.json_out({"status": "error", "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
-    note_fail("launch_cd:%s" % u["id"])
+    note_fail("launch_cd:%s" % u["id"], 30)
 
     if not _bind_or_verify_hwid(u["id"], hwid):
         _db(
@@ -1495,7 +1495,7 @@ def launcher_web_session(h, body, user):
 
     if throttled("launch_cd:%s" % u["id"], 3, 30):
         return h.json_out({"status": "error", "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
-    note_fail("launch_cd:%s" % u["id"])
+    note_fail("launch_cd:%s" % u["id"], 30)
 
     if not _bind_or_verify_hwid(u["id"], hwid):
         _db(
