@@ -6,13 +6,13 @@ body #navbar.navbar {position:sticky;top:0;transform:none!important;padding:0;ma
 .wordmark svg {color:#ade4c9}
 .mast-links {grid-column:2;grid-row:1;list-style:none;gap:28px;margin:0;padding:0}
 .mast-links a {color:#bac4c6;font:500 14px/1.3 Inter,sans-serif;white-space:nowrap;transition:color .2s}
-.mast-links a:hover,.wordmark:hover,.profile-action:hover {color:#a1dbbe}
+.mast-links a:hover,.wordmark:hover,.profile-action:hover {color:#e86363}
 .mast-actions {grid-column:3;justify-content:end;gap:12px}
 #navbar .mast-actions :is(.nav-auth,.lang-btn,.nav-buy,.btn){margin:0;height:38px;min-height:0;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;line-height:1;font-size:13px;border-radius:12px!important;white-space:nowrap}
 #navbar .mast-actions [hidden],#navbar #langFlag {display:none!important}
 #navbar .mast-actions .lang-btn {background:transparent!important;border:none!important;padding:0 4px;box-shadow:none!important}
 #navbar .mast-actions .nav-auth {background:#ffffff09!important;border:1px solid #ffffff28!important}
-#navbar .mast-actions .nav-auth:hover {background:#a1dbbe19!important;border-color:#a1dbbe!important}
+#navbar .mast-actions .nav-auth:hover {background:#e05a5a19!important;border-color:#e05a5a!important}
 .mast .hamburger {display:none}
 .landing #hero {position:relative;isolation:isolate;padding-top:44px}
 .landing #hero h1 {font-size:clamp(46px,8.2vw,138px)!important;margin:12px 0 20px;font-weight:750}
@@ -53,7 +53,7 @@ body.account,body.account .bg-base {background:#090f12!important}
 .identity #cabRole {margin:0}
 .account #cabNav {display:flex;flex-flow:row;gap:8px;padding:12px 0;margin:8px 0 20px;border-bottom:1px solid #ffffff1a}
 .account #cabNav .cab-nav-btn {width:auto;display:flex;justify-content:center;align-items:center;gap:8px;padding:0 16px;height:44px;background:transparent;border:none}
-.account #cabNav .cab-nav-btn:is(:hover,.active) {color:#afe4cb!important;background:#a1dbbe15!important}
+.account #cabNav .cab-nav-btn:is(:hover,.active) {color:#f4a4a4!important;background:#e05a5a18!important}
 .account #cabNav .cab-nav-label {color:inherit}
 body.account .cab-main.cab-shell {display:block!important;background:none!important;min-height:0!important;border:0!important;box-shadow:none!important;padding:0!important;overflow:visible}
 .account .cab-shell:before {display:none!important}
@@ -65,7 +65,7 @@ body.account .cab-shell :is(.cab-stat,.cab-card) {padding:24px!important;border-
 .profile-action:hover {background:#305043}
 .doc-page {padding-top:48px!important}
 .doc-wrap {max-width:1100px!important}
-.doc-tab.active {color:#b4eacf!important;background:#a1dbbe15!important}
+.doc-tab.active {color:#f4a4a4!important;background:#e05a5a18!important}
 @media(max-width:980px){
  .mast {display:flex;justify-content:space-between;gap:8px}
  .mast-links {display:none}
@@ -106,7 +106,7 @@ body #navbar.navbar {pointer-events:auto}
 .mast .wordmark {font-family:Inter,Arial,sans-serif}
 .mast-links a {display:flex;align-items:center;height:40px}
 .mast-links svg,.mobile-menu a svg {display:none!important}
-.mast-links a:hover {box-shadow:inset 0 -2px #a1dbbe}
+.mast-links a:hover {box-shadow:inset 0 -2px #e05a5a}
 .mast .wordmark svg {flex:none}
 .account .cab-page {padding:28px 0 52px!important}
 .account .profile-doc {display:block;margin:24px 0;text-align:right;font-size:14px;color:#a8c9bc;text-decoration:none}

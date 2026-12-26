@@ -28,7 +28,7 @@ body.landing {--width:1100px;background:#0a0c0d!important}
 
 .landing #pricingGrid .pricing-card:hover:before {filter:saturate(1)}
 .landing #pricingGrid .pricing-card:hover {transform:translateY(-6px)}
-.landing #pricingGrid .pricing-badge {top:14px;right:14px;left:auto;transform:none;background:var(--sage);color:#101712;border-radius:12px}
+.landing #pricingGrid .pricing-badge {top:14px;right:14px;left:auto;transform:none;background:#d94444;color:#ffffff;border-radius:12px}
 .landing #telemetry {padding-bottom:32px}
 .landing #telemetry .z-stats-top {margin:0;max-width:none}
 .landing #telemetry .z-stat-card {background:transparent!important;border-width:1px 0!important;border-radius:0!important}
@@ -41,7 +41,7 @@ body.landing {--width:1100px;background:#0a0c0d!important}
 .steps {display:grid;grid-template-columns:repeat(3,1fr);margin-top:52px}
 .steps>* {background:none;border:0;border-left:1px solid var(--line);padding:16px 24px;text-align:left;font:14px/1.6 Inter,sans-serif;color:#a6abaa;cursor:pointer;transition:background .25s}
 .steps strong {display:block;font-size:21px;color:white;margin:16px 0 4px}
-.steps>*:hover {background:#91b99b10;border-color:var(--sage)}
+.steps>*:hover {background:#e05a5a14;border-color:var(--sage)}
 #faq {align-items:start;grid-template-columns:1fr 1.65fr}
 
 #faq details,.community a {border-top:1px solid var(--line);padding:24px 0}
@@ -93,7 +93,7 @@ body.landing {--width:1100px;background:#0a0c0d!important}
  .landing #pricingGrid .pricing-badge {background:#9abd9f!important;color:#101812!important;box-shadow:none!important}
 
 /* Winter edition */
-body.landing {--sage:#a1dbbe;--primary-light:#b3e4cc;--line:#253337;background:#090f12!important}
+body.landing {--sage:#e05a5a;--primary-light:#f08080;--line:#362527;background:#100b0c!important}
 .landing #hero {
  display:flex;align-items:center;text-align:left;padding:112px max(5%, (100% - 1100px)/2) 60px;
  min-height:clamp(560px,48vw,890px);

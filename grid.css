@@ -81,7 +81,7 @@ html body.account #cabNav .cab-nav-btn>svg.line-icon {display:block!important;--
 .doc-head svg.line-icon {align-self:start;margin-top:8px!important}
 .pay-method-ico {--icon-size:24px;display:grid;place-items:center}
 .pay-modal .pay-method-card {gap:8px;box-shadow:none!important}
-.pay-modal .pay-method-card.active {color:var(--sage);background:#19261e;border-color:var(--sage);box-shadow:none}
+.pay-modal .pay-method-card.active {color:var(--sage);background:#28181a;border-color:var(--sage);box-shadow:none}
 .pay-method-card.active .pay-method-name {color:var(--sage)}
 .ap-field label,.ap-eyebrow {display:flex;align-items:center;gap:8px;line-height:20px}
 html body .spinner {width:16px;height:16px;margin:0;padding:0;border:0}
@@ -180,15 +180,15 @@ body #modalAuth .ap-wrap {position:relative;max-width:464px;padding:32px;box-sha
 #modalAuth .modal-close {position:absolute;inset:28px 20px auto auto;--icon-size:20px}
 #modalAuth .ap-field input {height:44px}
 #modalAuth .ap-field input:focus {border-color:var(--sage)!important;box-shadow:none}
-#modalAuth #authSubmit:not(:disabled) {background:var(--sage)!important;color:#0b100d!important;box-shadow:none!important}
-body .pay-modal .pay-plan-tab.active {background:#9bcd9e;color:#101613;box-shadow:none}
+#modalAuth #authSubmit:not(:disabled) {background:#d94444!important;color:#ffffff!important;box-shadow:none!important}
+body .pay-modal .pay-plan-tab.active {background:#d94444;color:#ffffff;box-shadow:none}
 body .pay-modal .pay-method-card {display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:16px 8px;min-height:96px}
 body .pay-modal .pay-method-badge,.pay-modal .pay-funpay-badge {display:none}
 body .pay-modal .pay-method-ico {width:24px;height:24px;line-height:24px}
 body .pay-modal .pay-method-name {line-height:16px}
-body .pay-modal .pay-method-card.active {color:#b2d8b3;border-color:var(--sage);background:#19251c}
+body .pay-modal .pay-method-card.active {color:#f4a4a4;border-color:var(--sage);background:#261719}
 body .pay-modal .pay-btn-funpay {box-shadow:none;border:1px solid #414244;background:#191a1c;color:#eee}
-body .pay-modal .pay-btn-funpay:hover {color:#b2d8b3;border-color:var(--sage)}
+body .pay-modal .pay-btn-funpay:hover {color:#f4a4a4;border-color:var(--sage)}
 body .pay-modal .pay-total-row {gap:8px}
 body .pay-modal :is(.pay-modal-head,.pay-modal-foot,.pay-summary,.pay-methods-grid) {padding:24px}
 body .pay-modal .pay-modal-head {display:flex;align-items:center}
@@ -196,7 +196,7 @@ body .pay-modal .pay-modal-head .modal-close {position:static;flex:none}
 body .pay-modal .pay-modal-foot {padding-block:16px}
 body .pay-modal .pay-methods-grid {display:grid;align-content:start;gap:12px}
 body .pay-modal .pay-summary-title {line-height:24px}
-body :is(a,button,summary):focus-visible {outline:2px solid #9bcd9e;outline-offset:4px}
+body :is(a,button,summary):focus-visible {outline:2px solid #e05a5a;outline-offset:4px}
 @media(min-width:761px) and (max-width:980px){
  .account .mast {display:grid;grid-template-columns:1fr auto 1fr}
  .account .mast-links li:first-child {display:block}

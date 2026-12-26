@@ -1,5 +1,5 @@
 /* SnowClient · December */
-html body:is(.landing,.account),html body .bg-base {background:#0b0c0e!important;--sage:#9bcd9e;--line:#232426;--mut:#94969b}
+html body:is(.landing,.account),html body .bg-base {background:#0b0c0e!important;--sage:#e05a5a;--line:#262324;--mut:#9b9495}
 body .bg-base:after,body .cursor-glow,.scroll-progress,.landing .z-stat-ico,.mast-links svg {display:none!important}
 body:is(.landing,.account) {font-family:Inter,Arial,sans-serif;letter-spacing:-.025em}
 body #navbar.navbar {height:52px;background:#0b0c0e!important;border:0;box-shadow:none}

@@ -1,6 +1,6 @@
 :root {
-  --bg:#0b0c0c; --text:#f2f4f2; --primary:#91b99b; --primary-light:#b3d3b9;
-  --sage:#91b99b; --line:#303332; --surface:#171918; --mut:#a4aaa6;
+  --bg:#0b0c0c; --text:#f2f2f2; --primary:#d94444; --primary-light:#f08080;
+  --sage:#e05a5a; --line:#333030; --surface:#181717; --mut:#a8a4a4;
 }
 html body,body .bg-base {background:#0b0c0c!important;color:var(--text)}
 body :is(.snowbg,.bg-grid,.cursor-glow,.smoke-canvas,.snow-canvas,.cab-snow,#snow,.bg>i) {display:none!important}
@@ -27,7 +27,7 @@ body .hero-fabric {
 }
 .hero-fabric:before {content:"";width:7px;height:7px;border-radius:50%;background:var(--sage)}
 html body :is(.btn.btn-primary,.nav-buy,.pay-btn-continue,.rd-bar i,.scroll-progress) {
-  background:var(--sage)!important;color:#0c1a10!important;border-color:transparent!important;box-shadow:none!important
+  background:#d94444!important;color:#ffffff!important;border-color:transparent!important;box-shadow:none!important
 }
 html body :is(.btn.btn-primary,.nav-buy,.pay-btn-continue):hover {background:#aeceb4!important}
 html body .btn.btn-outline {background:#202321!important;color:#eff2ef!important;border:1px solid #414642!important}
@@ -38,7 +38,7 @@ html body :is(.glass,.pricing-card,.rd-glass,.doc-side,.doc-main,.card,.panel) {
 body .cab-shell {background:#101211!important;border-color:var(--line)!important}
 body .cab-sidebar {background:#141615!important;border-color:var(--line)!important}
 html body :is(.cab-nav-btn.active,.doc-side a.active,.z-stat-ico,.cab-role) {
-  color:#b1d3b8!important;background:#24332a!important;box-shadow:none!important
+  color:#f4a4a4!important;background:#2f1b1d!important;box-shadow:none!important
 }
 html body :is(.section-eyebrow,.showcase-eyebrow,.footer-links a:hover,.nav-center a:hover,.rd-empty a) {color:var(--sage)!important}
 html body :is(.pricing-card.popular,.pricing-card:hover,.z-stat-card:hover,.btn.btn-outline:hover) {border-color:#799b82!important}
