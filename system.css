@@ -630,15 +630,15 @@ body.account .account-lines button.cab-logout {
   }
 }
 
-/* ═════ Frosted glass blur, thin crisp borders & SVG polish (sync4) ═════ */
+/* ═════ Frosted glass blur, thin crisp borders & SVG polish (sync5) ═════ */
 :root {
-  --glass-bg: rgba(26, 31, 42, 0.44);
-  --glass-bg-hover: rgba(38, 45, 60, 0.56);
-  --glass-input-bg: rgba(18, 22, 30, 0.46);
-  --glass-border: rgba(255, 255, 255, 0.10);
-  --glass-border-hover: rgba(255, 255, 255, 0.19);
-  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --glass-blur: blur(20px) saturate(150%);
+  --glass-bg: rgba(24, 30, 42, 0.42);
+  --glass-bg-hover: rgba(36, 44, 62, 0.56);
+  --glass-input-bg: rgba(16, 21, 30, 0.42);
+  --glass-border: rgba(255, 255, 255, 0.11);
+  --glass-border-hover: rgba(255, 255, 255, 0.20);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --glass-blur: blur(26px) saturate(165%);
   --panel-line: rgba(255, 255, 255, 0.085);
 }
 
@@ -648,47 +648,107 @@ svg.line-icon, img.brand-logo {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Floating glass pill navbar (reference style) */
-#navbar {
+/* Let floating glass navbar sit directly over hero sky (no black bar, no garland cutting through) */
+body.landing:has(> #navbar) {
+  padding-top: 0 !important;
+}
+body.account:has(> #navbar) {
+  padding-top: 78px !important;
+}
+.landing main #hero {
+  padding-top: 104px !important;
+}
+
+body #navbar.navbar {
+  height: auto !important;
+  min-height: 0 !important;
   background: transparent !important;
-  border-bottom: 0 !important;
-  padding: 12px 16px 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 14px 16px 0 !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  pointer-events: none;
+}
+body #navbar.navbar::before,
+body #navbar.navbar::after {
+  display: none !important;
+  content: none !important;
 }
 #navbar .mast {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 8px 14px 8px 20px !important;
+  pointer-events: auto;
+  width: min(1080px, 100%) !important;
+  max-width: 1080px !important;
+  height: 54px !important;
+  min-height: 54px !important;
+  margin: 0 auto !important;
+  padding: 0 10px 0 22px !important;
+  box-sizing: border-box !important;
   border-radius: 999px !important;
   background: var(--glass-bg) !important;
   border: 1px solid var(--glass-border) !important;
-  box-shadow: var(--glass-rim), 0 8px 28px rgba(0, 0, 0, 0.28) !important;
+  box-shadow: var(--glass-rim), 0 10px 32px rgba(0, 0, 0, 0.30) !important;
   backdrop-filter: var(--glass-blur) !important;
   -webkit-backdrop-filter: var(--glass-blur) !important;
+  overflow: visible !important;
+}
+#navbar .mast .wordmark {
+  font-size: 18px !important;
+  line-height: 1 !important;
+  padding: 0 !important;
+  margin: 0 !important;
 }
 #navbar .mast-links {
-  gap: 6px !important;
+  gap: 4px !important;
+  align-items: center !important;
 }
 #navbar .mast-links a {
   display: inline-flex !important;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 13px;
-  color: rgba(235, 240, 246, 0.78);
-  transition: color .18s ease, background-color .18s ease;
+  align-items: center !important;
+  gap: 7px !important;
+  height: 34px !important;
+  padding: 0 13px !important;
+  border-radius: 999px !important;
+  font-size: 13px !important;
+  font-weight: 500;
+  color: rgba(235, 240, 246, 0.78) !important;
+  transition: color .18s ease, background-color .18s ease !important;
 }
 #navbar .mast-links a:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.08) !important;
 }
-#navbar .mast-links .nav-ico {
-  width: 15px;
-  height: 15px;
-  opacity: 0.82;
+#navbar .mast-links svg.nav-ico {
+  display: inline-block !important;
+  width: 15px !important;
+  height: 15px !important;
+  opacity: 0.85;
   flex: none;
+}
+#navbar .mast-actions {
+  gap: 8px !important;
+  align-items: center !important;
+}
+#navbar .lang-btn {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  gap: 5px !important;
+  line-height: 1 !important;
+}
+#navbar .mast-actions :is(.nav-auth, .nav-buy, #mastName) {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  line-height: 1 !important;
+}
+#navbar .mast-actions :is(.nav-auth, .nav-buy, #mastName):hover {
+  box-shadow: 0 0 16px rgba(155, 205, 158, 0.28) !important;
 }
 
 /* Frosted glass blur & thin 1px borders on buttons */
@@ -729,17 +789,6 @@ svg.line-icon, img.brand-logo {
   background: var(--glass-bg-hover) !important;
   border-color: var(--glass-border-hover) !important;
 }
-#navbar .lang-btn {
-  height: 32px !important;
-  padding: 0 11px !important;
-  border-radius: 999px !important;
-  gap: 5px;
-}
-#navbar .mast-actions :is(.nav-auth, .nav-buy, #mastName) {
-  border-radius: 999px !important;
-  height: 32px !important;
-  padding-inline: 14px !important;
-}
 
 /* Frosted glass blur & thin 1px borders on ALL inputs / textareas / selects */
 :where(
@@ -763,7 +812,7 @@ svg.line-icon, img.brand-logo {
   .pay-promo-input,
   #cabKeyInput
 ):focus {
-  background: rgba(24, 30, 40, 0.62) !important;
+  background: rgba(24, 30, 42, 0.62) !important;
   border-color: rgba(155, 205, 158, 0.48) !important;
   box-shadow: var(--glass-rim), 0 0 0 3px rgba(155, 205, 158, 0.10) !important;
 }
@@ -781,6 +830,6 @@ body.account #cabKeyForm {
 }
 
 @media (max-width: 760px) {
-  #navbar { padding: 8px 10px 0 !important; }
-  #navbar .mast { padding: 7px 12px !important; }
+  body #navbar.navbar { padding: 10px 10px 0 !important; }
+  #navbar .mast { height: 48px !important; min-height: 48px !important; padding: 0 10px 0 14px !important; }
 }
