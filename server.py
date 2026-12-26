@@ -3164,7 +3164,7 @@ def migrate():
     _ensure_ephemeral_table_schema("used_nonces", {"nonce", "expires_at"})
     _ensure_ephemeral_table_schema("session_paks", {"token", "session_key", "hwid", "created_at"})
     _exec_script(_EXTRA_TABLES)
-    _run("DELETE FROM rate_limits WHERE bucket_key LIKE 'launch_cd:%'", (), False)
+    _run("DELETE FROM rate_limits WHERE bucket_key LIKE ?", ("launch_cd:%",), False)
     _exec_script("""
         ALTER TABLE payments ADD COLUMN IF NOT EXISTS payment_method TEXT;
         ALTER TABLE purchases ADD COLUMN IF NOT EXISTS payment_method TEXT;
