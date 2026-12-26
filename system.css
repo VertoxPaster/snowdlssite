@@ -139,7 +139,7 @@ body.account .account-payments .payment-strip {justify-content:end}
 }
 
 
-/* Scene coordinates match the 1536 × 1024 source photograph. */
+/* Scene coordinates match the 1536 Р“вЂ” 1024 source photograph. */
 .laptop-view {aspect-ratio:3/2;position:relative;justify-self:center;min-width:0}
 .laptop-view[role] {cursor:grab;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
 .laptop-view[role]:active {cursor:grabbing}
@@ -406,7 +406,7 @@ body.account #access.subscribed p {color:#ced3d0}
   }
 }
 
-/* ═════ Layout, spacing & alignment polish (sync3) ═════ */
+/* РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’ Layout, spacing & alignment polish (sync3) РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’ */
 
 /* 1. Compact pill navbar handled in sync6 below */
 
@@ -471,7 +471,7 @@ body.account #access.subscribed p {color:#ced3d0}
   font-weight: 700;
 }
 
-/* 5. Steps ("Как начать") & FAQ ("Вопросы") */
+/* 5. Steps ("Р С™Р В°Р С” Р Р…Р В°РЎвЂЎР В°РЎвЂљРЎРЉ") & FAQ ("Р вЂ™Р С•Р С—РЎР‚Р С•РЎРѓРЎвЂ№") */
 .landing main #start { padding: 28px 0 44px !important; }
 .landing main #start .steps { margin-top: 28px; gap: 16px; }
 .landing #start .steps > * { padding: 22px 22px 20px; }
@@ -620,7 +620,7 @@ body.account .account-lines button.cab-logout {
   }
 }
 
-/* ═════ Pure colorless frosted glass, compact dock navbar & full alignment (sync6) ═════ */
+/* РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’ Pure colorless frosted glass, compact dock navbar & full alignment (sync6) РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’ */
 :root {
   --glass-bg: rgba(255, 255, 255, 0.045);
   --glass-bg-hover: rgba(255, 255, 255, 0.072);
@@ -648,7 +648,7 @@ body.account:has(> #navbar) {
   padding-top: 104px !important;
 }
 
-/* 1. Compact centered floating pill navbar — pure colorless blur (reference style) */
+/* 1. Compact centered floating pill navbar РІР‚вЂќ pure colorless blur (reference style) */
 body #navbar.navbar {
   height: auto !important;
   min-height: 0 !important;
@@ -1087,7 +1087,7 @@ body.account .cab-purchases li {
   body.account #cabKeyForm #cabKeyBtn { width: 100% !important; }
 }
 
-/* Shared compact frosted UI — glass7 */
+/* Shared compact frosted UI РІР‚вЂќ glass7 */
 :root {
   --hairline: 1px;
   --control-blur: blur(14px) saturate(115%);
@@ -1408,12 +1408,76 @@ body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover)
     -webkit-backdrop-filter: var(--control-blur) !important;
     backdrop-filter: var(--control-blur) !important;
   }
-  html[data-theme="winter"] .account #access.subscribed {
+
+  /* A winter scene below the same glass as the dock. Keep snow trim above it. */
+  html[data-theme="winter"] :is(
+    .landing #start .steps > *, .landing #faq details, .landing #faq .btn,
+    .landing .community > a, .account .profile-cover, .account .account-lines,
+    .account #cabNav, .account .side-support, .account .account-payments,
+    .account .orders, .account #cabKeyForm, .account .cab-card,
+    .account #access:not(.subscribed), .account .client-locked, .account .cab-tabbar,
+    .account .cab-nav-btn, .account .cab-logout, .account .side-support a,
+    .account .cab-tabbar-btn, .account .cab-purchases li
+  ) {
+    --scene-shade: rgba(11,12,14,.68);
+    --scene-crop: center 56%;
+    isolation: isolate;
+    background: linear-gradient(var(--scene-shade),var(--scene-shade)),
+      var(--valley) var(--scene-crop) / cover no-repeat !important;
+    background-clip: padding-box !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  html[data-theme="winter"] :is(
+    .landing #start .steps > *, .landing #faq details, .landing #faq .btn,
+    .landing .community > a, .account .profile-cover, .account .account-lines,
+    .account #cabNav, .account .side-support, .account .account-payments,
+    .account .orders, .account #cabKeyForm, .account .cab-card,
+    .account #access:not(.subscribed), .account .client-locked, .account .cab-nav-btn,
+    .account .cab-logout, .account .side-support a, .account .cab-tabbar-btn,
+    .account .cab-purchases li
+  ) { position: relative; }
+  html[data-theme="winter"] :is(
+    .landing #start .steps > *, .landing #faq .btn, .landing .community > a,
+    .account .account-lines, .account #cabNav, .account .side-support,
+    .account .account-payments, .account #cabKeyForm, .account .cab-card,
+    .account .client-locked, .account .cab-tabbar, .account .cab-nav-btn,
+    .account .cab-logout, .account .side-support a, .account .cab-tabbar-btn,
+    .account .cab-purchases li
+  )::after,
+  html[data-theme="winter"] :is(.landing #faq details, .account .profile-cover,
+    .account .orders, .account #access:not(.subscribed))::before {
+    content: "" !important;
+    display: block !important;
+    position: absolute !important;
+    inset: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    z-index: -1 !important;
+    border-radius: inherit !important;
+    pointer-events: none;
+    opacity: 1 !important;
+    mask-image: none !important;
     background: var(--glass-surface) !important;
     -webkit-backdrop-filter: var(--glass-blur) !important;
     backdrop-filter: var(--glass-blur) !important;
+  }
+  html[data-theme="winter"] .landing #start .steps > * { --scene-shade: rgba(11,12,14,.58); }
+  html[data-theme="winter"] :is(.landing #faq details:nth-child(even), .landing .community > a:last-child,
+    .account .cab-card:nth-child(even), .account #cabNav .cab-nav-btn:nth-child(even)) { --scene-crop: center 68%; }
+  html[data-theme="winter"] .account #cabNav .cab-nav-btn.active::after {
+    background: rgba(36,71,56,.65) !important;
+  }
+  html[data-theme="winter"] .account #cabNav .cab-nav-btn:not(.active):hover::after {
+    background: rgba(60,64,69,.42) !important;
+  }
+  html[data-theme="winter"] .account #access.subscribed {
     isolation: isolate;
     position: relative;
+    background: url(/static/garland-mini.svg?v=motion1) right 24px top / 160px 30px no-repeat,
+      linear-gradient(90deg, rgba(11,12,14,.68) 28%, transparent 85%),
+      var(--valley) right 54% / cover no-repeat !important;
+    background-clip: padding-box !important;
   }
   /* Scale independently of layout and existing reveal transitions. */
   @media (hover:hover) and (pointer:fine) {
@@ -1442,7 +1506,9 @@ body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover)
     z-index: -1;
     border-radius: inherit;
     pointer-events: none;
-    background: url(/static/garland-mini.svg?v=motion1) right 24px top / 160px 30px no-repeat, var(--valley) right 54% / auto 154% no-repeat;
-    mask-image: linear-gradient(90deg, transparent 30%, #0003 52%, #fffc 90%);
+    background: var(--glass-surface);
+    mask-image: linear-gradient(90deg, black 32%, transparent 76%);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
   }
 html:not([data-theme="winter"]) .glass-scene { display: none !important; }
