@@ -2,10 +2,10 @@
   "javaw_sha256": "263a1907273232d32b085d8c93a885dbc8a3616d39b79eb29f10fe0ce7975e9e",
   "jvm_sha256": "d7111507268cba181af4d25565a664d54c5b53cff47f73e483744f706d9505ee",
   "dll_sha256": "811060d0db844cae880b39e75965fc73e295d98e3044d97aed96c1793411e0aa",
-  "stub_sha256": "bb8481902b2904e377a7bf9deb32e5544da84c443606a80a94e0c5ab013707b1",
+  "stub_sha256": "eebdcefeed2850fa7b3fcfbaa8cb04e2f2991d540e6b948b6e7455d01070a5ea",
   "fabric_jar_sha256": "1473c9489ac50fda3c435049a76a70d61a10b8610db27f5ba9d8756b686cd3bd",
   "stub_init_class_sha256": "0b3c73aa50aa294ad0b903cffd9a74ae6f89e26b6ae2f955cedf04af52b4f2ad",
-  "native_bridge_class_sha256": "1950cea068ab373dde4f37ef28b3ecc82ed2305f837ef0f90a07a66017c2b952",
+  "native_bridge_class_sha256": "9728f7fe3245b45607d7998f5b269ea7967534cc9a57bc78a98841d65d240def",
   "libraries": {
     "at/yawk/lz4/lz4-java/1.8.1/lz4-java-1.8.1.jar": "1de8ff91b90fba9d4896b8617ed3594c2e4390d321d5a92c34f80e62e406c1b0",
     "com/azure/azure-json/1.4.0/azure-json-1.4.0.jar": "c50bc998cd1a6c689f8644b51c206217bf2da09d5b949e777490a60290cc3a0d",
