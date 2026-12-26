@@ -139,7 +139,7 @@ body.account .account-payments .payment-strip {justify-content:end}
 }
 
 
-/* Scene coordinates match the 1536 Р“вЂ” 1024 source photograph. */
+/* Scene coordinates match the 1536 Р вЂњРІР‚вЂќ 1024 source photograph. */
 .laptop-view {aspect-ratio:3/2;position:relative;justify-self:center;min-width:0}
 .laptop-view[role] {cursor:grab;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
 .laptop-view[role]:active {cursor:grabbing}
@@ -406,7 +406,7 @@ body.account #access.subscribed p {color:#ced3d0}
   }
 }
 
-/* РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’ Layout, spacing & alignment polish (sync3) РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’ */
+/* Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™ Layout, spacing & alignment polish (sync3) Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™ */
 
 /* 1. Compact pill navbar handled in sync6 below */
 
@@ -471,7 +471,7 @@ body.account #access.subscribed p {color:#ced3d0}
   font-weight: 700;
 }
 
-/* 5. Steps ("Р С™Р В°Р С” Р Р…Р В°РЎвЂЎР В°РЎвЂљРЎРЉ") & FAQ ("Р вЂ™Р С•Р С—РЎР‚Р С•РЎРѓРЎвЂ№") */
+/* 5. Steps ("Р В РЎв„ўР В Р’В°Р В РЎвЂќ Р В Р вЂ¦Р В Р’В°Р РЋРІР‚РЋР В Р’В°Р РЋРІР‚С™Р РЋР Р‰") & FAQ ("Р В РІР‚в„ўР В РЎвЂўР В РЎвЂ”Р РЋР вЂљР В РЎвЂўР РЋР С“Р РЋРІР‚в„–") */
 .landing main #start { padding: 28px 0 44px !important; }
 .landing main #start .steps { margin-top: 28px; gap: 16px; }
 .landing #start .steps > * { padding: 22px 22px 20px; }
@@ -620,7 +620,7 @@ body.account .account-lines button.cab-logout {
   }
 }
 
-/* РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’ Pure colorless frosted glass, compact dock navbar & full alignment (sync6) РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’РІвЂўС’ */
+/* Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™ Pure colorless frosted glass, compact dock navbar & full alignment (sync6) Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™Р Р†РІР‚СћРЎвЂ™ */
 :root {
   --glass-bg: rgba(255, 255, 255, 0.045);
   --glass-bg-hover: rgba(255, 255, 255, 0.072);
@@ -648,7 +648,7 @@ body.account:has(> #navbar) {
   padding-top: 104px !important;
 }
 
-/* 1. Compact centered floating pill navbar РІР‚вЂќ pure colorless blur (reference style) */
+/* 1. Compact centered floating pill navbar Р Р†Р вЂљРІР‚Сњ pure colorless blur (reference style) */
 body #navbar.navbar {
   height: auto !important;
   min-height: 0 !important;
@@ -1000,10 +1000,17 @@ body.account .side-support a {
 }
 
 /* Right column unified vertical rhythm & exact 20px left alignment */
+body.account .cab-main.cab-shell {
+  --panel-gap: 14px;
+  display: flex !important;
+  flex-direction: column;
+  gap: var(--panel-gap) !important;
+}
+body.account #overviewSlot:empty { display: none; }
 body.account #panel-overview {
   display: flex !important;
   flex-direction: column !important;
-  gap: 14px !important;
+  gap: var(--panel-gap) !important;
 }
 body.account #access {
   border-radius: 16px !important;
@@ -1087,7 +1094,7 @@ body.account .cab-purchases li {
   body.account #cabKeyForm #cabKeyBtn { width: 100% !important; }
 }
 
-/* Shared compact frosted UI РІР‚вЂќ glass7 */
+/* Shared compact frosted UI Р Р†Р вЂљРІР‚Сњ glass7 */
 :root {
   --hairline: 1px;
   --control-blur: blur(14px) saturate(115%);
@@ -1479,6 +1486,25 @@ body.account .cab-nav-btn:not(.active):hover { background: var(--glass-bg-hover)
       var(--valley) right 54% / cover no-repeat !important;
     background-clip: padding-box !important;
   }
+  /* The glass sits inside the border. Match the inner curve at each corner. */
+  html[data-theme="winter"] .account :is(.orders, #access, .profile-cover)::before,
+  html[data-theme="winter"] .account :is(.cab-card, .account-lines, #cabNav, .side-support,
+      .account-payments, #cabKeyForm, .client-locked, .cab-tabbar, .cab-purchases li)::after {
+    border-radius: calc(var(--surface-radius) - var(--hairline)) !important;
+  }
+  html[data-theme="winter"] .account .profile-cover::before {
+    border-bottom-left-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+  }
+  html[data-theme="winter"] .account .account-lines::after {
+    border-top-left-radius: 0 !important;
+    border-top-right-radius: 0 !important;
+  }
+  html[data-theme="winter"] .account :is(.cab-nav-btn, .cab-logout, .side-support a, .cab-tabbar-btn)::after {
+    border-radius: calc(var(--control-radius) - var(--hairline)) !important;
+  }
+  .account .orders { clip-path: inset(-12px 0 0 round 0 0 var(--surface-radius) var(--surface-radius)); }
+  .account .cab-card { overflow: clip; }
   /* Scale independently of layout and existing reveal transitions. */
   @media (hover:hover) and (pointer:fine) {
     :is(button, .btn, .slim, .side-support a, .redeem a, .pay-btn-funpay, .nav-profile-link, #mastName):not(:disabled,[aria-disabled="true"],.loading) {
