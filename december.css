@@ -29,7 +29,7 @@ html body.landing main .btn.btn-outline {background:#0b0c0e88!important;border-c
 .landing #pricingGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .edition {position:relative;display:flex;align-items:flex-start;justify-content:end;flex-direction:column;aspect-ratio:.63;padding:0 20px 16px;cursor:pointer;background:var(--paper);color:var(--ink);border:0;text-align:left;font-family:inherit;isolation:isolate;overflow:visible}
 .edition[data-plan=month] {--paper:#dce4df;--ink:#17211f}
-.edition[data-plan=lifetime] {--paper:#9dce93;--ink:#122215}
+.edition[data-plan=lifetime] {--paper:#d94444;--ink:#ffffff}
 .edition[data-plan="6months"] {--paper:#222325;--ink:#fafafa}
 .edition img {position:absolute;width:100%;height:81%;object-fit:contain;top:-11%;left:0;transition:transform .28s}
 .edition strong {font-size:clamp(18px,2vw,24px);letter-spacing:-.05em;margin-bottom:40px}
@@ -142,7 +142,7 @@ body.account,body.account .bg-base {background:#0b0c0e!important}
 @media(max-width:760px){.account #cabKeyForm label{display:none}}
 .edition img {top:-17%;height:94%}
 .edition[data-plan="6months"] img {top:-16%;height:95%}
-.account .account-lines .cab-logout:hover {color:#b4d7b4!important}
+.account .account-lines .cab-logout:hover {color:#f08080!important}
 @media(max-width:760px){.account .profile-top .side-support {display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding:8px 12px}.account .side-support h3 {font-size:13px;margin:0}.account .side-support a {font-size:12px;padding:0 8px;border:0!important}}
 .account .profile-top .profile-cover {border-radius:12px 12px 0 0!important}
 .account .profile-top .account-lines {border-radius:0 0 12px 12px!important}
