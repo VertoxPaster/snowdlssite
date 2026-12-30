@@ -1,6 +1,6 @@
-﻿html body #navbar .mast a.wordmark {display:inline-flex!important;align-items:center!important;gap:9px!important;white-space:nowrap;line-height:1!important}
+html body #navbar .mast a.wordmark {display:inline-flex!important;align-items:center!important;gap:9px!important;white-space:nowrap;line-height:1!important}
 html body #navbar .mast a.wordmark::before {content:none!important}
-html body #navbar .mast a.wordmark img.snow-brand {display:block!important;position:static!important;width:30px!important;height:30px!important;object-fit:contain;opacity:1!important;filter:none!important;flex:none}
+html body #navbar .mast a.wordmark img.snow-brand {display:block!important;position:static!important;width:30px!important;height:30px!important;object-fit:contain;opacity:1!important;flex:none}
 html body #navbar #navAuth:not(.logged),html body .btn:not(.modal-close) {border-radius:999px!important}
 @media(max-width:480px){html body #navbar .mast a.wordmark img.snow-brand {width:25px!important;height:25px!important}}
 @layer shapes {
@@ -12,4 +12,9 @@ html body #navbar #navAuth:not(.logged),html body .btn:not(.modal-close) {border
     translate:none!important;
     scale:none!important;
   }
+}
+
+/* The original white mark is tinted without changing the source PNG. */
+html body #navbar .mast a.wordmark img.snow-brand,html body .footer-big img.snow-brand {
+  filter:brightness(0) saturate(100%) invert(30%) sepia(88%) saturate(3631%) hue-rotate(335deg) brightness(105%) contrast(106%)!important;
 }

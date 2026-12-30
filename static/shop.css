@@ -1,4 +1,4 @@
-﻿body.landing {background:#0b0b0e!important}
+body.landing {background:#0b0b0e!important}
 .landing :is(.bg-base,.bg-grid,.garland,.smoke-canvas,.cursor-glow),body.landing::before,body.landing::after {display:none!important}
 #summit,#versions,#snow-detail {position:relative;color:white;font-family:Inter,Arial,sans-serif}
 #summit {min-height:max(580px,calc(100svh - 48px));display:grid;place-items:center;text-align:center;background:linear-gradient(#08070bc9,transparent 27%,transparent 62%,#0b0b0e 100%),radial-gradient(ellipse at center,#070409aa,transparent 65%),url(/static/snow-hero.webp) center / cover}
@@ -32,7 +32,7 @@ body.snow-product main>:not(#snow-detail) {display:none!important}
 .snow-shots img {display:block;width:100%;aspect-ratio:16/9;object-fit:contain}
 #snow-thumbs {display:flex;gap:10px;margin:12px 0}
 #snow-thumbs button {width:22%;border-radius:9px;opacity:.65}
-#snow-thumbs button[aria-pressed=true],#snow-plans button[aria-pressed=true] {border-color:#ff3749;opacity:1;background:#30171e}
+#snow-thumbs button[aria-pressed=true] {opacity:1}
 .snow-order h2 {font-size:26px;letter-spacing:-.04em}
 .snow-order p {margin:12px 0 22px}
 .snow-order p:empty {display:none}
@@ -102,14 +102,22 @@ body.landing #snow-detail .snow-order {padding:24px;min-width:0}
 #snow-detail .snow-order .snow-note {line-height:1.45;font-size:13px;margin:10px 0 0}
 #snow-plans button {padding:0 18px;min-height:46px;font-weight:500;gap:8px}
 #snow-plans button b {white-space:nowrap}
-#snow-plans button:not(:disabled):hover,.snow-methods button:hover {border-color:#fa4b5a}
+#snow-plans button:enabled:hover,.snow-methods button:enabled:hover {background:#292930}
 #snow-detail .snow-order h3 {font-size:17px;font-weight:600;letter-spacing:-.025em;margin:20px 0 12px}
 .snow-methods {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .snow-methods button,.snow-fun,.snow-promo button,.snow-promo input {
   background:#0f0f13;border:1px solid #ffffff20;display:flex;justify-content:center;gap:6px;color:#fafafb;
   font:500 13px/1.2 Inter,Arial,sans-serif;cursor:pointer;min-height:41px;padding:0 6px;
 }
-.snow-methods button[aria-pressed=true] {border-color:#ff3749;background:#30171e}
+#snow-detail :is(#snow-plans,.snow-methods,#snow-thumbs) button {
+  border:none!important;box-shadow:none!important;transition:opacity .2s,background-color .2s;
+}
+#snow-detail :is(#snow-plans,.snow-methods) button[aria-pressed=true] {background:#52212c;color:#fff}
+#snow-detail #snow-plans button[aria-pressed=true] b {color:#ffb5bd}
+#snow-detail #snow-thumbs button[aria-pressed=false] {opacity:.48}
+#snow-detail #snow-thumbs button:hover {opacity:.9}
+#snow-detail button:focus-visible {outline:2px solid #fff;outline-offset:3px}
+#snow-detail button:focus:not(:focus-visible) {outline:none}
 .snow-methods img {width:18px;height:18px;object-fit:contain}
 .snow-promo {display:flex;gap:8px;margin:16px 0 0}
 .snow-promo input {min-width:0;flex:1;padding:0 16px;cursor:text}
@@ -152,3 +160,23 @@ body.landing main #faq > div:first-child::after {margin-inline:0!important}
   #summit h1 {font-size:clamp(44px,13vw,54px)}
 }
 
+
+/* Each quadrant is a complete winter scene. */
+body.landing main #start .steps>* {display:flex!important;flex-direction:column!important;padding:0 20px 20px!important;align-items:stretch!important;overflow:hidden!important;background:#151519!important}
+body.landing main #start .steps>*::before,body.landing main #start .steps>*::after {content:none!important}
+body.landing main #start .steps small {z-index:1;top:12px!important;right:14px!important;padding:4px 9px;border-radius:20px;line-height:1.4;background:#0a0a11ad;color:white!important}
+body.landing main #start .steps .step-art,body.landing main #faq > div:first-child::after {
+  display:block!important;aspect-ratio:16/9!important;height:auto!important;flex:none!important;
+  background:url('/static/winter-panels.webp') var(--panel-x,0%) var(--panel-y,0%)/200.5% 200.5% no-repeat!important;
+  background-blend-mode:normal!important;mask:none!important;filter:none!important;opacity:1!important;
+}
+body.landing main #start .steps .step-art {width:calc(100% + 40px)!important;max-width:none!important;margin:0 -20px!important;mask:linear-gradient(black 74%,transparent)!important}
+body.landing main #start .steps>:nth-child(2) {--panel-x:100%}
+body.landing main #start .steps>:nth-child(3) {--panel-y:100%}
+body.landing main #start .steps strong {margin:0 0 6px!important}
+body.landing main #faq > div:first-child::after {--panel-x:100%;--panel-y:100%;width:100%!important;border-radius:20px!important;margin-top:20px!important}
+@media(min-width:821px){
+  body.landing #snow-detail {padding-top:36px}
+  #snow-detail h1 {margin:12px 0 26px}
+}
+body.landing main :is(#start,#faq,#pricing) {scroll-margin-top:64px}
