@@ -1,4 +1,4 @@
-#dashboard {
+﻿#dashboard {
   --line:1px solid #ffffff17;--panel:#16171b;--muted:#a8a8b2;--red:#ed3546;
   width:min(1136px,100% - 48px);margin:0 auto;padding:36px 0 64px;position:relative;
   font:14px/1.45 Inter,Arial,sans-serif;color:#f8f8fb;letter-spacing:-.02em;
@@ -27,7 +27,6 @@
 #dashboard .dash-tab,#dashboard .dash-exit {position:relative;display:flex;align-items:center;gap:8px;color:#dddde4;background:none;border:0;padding:9px 10px;font-size:13px;font-weight:500;line-height:1.3}
 #dashboard .dash-tab:hover,#dashboard .dash-exit:hover {background:#ffffff08}
 #dashboard .dash-tab.active {color:#ffdee2;background:#ed35461a}
-#dashboard .dash-tab.active:before {content:"";position:absolute;inset:3px auto 3px 0;width:3px;border-radius:4px;background:var(--red)}
 #dashboard .line-icon {width:16px;height:16px;flex:none}
 .dash-support {padding:15px 4px;display:grid;grid-template-columns:1fr 1fr;gap:8px;border-block:var(--line);margin-bottom:10px;font-size:13px}
 .dash-support strong {grid-column:1/-1;font-weight:500}
@@ -85,6 +84,13 @@
 .creator-fields label {font-size:12px;color:var(--muted);display:grid;gap:5px;min-width:0}
 #creatorForm output:not(:empty) {display:block;font-size:13px;margin-top:12px;color:#ffafb4}
 @layer shapes {
+  #dashboard :is(.cab-card,.dash-stats>div,.dash-bottom>div,.dash-side,.creator-benefits>div,#creatorForm) {
+    background:var(--panel)!important;border:var(--line)!important;border-radius:13px!important;
+    box-shadow:none!important;backdrop-filter:none!important;
+  }
+  #dashboard :is(.cab-card,.dash-side,.dash-banner,.dash-stats>div,.dash-bottom>div,.creator-benefits>div,.creator-platforms>button,#creatorForm,.cab-purchase) {
+    transform:none!important;translate:none!important;scale:none!important;
+  }
   #dashboard :is(button,input),#dashboard .dash-primary,#dashboard #cabKeyBtn,#cabAdminBtn {border-radius:8px!important;transform:none!important}
   #dashboard .creator-platforms button {border-radius:13px!important}
   #dashboard #cabAvatarBtn {border-radius:50%!important}
@@ -127,3 +133,4 @@
   #dashboard #cabKeyForm {grid-template-columns:1fr}
   #dashboard .cab-purchase-info {min-width:0}
 }
+
