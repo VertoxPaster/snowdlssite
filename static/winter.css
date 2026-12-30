@@ -1,8 +1,8 @@
 @layer winter {
   body {isolation:isolate}
-  #aurora {position:fixed!important;inset:0!important;width:100%!important;height:100%!important;pointer-events:none!important;z-index:-1!important;display:block!important}
-  body.auth-open #aurora {filter:brightness(.72)!important}
-  #aurora.still {background:radial-gradient(ellipse at 63% 90%,#2b1559 0%,#110a24 25%,#000 65%)}
+  #aurora {position:fixed!important;inset:0!important;width:100%!important;height:100%!important;pointer-events:none!important;z-index:-1!important;display:block!important;filter:blur(16px)!important;transform:scale(1.06)!important;transform-origin:center!important}
+  body.auth-open #aurora {filter:blur(16px) brightness(.72)!important}
+  #aurora.still {background:radial-gradient(ellipse at 63% 90%,#34363a 0%,#141517 25%,#000 65%)}
   .doc-page,.doc-wrap,.legal-page,body.snow-product #snow-detail,body.landing #versions {background:transparent!important}
   .smoke-canvas,body:has(#app)>.bg {display:none!important}
   #modalAuth.auth-page {background:transparent!important}
@@ -190,11 +190,11 @@
     display:inline-flex!important;
     align-items:center!important;
     justify-content:center!important;
-    gap:8px!important;
+    gap:6px!important;
     height:42px!important;
     min-height:42px!important;
     min-width:82px!important;
-    padding:0 16px!important;
+    padding:0 16px 0 18px!important;
     margin:0!important;
     box-sizing:border-box!important;
     border-radius:999px!important;
@@ -231,7 +231,7 @@
     width:15px!important;
     height:15px!important;
     flex:0 0 15px!important;
-    margin:0!important;
+    margin:0 -3px 0 -2px!important;
     opacity:.88!important;
   }
   @media(max-width:700px) {
@@ -239,8 +239,8 @@
       height:36px!important;
       min-height:36px!important;
       min-width:72px!important;
-      padding:0 13px!important;
-      gap:6px!important;
+      padding:0 13px 0 15px!important;
+      gap:5px!important;
       font-size:13.5px!important;
     }
   }

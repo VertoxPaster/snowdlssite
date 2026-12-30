@@ -1,4 +1,4 @@
-// A single full-screen triangle rendering animated violet glass folds.
+// A single full-screen triangle rendering animated gray frosted glass folds.
 (() => {
   const canvas = document.getElementById('aurora');
   if (!canvas) return;
@@ -25,16 +25,16 @@
     vec2 shellUV(vec2 p, float layer){
       float phase=t*.17;
       if(layer<.5){
-        float x=p.x/.87;
-        float edge=.31+.065*sin(x*8.5+phase)+.04*cos(x*14.+phase*.6);
-        float y=(p.y-edge)/.245;
-        x+=.08*sin(y*2.+phase*.7);
+        float x=p.x/1.15;
+        float edge=.38+.075*sin(x*7.2+phase)+.045*cos(x*12.+phase*.6);
+        float y=(p.y-edge)/.39;
+        x+=.09*sin(y*2.+phase*.7);
         return vec2(x,y);
       }
-      float x=p.x/.93;
-      float center=.065+.067*cos(x*3.1+phase*.6);
-      float y=(p.y-center)/.27;
-      x+=.085*sin(y*2.7-phase*.5);
+      float x=p.x/1.22;
+      float center=.14+.075*cos(x*2.9+phase*.6);
+      float y=(p.y-center)/.43;
+      x+=.095*sin(y*2.5-phase*.5);
       return vec2(x,y);
     }
     float coverage(vec2 q){
@@ -61,17 +61,17 @@
       float stripe=exp(-pow((r.x+.34-.18*r.y)/.075,2.))*smoothstep(-.2,.65,r.y);
       float strip2=exp(-pow((r.y-.45+.19*r.x)/.055,2.))*smoothstep(.2,.8,r.x);
       float thin=exp(-pow((r.y+.28+.28*r.x)/.035,2.))*smoothstep(.15,.7,r.z);
-      return vec3(.24,.14,.81)*(.35*broad+.45*fill)
-         +vec3(.69,.58,1.)*(1.15*key+.74*stripe+.48*strip2+.17*thin)
-         +vec3(.94,.92,1.)*.95*pow(fill,4.)
-         +vec3(.72,.65,1.)*.57*pow(max(0.,dot(r,normalize(vec3(.65,.23,.72)))),4.)
-         +vec3(.46,.29,1.)*.38*pow(max(0.,dot(r,normalize(vec3(-.25,-.54,.8)))),7.);
+      return vec3(.28,.29,.31)*(.35*broad+.45*fill)
+         +vec3(.78,.80,.84)*(1.05*key+.68*stripe+.45*strip2+.16*thin)
+         +vec3(.95,.96,.98)*.82*pow(fill,4.)
+         +vec3(.74,.76,.80)*.52*pow(max(0.,dot(r,normalize(vec3(.65,.23,.72)))),4.)
+         +vec3(.44,.46,.50)*.34*pow(max(0.,dot(r,normalize(vec3(-.25,-.54,.8)))),7.);
     }
     vec4 glass(vec2 p,float layer,vec3 behind){
       vec2 q=shellUV(p,layer);
       float cov=coverage(q);
-      if(cov<-.008)return vec4(0.);
-      float e=.0016;
+      if(cov<-.015)return vec4(0.);
+      float e=.0045;
       float z=surface(p,layer);
       vec3 n=normalize(vec3(
         (surface(p-vec2(e,0),layer)-surface(p+vec2(e,0),layer))/(2.*e),
@@ -81,24 +81,24 @@
       vec3 refr=refract(-v,n,1./1.48);
       float facing=clamp(dot(n,v),0.,1.);
       float fres=.045+.955*pow(1.-facing,4.);
-      float rim=exp(-abs(cov)*28.);
+      float rim=exp(-abs(cov)*22.);
       float body=pow(clamp(.5+.5*refr.x+.25*refr.y,0.,1.),2.);
-      float shade=.04+.14*body;
-      // Light passing through a violet-tinted thick sheet.
-      vec3 transmitted=vec3(.065,.035,.23)*shade*6.;
-      transmitted+=behind*vec3(.37,.24,.8)*.16;
+      float shade=.05+.15*body;
+      // Light passing through a neutral gray frosted sheet.
+      vec3 transmitted=vec3(.09,.095,.105)*shade*5.8;
+      transmitted+=behind*vec3(.42,.44,.48)*.18;
       vec3 reflected=studio(refl);
-      vec3 color=transmitted*(1.-fres)*(.5+.5*facing)+reflected*(.48+.85*fres);
-      color+=vec3(.32,.23,.69)*rim*.51;
-      color+=vec3(.48,.43,.70)*rim*pow(max(0.,n.y),2.)*.46;
-      color*=smoothstep(-.06,.12,p.y);
-      return vec4(color, smoothstep(-.006,.005,cov));
+      vec3 color=transmitted*(1.-fres)*(.5+.5*facing)+reflected*(.48+.82*fres);
+      color+=vec3(.42,.44,.48)*rim*.48;
+      color+=vec3(.64,.66,.70)*rim*pow(max(0.,n.y),2.)*.42;
+      color*=smoothstep(-.18,.08,p.y);
+      return vec4(color, smoothstep(-.012,.015,cov));
     }
     void main(){
       vec2 uv=gl_FragCoord.xy/size;
       float aspect=size.x/size.y;
-      vec2 p=vec2((uv.x-.5)*2.*max(.78,aspect/1.43),uv.y*mix(1.64,1.,smoothstep(.45,1.1,aspect)));
-      vec3 col=vec3(.003,.002,.006);
+      vec2 p=vec2((uv.x-.5)*1.82*max(.78,aspect/1.43),uv.y*mix(1.52,.94,smoothstep(.45,1.1,aspect)));
+      vec3 col=vec3(.003,.003,.004);
       vec4 rear=glass(p,0.,col);
       col=mix(col,rear.rgb,rear.a);
       vec4 front=glass(p,1.,col);
