@@ -3500,15 +3500,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_error(404)
             return
         ctype = MIME[ext]
+        if ext in (".html", ".js", ".css") and cache != "no-store":
+            cache = "no-cache"
         if ext in TEXT_EXT and SITE_URL:
             with open(path, "rb") as f:
                 data = f.read().replace(b"https://snowclient.ru", SITE_URL.encode("utf-8"))
-            return self.send_bytes(data, ctype, "no-cache" if ext == ".html" and cache != "no-store" else cache)
+            return self.send_bytes(data, ctype, cache)
 
         size = os.path.getsize(path)
         self.send_response(200)
         self.send_header("Content-Type", ctype)
-        self.send_header("Cache-Control", "no-cache" if ext == ".html" and cache != "no-store" else cache)
+        self.send_header("Cache-Control", cache)
         self.send_header("Content-Length", str(size))
         self.end_headers()
         with open(path, "rb") as f:
