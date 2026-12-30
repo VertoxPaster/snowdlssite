@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
   const version = new URLSearchParams(location.search).get('version');
   if (!['1.21.11','26.4'].includes(version)) return;
   const preorder = version === '26.4';
@@ -45,7 +45,10 @@
     if (e.key === 'ArrowRight') show(active+1);
   };
   const order = root.querySelector('.snow-order');
-  const methods = CONFIG.payment?.methods || [];
+  const list = root.querySelector('#snow-plans');
+  const intro = root.querySelector('.plan-intro');
+  const methods = [...(CONFIG.payment?.methods || [])];
+  if (!preorder && CONFIG.payment.redirectUrls) methods.push({id:'funpay',name:'FunPay'});
   if (!methods.length) {
     order.innerHTML = '<h2>Способ оплаты</h2><p role="alert">Способы оплаты не загрузились. Обнови страницу.</p><button class="snow-action">Повторить</button>';
     order.querySelector('button').onclick = () => location.reload();
@@ -63,6 +66,8 @@
         const data = await api('/api/preorders/26.4');
         if (id !== request) return;
         if (data.owned) {
+          list.replaceChildren();
+          intro.textContent = '';
           order.innerHTML = '<h2>Заказ оформлен</h2><p></p><a class="snow-action" href="/cabinet">Перейти в кабинет</a>';
           order.querySelector('p').textContent = data.plans.find(p => p.id === data.owned)?.title;
           return;
@@ -72,6 +77,7 @@
         plans = data.plans.map(p => ({id:p.slug, price:p.price, disabled:p.disabled, duration:{ru:labels[p.slug]}}));
       } catch {
         if (id !== request) return;
+        list.replaceChildren();
         order.innerHTML = '<p>Не удалось загрузить тарифы.</p><button class="snow-action">Повторить</button>';
         order.querySelector('button').onclick = renderOrder;
         return;
@@ -79,47 +85,47 @@
     }
     let chosen = plans.find(p => p.id === planId && !p.disabled) || plans[0];
     let promo = '', discount = 0, checking = false, paying = false;
+    list.replaceChildren();
+    intro.textContent = preorder
+      ? (sale ? 'Предзаказ 26.4 · С 12 января 2027, 00:00 МСК бессрочный доступ будет стоить 799 ₽.' : 'Предзаказ 26.4 · Выбери тариф и способ оплаты.')
+      : 'Выбери тариф и способ оплаты.';
     order.innerHTML = `
-      <h2>${preorder ? 'Предзаказ 26.4' : 'Срок подписки'}</h2>
-      <p class="snow-description">${sale ? 'С 12 января 2027, 00:00 МСК бессрочный доступ будет стоить 799 ₽.' : preorder ? 'Выбери срок или ранний доступ.' : 'Все модули входят в каждый тариф.'}</p>
-      <div id="snow-plans" role="group" aria-label="Тариф"></div>
-      <p class="snow-note"></p>
+      <h2>Оформление заказа</h2>
       <h3>Способ оплаты</h3>
       <div class="snow-methods" role="group" aria-label="Способ оплаты"></div>
       <form class="snow-promo">
-        <input aria-label="Промокод" placeholder="Промокод" maxlength="24" autocomplete="off">
+        <label for="orderCode">Промокод</label>
+        <input id="orderCode" placeholder="Введи промокод" maxlength="24" autocomplete="off">
         <button type="submit">Применить</button>
       </form>
       <div class="snow-message" role="status"></div>
+      <p class="selected-label"></p>
       <div class="snow-total">К оплате <strong aria-live="polite"></strong></div>
       <button class="snow-action" id="payContinueBtn" type="button"></button>
-      ${preorder ? '' : '<a class="snow-fun" target="_blank" rel="noopener"><img src="/static/payments/funpay.png" width="20" height="20" alt="">Купить через FunPay</a><a class="snow-key" href="/cabinet#keys">Активировать ключ</a>'}`;
-    const list = order.querySelector('#snow-plans');
+      ${preorder ? '' : '<a class="snow-key" href="/cabinet#keys">Уже есть ключ? <b>Активировать</b></a>'}`;
     const ways = order.querySelector('.snow-methods');
     const buy = order.querySelector('#payContinueBtn');
     const form = order.querySelector('form');
     const input = form.querySelector('input');
     const apply = form.querySelector('button');
     const message = order.querySelector('.snow-message');
-    const total = () => Math.max(1,Math.round(chosen.price * (100-discount)/100));
+    const total = () => methodId === "funpay" ? chosen.price : Math.max(1,Math.round(chosen.price * (100-discount)/100));
     function update() {
       const early = chosen.id === '264-early';
       [...list.children].forEach((btn,i) => {
-        btn.disabled = paying || !!plans[i].disabled;
+        btn.disabled = paying || checking || !!plans[i].disabled;
         btn.setAttribute('aria-pressed', plans[i] === chosen);
       });
       [...ways.children].forEach((btn,i) => {
-        btn.disabled = paying;
+        btn.disabled = paying || checking;
         btn.setAttribute('aria-pressed', methods[i].id === methodId);
       });
-      if (preorder) {
-        const info = early ? 'Сразу после оплаты и навсегда.' : chosen.id === '264-month' ? '30 дней с даты релиза.' : 'Навсегда с даты релиза.';
-        order.querySelector('.snow-note').textContent = info + (plans.find(p=>p.id === '264-early')?.disabled ? ' Продажи раннего доступа пока закрыты.' : '');
-      } else {
-        order.querySelector('.snow-fun').href = CONFIG.payment.redirectUrls[chosen.id] || CONFIG.payment.funpayUrl;
-      }
+      const external = methodId === 'funpay';
+      form.hidden = external;
+      message.hidden = external;
+      order.querySelector('.selected-label').textContent = 'Выбран тариф · ' + (chosen.duration[currentLang] || chosen.duration.ru);
       order.querySelector('.snow-total strong').textContent = total() + ' ₽';
-      buy.textContent = paying ? 'Создаём счёт…' : preorder && !early ? 'Оформить предзаказ' : 'Купить';
+      buy.textContent = paying ? 'Создаём счёт…' : external ? 'Перейти на FunPay' : preorder && !early ? 'Оформить предзаказ' : 'Оплатить';
       buy.disabled = checking || paying;
       apply.disabled = checking || paying || !input.value.trim();
       apply.textContent = checking ? 'Проверяем…' : promo ? 'Убрать' : 'Применить';
@@ -127,11 +133,19 @@
     }
     plans.forEach(plan => {
       const btn = document.createElement('button');
-      btn.textContent = plan.duration[currentLang] || plan.duration.ru;
+      const name = document.createElement('span');
+      name.textContent = plan.duration[currentLang] || plan.duration.ru;
+      btn.append(name);
       const price = document.createElement('b');
       if (plan.id === '264-life' && sale) price.innerHTML = '<s>799 ₽</s> ';
       price.append(plan.price + ' ₽');
-      btn.append(price);
+      const caption = document.createElement('small');
+      caption.textContent = ({
+        month:'Доступ на месяц', '6months':'Экономия 510 ₽ за полгода', lifetime:'Бессрочный доступ',
+        '264-month':'30 дней с релиза', '264-life':'Навсегда с релиза',
+        '264-early':plan.disabled ? 'Продажи пока закрыты' : 'Сразу и навсегда'
+      })[plan.id] || '';
+      btn.append(price,caption);
       btn.onclick = () => { chosen = plan; planId = plan.id; update(); };
       list.append(btn);
     });
@@ -167,6 +181,10 @@
     };
     buy.onclick = async () => {
       if (paying || checking) return;
+      if (methodId === 'funpay') {
+        window.open(CONFIG.payment.redirectUrls[chosen.id] || CONFIG.payment.funpayUrl, '_blank','noopener,noreferrer');
+        return;
+      }
       if (!currentUser) return openAuth('login');
       if (input.value.trim() && !promo) {
         message.textContent = 'Примени промокод или очисти поле.';
