@@ -1697,19 +1697,33 @@ MAIL_FROM = "SnowClient <noreply@snowdlc.xyz>"
 MAIL_TTL = 600
 
 
+def _mask_email(email):
+    local, _, domain = email.partition("@")
+    if not domain:
+        return email
+    shown = local[:2] if len(local) > 2 else local[:1]
+    return f"{shown}***@{domain}"
+
+
 def _send_code(email, code, purpose):
-    title = "Подтверждение регистрации" if purpose == "register" else "Восстановление пароля"
+    titles = {
+        "register": "Подтверждение регистрации",
+        "login": "Подтверждение входа",
+        "reset": "Восстановление пароля",
+        "cab_reset": "Смена пароля",
+    }
+    title = titles.get(purpose, "Код подтверждения")
     note = "Код действует 10 минут. Никому его не сообщайте. Если вы не запрашивали код, просто проигнорируйте письмо."
     payload = {
         "from": MAIL_FROM, "to": [email], "subject": title + " · SnowClient",
         "text": f"{title}\n\nВаш код: {code}\n\n{note}",
-        "html": f"""<div lang="ru" style="background:#0d0e11;padding:32px 12px;font:16px/1.55 Arial,sans-serif;color:#f8f8fb">
-        <div style="max-width:440px;margin:auto;background:#16171b;border:1px solid #292a30;border-radius:20px;padding:28px">
-        <b style="font-size:21px"><span style="color:#ff4055">❄</span> SnowClient</b>
-        <h1 style="font-size:23px;margin:24px 0 8px">{title}</h1>
-        Введите этот код на сайте snowdlc.xyz
-        <p style="font:bold 32px monospace;letter-spacing:5px;text-align:center;padding:18px 0;background:#301a22;border-radius:12px;color:#ff6677">{code}</p>
-        <p style="color:#c1c2cb;font-size:14px">{note}</p></div></div>"""
+        "html": f"""<div lang="ru" style="background:#000000;padding:36px 12px;font:15px/1.55 Inter,Arial,sans-serif;color:#f5f5f5">
+        <div style="max-width:440px;margin:auto;background:#111111;border:1px solid #2b2b2b;border-radius:20px;padding:30px 28px">
+        <div style="font-size:20px;font-weight:700;letter-spacing:-0.03em;color:#f5f5f5">SnowClient</div>
+        <h1 style="font-size:22px;font-weight:600;letter-spacing:-0.02em;margin:24px 0 8px;color:#ffffff">{title}</h1>
+        <p style="margin:0 0 20px;color:#a6a6a6;font-size:14px">Введите этот код на сайте snowdlc.xyz</p>
+        <p style="margin:0 0 22px;font:700 32px/1 'Courier New',monospace;letter-spacing:6px;text-align:center;padding:20px 0;background:#1a1a1a;border:1px solid #353535;border-radius:14px;color:#ffffff">{code}</p>
+        <p style="margin:0;padding-top:16px;border-top:1px solid #222222;color:#8a8a8a;font-size:13px;line-height:1.5">{note}</p></div></div>"""
     }
     req = urllib.request.Request("https://api.resend.com/emails", data=json.dumps(payload).encode(),
         headers={"Authorization": "Bearer " + RESEND_API_KEY, "Content-Type": "application/json",
@@ -1732,7 +1746,7 @@ def _mail_digest(challenge, code):
     return hmac.new(challenge.encode(), code.encode(), hashlib.sha256).hexdigest()
 
 
-def _issue_mail(h, purpose, email, username="", password_hash="", previous=None):
+def _issue_mail(h, purpose, email, username="", password_hash="", previous=None, user_id=None, extra=None):
     if not RESEND_API_KEY:
         return h.json_out({"message":"Отправка писем временно недоступна. Попробуйте позже."}, 503)
     if (limited("mail-ip:"+h.client_ip(), 15, 3600) or
@@ -1745,13 +1759,16 @@ def _issue_mail(h, purpose, email, username="", password_hash="", previous=None)
     if purpose == "reset":
         target = _db1("SELECT id,pass_hash FROM users WHERE lower(email)=? AND banned=0", (email,))
         password_hash = _th(target["pass_hash"]) if target else ""
+        uid_val = target["id"] if target else None
+    else:
+        uid_val = user_id
     row = _db1("""INSERT INTO email_codes(email,purpose,challenge,digest,username,credential,user_id,issued,attempts)
         VALUES(?,?,?,?,?,?,?,?,0) ON CONFLICT(email,purpose) DO UPDATE SET
         challenge=excluded.challenge,digest=excluded.digest,username=excluded.username,
         credential=excluded.credential,user_id=excluded.user_id,issued=excluded.issued,attempts=0
         WHERE email_codes.issued<=? AND (CAST(? AS text) IS NULL OR email_codes.challenge=?)
         RETURNING issued""", (email,purpose,_th(challenge),_mail_digest(challenge,code),username,
-                              password_hash,target["id"] if target else None,now,now-60,previous,previous))
+                              password_hash,uid_val,now,now-60,previous,previous))
     if not row:
         return h.json_out({"message":"Новый код можно запросить через минуту после предыдущего."}, 429)
     if purpose == "reset":
@@ -1761,7 +1778,10 @@ def _issue_mail(h, purpose, email, username="", password_hash="", previous=None)
     elif not _send_code(email,code,purpose):
         _run("DELETE FROM email_codes WHERE challenge=?", (_th(challenge),), False)
         return h.json_out({"message":"Не удалось отправить письмо. Проверьте адрес и попробуйте позже."}, 503)
-    return h.json_out({"success":True,"challenge":challenge,"resendAfter":60,"expiresIn":MAIL_TTL})
+    out = {"success":True,"challenge":challenge,"resendAfter":60,"expiresIn":MAIL_TTL}
+    if extra:
+        out.update(extra)
+    return h.json_out(out)
 
 
 @route("POST", "/api/auth/resend-code")
@@ -1770,7 +1790,8 @@ def resend_code(h, body, user):
     row = _db1("SELECT * FROM email_codes WHERE challenge=? AND issued>?", (previous,time.time()-MAIL_TTL))
     if not row:
         return h.json_out({"message":"Срок запроса истёк. Начните заново."}, 400)
-    return _issue_mail(h,row["purpose"],row["email"],row["username"],row["credential"],previous)
+    extra = {"email": _mask_email(row["email"])} if row["purpose"] == "login" else None
+    return _issue_mail(h,row["purpose"],row["email"],row["username"],row["credential"],previous,user_id=row["user_id"],extra=extra)
 
 
 @route("POST", "/api/auth/verify-code")
@@ -1781,7 +1802,7 @@ def verify_code(h, body, user):
     password = str(body.get("password") or "")
     if limited("mail-check:"+h.client_ip(), 40, 900):
         return h.json_out({"message":"Слишком много попыток. Попробуйте позже."}, 429)
-    if purpose not in ("register","reset") or not re.fullmatch(r"[0-9]{6}",code):
+    if purpose not in ("register","login","reset") or not re.fullmatch(r"[0-9]{6}",code):
         return h.json_out({"message":"Введите 6 цифр из письма."}, 400)
     if purpose == "reset" and not MIN_PW <= len(password) <= MAX_PW:
         return h.json_out({"message":f"Пароль должен содержать от {MIN_PW} до {MAX_PW} символов."}, 400)
@@ -1797,6 +1818,15 @@ def verify_code(h, body, user):
             cur.execute("UPDATE email_codes SET attempts=attempts+1 WHERE challenge=%s", (row["challenge"],))
             return None
         cur.execute("DELETE FROM email_codes WHERE challenge=%s", (row["challenge"],))
+        if purpose == "login":
+            cur.execute("SELECT id,pass_hash FROM users WHERE id=%s AND lower(email)=%s AND banned=0 FOR UPDATE",
+                        (row["user_id"],row["email"]))
+            account = cur.fetchone()
+            if not account:
+                return None
+            uid = account["id"]
+            cur.execute("INSERT INTO tokens(token,user_id,created_at) VALUES(%s,%s,%s)", (_th(token),uid,now_iso()))
+            return uid
         if purpose == "reset":
             cur.execute("SELECT id,pass_hash FROM users WHERE id=%s AND lower(email)=%s AND banned=0 FOR UPDATE",
                         (row["user_id"],row["email"]))
@@ -1880,9 +1910,10 @@ def auth_login(h, body, user):
         return h.json_out({"message": "Аккаунт заблокирован"}, 403)
     if not u["pass_hash"].startswith("i"):
         _db("UPDATE users SET pass_hash=? WHERE id=?", (hash_password(password), u["id"]))
-    token = secrets.token_hex(32)
-    _db("INSERT INTO tokens(token,user_id,created_at) VALUES(?,?,?)", (_th(token), u["id"], now_iso()))
-    return h.json_out({"success": True, "token": token, "user": user_json(u), "data": {"token": token, "user": user_json(u)}})
+    email = str(u["email"] or "").strip().lower()
+    if not _valid_mail(email):
+        return h.json_out({"message": "К аккаунту не привязана корректная почта"}, 400)
+    return _issue_mail(h, "login", email, u["username"], "", user_id=u["id"], extra={"email": _mask_email(email)})
 
 
 @route("GET", "/api/auth/me")
@@ -1913,12 +1944,24 @@ def loader_token(h, body, user):
     return h.json_out({"success": True, "token": token, "expires_in": LOADER_TTL})
 
 
+@route("POST", "/api/auth/password/send-code")
+def auth_password_send_code(h, body, user):
+    if not require(user):
+        return h.json_out({"message": "Не авторизован"}, 401)
+    email = str(user.get("email") or "").strip().lower()
+    if not _valid_mail(email):
+        return h.json_out({"message": "К аккаунту не привязана корректная почта"}, 400)
+    return _issue_mail(h, "cab_reset", email, user["username"], _th(user["pass_hash"]), user_id=user["id"], extra={"email": _mask_email(email)})
+
+
 @route("PUT", "/api/auth/password")
 def auth_password(h, body, user):
     if not require(user):
         return h.json_out({"message": "Не авторизован"}, 401)
     cur_pw = str(body.get("currentPassword") or "")
     new_pw = str(body.get("newPassword") or "")
+    challenge = str(body.get("challenge") or "")
+    code = str(body.get("code") or "").strip()
     if throttled("pw:%s" % user["id"], 5, 900):
         return h.json_out({"message": "Слишком много попыток. Подождите 15 минут"}, 429)
     if len(cur_pw) > MAX_PW or not check_password(cur_pw, user["pass_hash"]):
@@ -1926,9 +1969,30 @@ def auth_password(h, body, user):
         return h.json_out({"message": "Текущий пароль неверен"}, 400)
     if len(new_pw) < MIN_PW or len(new_pw) > MAX_PW:
         return h.json_out({"message": "Новый пароль: от %d до %d символов" % (MIN_PW, MAX_PW)}, 400)
-    _db("UPDATE users SET pass_hash=? WHERE id=?", (hash_password(new_pw), user["id"]))
-    _db("DELETE FROM tokens WHERE user_id=? AND token<>?", (user["id"], user["_token"]))
-    revoke_remember(user["id"])
+    if not challenge or not re.fullmatch(r"[0-9]{6}", code):
+        return h.json_out({"message": "Запросите и введите 6-значный код из письма"}, 400)
+
+    def consume_pw(cur):
+        cur.execute("""SELECT * FROM email_codes WHERE challenge=%s AND purpose='cab_reset'
+                     AND user_id=%s AND issued>%s AND attempts<5 FOR UPDATE""",
+                    (_th(challenge), user["id"], time.time() - MAIL_TTL))
+        row = cur.fetchone()
+        if not row:
+            return False
+        if not hmac.compare_digest(row["digest"], _mail_digest(challenge, code)):
+            cur.execute("UPDATE email_codes SET attempts=attempts+1 WHERE challenge=%s", (row["challenge"],))
+            return False
+        if row["credential"] != _th(user["pass_hash"]):
+            return False
+        cur.execute("DELETE FROM email_codes WHERE challenge=%s", (row["challenge"],))
+        cur.execute("UPDATE users SET pass_hash=%s WHERE id=%s", (hash_password(new_pw), user["id"]))
+        cur.execute("DELETE FROM tokens WHERE user_id=%s AND token<>%s", (user["id"], user["_token"]))
+        cur.execute("DELETE FROM launcher_remember WHERE user_id=%s", (user["id"],))
+        return True
+
+    if not _tx(consume_pw):
+        note_fail("pw:%s" % user["id"])
+        return h.json_out({"message": "Код неверный или истёк. Запросите новый код."}, 400)
     return h.json_out({"success": True})
 
 

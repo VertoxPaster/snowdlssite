@@ -172,8 +172,20 @@ function loginScreen() {
     if (tsKey() && !tsToken) return toast('Подтвердите, что вы не робот', true);
     const r = await act(() => api('/api/auth/login', 'POST', { email: f.i.value.trim(), password: f.p.value, turnstileToken: tsToken }), null, $('#go'));
     resetTs();
+    if (r?.challenge) { fails = 0; return mailCodeScreen(r); }
     if (r?.token) { fails = 0; tok = r.token; ss.set(TK, tok); ss.set(T0, Date.now()); boot(); }
     else { f.p.value = ''; if (++fails >= 5) { fails = 0; lockUntil = Date.now() + 30000; toast('5 неудачных попыток — пауза 30 секунд', true); } }
+  };
+}
+function mailCodeScreen(step) {
+  view(`<div class="center"><form class="box" id="f"><h1>Подтверждение входа</h1><p class="mut">Отправили 6-значный код на ${esc(step.email || 'вашу почту')}.</p><input name="c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required autofocus><button id="go">Подтвердить</button><button type="button" class="g" id="back">Назад</button></form></div>`);
+  $('#back').onclick = () => loginScreen();
+  $('#f').onsubmit = async e => {
+    e.preventDefault();
+    const c = e.target.c.value.trim(); if (!/^[0-9]{6}$/.test(c)) return toast('Введите 6 цифр из письма', true);
+    const r = await act(() => api('/api/auth/verify-code', 'POST', { challenge: step.challenge, code: c, purpose: 'login' }), null, $('#go'));
+    if (r?.token) { tok = r.token; ss.set(TK, tok); ss.set(T0, Date.now()); boot(); }
+    else e.target.c.select();
   };
 }
 function codeScreen() {

@@ -182,15 +182,21 @@ function renderProfile() {
   document.getElementById('clientLockedBox').hidden = hasSub;
 }
 
-/* аватар по умолчанию: static/ava.png, если свой не загружен (или не открылся) */
+/* аватар по умолчанию: первая буква ника на чёрном фоне */
 function renderAvatar(el, u) {
   if (!el || !u) return;
-  const initial = () => { el.textContent = (u.username || '?').charAt(0).toUpperCase(); };
-  const custom = /^\/uploads\/local\/[\w.-]+$/.test(String(u.avatar));
+  const letter = (String(u.username || '?').trim().charAt(0) || '?').toUpperCase();
+  const initial = () => {
+    el.textContent = letter;
+    el.classList.add('avatar-initial');
+  };
+  const custom = u.avatar && /^\/uploads\/local\/[\w.-]+$/.test(String(u.avatar));
+  if (!custom) return initial();
+  el.classList.remove('avatar-initial');
   const img = document.createElement('img');
   img.alt = '';
-  img.addEventListener('error', initial, {once:true});
-  img.src = custom ? u.avatar : '/static/ava.png';
+  img.addEventListener('error', initial, { once: true });
+  img.src = u.avatar;
   el.textContent = '';
   el.append(img);
 }
@@ -538,25 +544,77 @@ async function removeAvatar() {
   }
 }
 
+let cabPassChallenge = null, cabPassUntil = 0, cabPassTimer = null;
+
+async function sendCabPassCode() {
+  const sendBtn = document.getElementById('setPassSendBtn');
+  if (!sendBtn || sendBtn.disabled || Date.now() < cabPassUntil) return;
+  sendBtn.disabled = true;
+  try {
+    const r = await api('/api/auth/password/send-code', { method: 'POST', timeout: 15000 });
+    cabPassChallenge = r.challenge;
+    cabPassUntil = Date.now() + (r.resendAfter || 60) * 1000;
+    const wrap = document.getElementById('setPassCodeWrap');
+    const hint = document.getElementById('setPassHint');
+    if (wrap) { wrap.hidden = false; wrap.style.display = 'flex'; }
+    if (hint) hint.textContent = 'Отправили код на ' + (r.email || 'вашу почту') + '. Код действует 10 минут.';
+    const codeInput = document.getElementById('setPassCode');
+    if (codeInput) codeInput.focus();
+    clearInterval(cabPassTimer);
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((cabPassUntil - Date.now()) / 1000));
+      sendBtn.disabled = left > 0;
+      const sp = sendBtn.querySelector('span');
+      if (sp) sp.textContent = left ? 'Повторная отправка через ' + left + ' с' : 'Отправить код ещё раз';
+      if (!left) clearInterval(cabPassTimer);
+    };
+    cabPassTimer = setInterval(tick, 1000);
+    tick();
+    showToast('Код отправлен на почту', 'success');
+  } catch (err) {
+    sendBtn.disabled = false;
+    if (err.status === 401) return handleExpired();
+    showToast(err.message, 'error');
+  }
+}
+
 async function changePassword(e) {
   e.preventDefault();
   const btn = document.getElementById('changePassBtn');
   const curInput = document.getElementById('setCurPass');
   const newInput = document.getElementById('setNewPass');
+  const codeInput = document.getElementById('setPassCode');
   const cur = curInput.value;
   const nw = newInput.value;
+  const code = codeInput ? codeInput.value.trim() : '';
 
   if (!cur || !nw || (btn && btn.classList.contains('loading'))) return;
   if (nw.length < 8) {
     showToast(tt('authShort'), 'error');
     return;
   }
+  if (!cabPassChallenge || !/^[0-9]{6}$/.test(code)) {
+    showToast('Сначала запросите и введите 6-значный код из письма', 'error');
+    return;
+  }
 
   if (btn) btn.classList.add('loading');
   try {
-    await api('/api/auth/password', { method: 'PUT', body: { currentPassword: cur, newPassword: nw } });
+    await api('/api/auth/password', { method: 'PUT', body: { currentPassword: cur, newPassword: nw, challenge: cabPassChallenge, code } });
     curInput.value = '';
     newInput.value = '';
+    if (codeInput) codeInput.value = '';
+    cabPassChallenge = null;
+    cabPassUntil = 0;
+    clearInterval(cabPassTimer);
+    const wrap = document.getElementById('setPassCodeWrap');
+    if (wrap) { wrap.hidden = true; wrap.style.display = ''; }
+    const sendBtn = document.getElementById('setPassSendBtn');
+    if (sendBtn) {
+      sendBtn.disabled = false;
+      const sp = sendBtn.querySelector('span');
+      if (sp) sp.textContent = 'Получить код на почту';
+    }
     showToast(tt('cabPassChanged'), 'success');
   } catch (err) {
     if (err.status === 401) return handleExpired();

@@ -715,19 +715,25 @@ function handleExpired() {
 }
 
 /* ── Кнопка в шапке ── */
-/* аватар по умолчанию: static/ava.png, если свой не загружен (или не открылся) */
-const DEFAULT_AVATAR = '/static/ava.png';
+/* аватар по умолчанию: первая буква ника на чёрном фоне */
 function fillAvatar(el, avatar, uname) {
   if (!el) return;
+  const letter = (String(uname || '?').trim().charAt(0) || '?').toUpperCase();
   const custom = avatar && /^\/uploads\/local\/[\w.-]+$/.test(String(avatar));
+  if (!custom) {
+    el.textContent = letter;
+    el.classList.add('avatar-initial');
+    return;
+  }
+  el.classList.remove('avatar-initial');
   const img = document.createElement('img');
   img.alt = '';
-  let fell = false;
   img.addEventListener('error', () => {
-    if (custom && !fell) { fell = true; img.src = DEFAULT_AVATAR; }
-    else { img.remove(); el.textContent = uname.charAt(0); }
-  });
-  img.src = custom ? avatar : DEFAULT_AVATAR;
+    img.remove();
+    el.textContent = letter;
+    el.classList.add('avatar-initial');
+  }, { once: true });
+  img.src = avatar;
   el.textContent = '';
   el.append(img);
 }
@@ -1036,8 +1042,9 @@ function updateAuthTexts() {
   if (reg || forgot) setT('authSubmitLabel', 'Получить код');
   if (code) {
     if (reg) setT('authZTitle', 'Подтвердите почту');
-    setT('authSubmitLabel', reg ? 'Подтвердить регистрацию' : 'Сменить пароль');
-    setT('mailHint', (reg ? 'Отправили код на ' : 'Если аккаунт существует, код придёт на ') + mailStep.email + '. Код действует 10 минут.');
+    else if (!forgot) setT('authZTitle', 'Подтвердите вход');
+    setT('authSubmitLabel', reg ? 'Подтвердить регистрацию' : forgot ? 'Сменить пароль' : 'Войти');
+    setT('mailHint', (forgot ? 'Если аккаунт существует, код придёт на ' : 'Отправили код на ') + mailStep.email + '. Код действует 10 минут.');
   }
   updateSubmitState();
 }
@@ -1111,11 +1118,11 @@ async function submitAuth(e) {
   try {
     const path = mailStep ? 'verify-code' : forgot ? 'forgot-password' : reg ? 'register' : 'login';
     const payload = mailStep
-      ? {challenge:mailStep.challenge, code, purpose:reg?'register':'reset', ...(forgot ? {password:pass} : {})}
+      ? {challenge:mailStep.challenge, code, purpose:reg?'register':forgot?'reset':'login', ...(forgot ? {password:pass} : {})}
       : {email:ident,turnstileToken:tsToken,...(forgot ? {} : {password:pass}),...(reg ? {username:uname,acceptTerms:true} : {})};
     const r = await api('/api/auth/'+path,{method:'POST',body:payload,token:null,timeout:20000});
     if (version !== authVersion) return;
-    if (r.challenge) return beginMail(r,ident);
+    if (r.challenge) return beginMail(r, r.email || ident);
     if (forgot) {
       document.getElementById('authPassword').value = '';
       document.getElementById('authPassword2').value = '';

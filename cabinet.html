@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<link rel="stylesheet" href="/static/winter.css?v=15">
+<link rel="stylesheet" href="/static/winter.css?v=16">
 <script defer src="/static/aurora.js?v=5"></script>
 <link rel="stylesheet" href="/static/actions.css?v=1">
 <link rel="stylesheet" href="/static/workspace.css?v=3">
@@ -263,6 +263,16 @@
                   <input type="password" id="setNewPass" autocomplete="new-password" minlength="6" placeholder=" " required />
                   <span data-i18n="cabNewPass">Новый пароль (мин. 8 символов)</span>
                 </label>
+                <div id="setPassCodeWrap" hidden style="flex-direction:column;gap:8px">
+                  <small id="setPassHint" style="color:#a6a6a6;font-size:12.5px"></small>
+                  <label class="field">
+                    <input type="text" id="setPassCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder=" " />
+                    <span>Код из письма (6 цифр)</span>
+                  </label>
+                </div>
+                <button class="btn btn-outline" id="setPassSendBtn" type="button" onclick="sendCabPassCode()">
+                  <span>Получить код на почту</span>
+                </button>
                 <button class="btn btn-outline" id="changePassBtn" type="submit">
                   <span class="spinner"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#loading"/></svg></span>
                   <span data-i18n="cabUpdatePass">Обновить пароль</span>
