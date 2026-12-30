@@ -1,0 +1,58 @@
+@layer winter {
+  body {isolation:isolate}
+  #aurora {position:fixed!important;inset:0!important;width:100%!important;height:100%!important;pointer-events:none!important;z-index:-1!important;display:block!important}
+  #aurora.still {background:linear-gradient(154deg,#000 38%,#181922 52%,#000 65%)}
+  .doc-page,.doc-wrap,.legal-page,body.snow-product #snow-detail,body.landing #versions {background:transparent!important}
+  .smoke-canvas,body:has(#app)>.bg {display:none!important}
+  #modalAuth.auth-page {background:#0009!important}
+  #navbar,.account-head {
+    background:rgba(6,7,13,.52)!important;
+    -webkit-backdrop-filter:blur(22px) saturate(135%)!important;
+    backdrop-filter:blur(22px) saturate(135%)!important;
+    border-bottom:1px solid #ffffff14!important;
+    box-shadow:none!important;
+  }
+  .account-head {position:sticky!important;top:0!important;z-index:90!important}
+  body.landing:not(.snow-product) #summit {
+    background:none!important;
+    isolation:isolate;
+  }
+  body.landing:not(.snow-product) #summit::before {
+    content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:-1!important;pointer-events:none;opacity:.93!important;
+    background:linear-gradient(0deg,#000 0%,transparent 23%),
+      linear-gradient(90deg,#030615c9 0%,#080b1b94 32%,transparent 64%),
+      url(wintervale.webp) center/cover no-repeat!important;
+  }
+  body.landing:not(.snow-product) #summit {
+    padding-top:86px!important;
+    padding-bottom:60px!important;
+    min-height:clamp(580px,88svh,960px)!important;
+    margin-top:-64px!important;
+  }
+  #summit .blade-art {mask:none!important;mix-blend-mode:normal!important;width:min(100%,60svh,540px)!important;left:0!important;justify-self:end;filter:drop-shadow(0 16px 18px #08071866)}
+  #summit p,#summit .hero-links a:last-child {color:#ebecf6!important;text-shadow:0 2px 6px #030816!important}
+  #summit h1 span {background:linear-gradient(110deg,#fff,#d0d5f8)!important;background-clip:text!important}
+  .network-strip {margin:0 auto 34px!important}
+  #dashboard #access.dash-banner {background-size:cover,min(42%,186px) auto,auto!important}
+  .realm {width:100%!important;max-width:none!important;margin:0!important;position:relative;display:flex;align-items:center;min-height:clamp(490px,48vw,880px);padding:75px max(7vw,50% - 600px)!important;isolation:isolate;overflow:hidden}
+  .realm>img {position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;mask-image:linear-gradient(transparent,#000 19%,#000 79%,transparent)}
+  .vault {justify-content:flex-end}
+  .realm>div {width:min(39%,450px);color:white;text-shadow:0 2px 22px #000b}
+  .realm h2 {margin:0!important;font:560 clamp(36px,3.8vw,64px)/1.07 Inter,sans-serif!important;letter-spacing:-.055em!important}
+  .realm p {margin:20px 0 28px!important;font:420 clamp(16px,1.3vw,19px)/1.5 Inter,sans-serif!important;color:#e3e5ee!important}
+  .realm .snow-action {display:inline-flex!important;justify-content:center;align-items:center;min-height:46px;padding:0 24px!important;text-decoration:none;font:560 15px Inter!important}
+  .snow-card>img {filter:none!important}
+  @media(max-width:700px){
+    body.landing:not(.snow-product) #summit::before {
+      background:linear-gradient(0deg,#000,#020617b8 31%,transparent 61%),url(wintervale.webp) 53% center/cover no-repeat!important;
+    }
+    #summit .blade-art {width:min(77vw,38svh,340px)!important;justify-self:center}
+    body.landing:not(.snow-product) #summit {padding:94px 18px 48px!important;gap:14px!important;background-position:center,center,53% center!important}
+    .realm {align-items:flex-end;justify-content:flex-start;min-height:620px;padding:300px 24px 56px!important}
+    .realm>div {width:100%}
+    .realm>img {height:420px;mask-image:linear-gradient(transparent,#000 15%,#000 50%,transparent)}
+    .vault>img {object-position:19% center}
+    .forge>img {object-position:83% center}
+    .realm p {margin:14px 0 20px!important}
+  }
+}

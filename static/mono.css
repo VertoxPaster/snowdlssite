@@ -113,7 +113,7 @@ body.snow-product main>:not(#snow-detail){display:none!important}
 #dashboard .dash-support a:hover{color:white!important;background:#171717!important}
 #dashboard h1{font-size:32px!important;font-weight:550!important}
 #dashboard .dash-crumb{margin:8px 0 32px!important}
-#dashboard #access.dash-banner{min-height:248px!important;padding:32px!important;gap:12px!important;border:var(--line)!important;border-radius:16px!important;background:linear-gradient(90deg,#0b0b0b 0%,#080808 37%,transparent 72%),url(ronin.webp) 94% 50% / 263px auto no-repeat,#000!important}
+#dashboard #access.dash-banner{min-height:248px!important;padding:32px!important;gap:12px!important;border:var(--line)!important;border-radius:16px!important;background:linear-gradient(90deg,#0b0b0b 0%,#080808 37%,transparent 72%),url(frostblade.webp) 94% 50% / 263px auto no-repeat,#000!important}
 #dashboard #access h2{font:520 clamp(27px,2.4vw,36px)/1.15 Inter!important;letter-spacing:-.05em!important}
 #dashboard #access h2 span{color:#999!important}
 #dashboard .platform{color:#aaa!important;font-size:14px!important;margin:-6px 0 12px!important}
@@ -170,7 +170,7 @@ body.snow-product main>:not(#snow-detail){display:none!important}
  #snow-detail{padding-top:40px!important}
  #dashboard .dash-stats>div{min-height:0!important;padding:16px!important}
  #dashboard .dash-stats strong{font-size:21px!important}
- #dashboard #access.dash-banner{background:linear-gradient(90deg,#0a0a0a 10%,#080808e8 40%,#0001),url(ronin.webp) calc(100% + 27px) center / 210px auto no-repeat,#000!important}
+ #dashboard #access.dash-banner{background:linear-gradient(90deg,#0a0a0a 10%,#080808e8 40%,#0001),url(frostblade.webp) calc(100% + 27px) center / 210px auto no-repeat,#000!important}
  #dashboard #access h2{font-size:23px!important}
  #dashboard #access h2 span{display:block!important}
  #dashboard .dash-bottom>div,#dashboard .cab-card,#dashboard #creatorForm{padding:16px!important}
@@ -181,7 +181,7 @@ body.snow-product main>:not(#snow-detail){display:none!important}
 @layer mono {
   body.landing:not(.snow-product) {background:radial-gradient(ellipse at 80% 6%,#101010,transparent 27%),#000!important}
   #aurora {position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-  .snow-product #aurora {display:none!important}
+
   .landing main,.landing .footer-ref {position:relative!important;z-index:1!important}
   .landing main {background:none!important}
   .network-strip {

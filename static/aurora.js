@@ -1,9 +1,9 @@
 // A single full-screen triangle. The film grain stays still as the folds move through it.
 (() => {
   const canvas = document.getElementById('aurora');
-  if (!canvas || document.body.classList.contains('snow-product')) return;
+  if (!canvas) return;
   const gl = canvas.getContext('webgl', { alpha:false, depth:false, antialias:false, powerPreference:'low-power' });
-  if (!gl) return;
+  if (!gl) {canvas.classList.add('still');return;}
   const program = gl.createProgram();
   function attach(type, source) {
     const shader = gl.createShader(type);
@@ -49,12 +49,12 @@
       float grain=hash(px);
       float light=ribbon*(.19+2.55*grain*grain*grain)*(.37+.63*smoothstep(.22,.96,x));
       light+=.025*exp(-abs(h)*4.)+.009*grain;
-      light+=.55*dust(px,104.,5.)+.27*dust(px,64.,2.6);
+      ${document.body.classList.contains('account') ? '' : 'light+=.55*dust(px,104.,5.)+.27*dust(px,64.,2.6);'}
       gl_FragColor=vec4(vec3(light),1.);
     }
   `);
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) {canvas.remove();return;}
+  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) {canvas.classList.add('still');return;}
   gl.useProgram(program);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
@@ -72,7 +72,7 @@
     last=now;
     gl.uniform1f(time,elapsed);
     gl.drawArrays(gl.TRIANGLES,0,3);
-    if (!document.hidden && !reduce.matches && !document.body.classList.contains('auth-open')) {
+    if (!document.hidden && !reduce.matches) {
       timer=setTimeout(paint,55);
     }
   }
