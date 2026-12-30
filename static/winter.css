@@ -1,8 +1,8 @@
 @layer winter {
   body {isolation:isolate}
-  #aurora {position:fixed!important;inset:0!important;width:100%!important;height:100%!important;pointer-events:none!important;z-index:-1!important;display:block!important;filter:blur(16px)!important;transform:scale(1.06)!important;transform-origin:center!important}
-  body.auth-open #aurora {filter:blur(16px) brightness(.72)!important}
-  #aurora.still {background:radial-gradient(ellipse at 63% 90%,#34363a 0%,#141517 25%,#000 65%)}
+  #aurora {position:fixed!important;inset:0!important;width:100%!important;height:100%!important;pointer-events:none!important;z-index:-1!important;display:block!important;filter:blur(34px) brightness(.72)!important;transform:scale(1.12)!important;transform-origin:center!important}
+  body.auth-open #aurora {filter:blur(34px) brightness(.52)!important}
+  #aurora.still {background:radial-gradient(ellipse at 63% 90%,#1f2023 0%,#0d0e10 25%,#000 65%)}
   .doc-page,.doc-wrap,.legal-page,body.snow-product #snow-detail,body.landing #versions {background:transparent!important}
   .smoke-canvas,body:has(#app)>.bg {display:none!important}
   #modalAuth.auth-page {background:transparent!important}
@@ -25,10 +25,32 @@
   #modalAuth .ap-field input {min-height:48px!important}
   #modalAuth .ap-form {gap:14px!important}
   #modalAuth #apSwitch {border:1px solid #353535!important}
-  #modalAuth .auth-mark {border-radius:16px!important}
+  #modalAuth .auth-mark {width:46px!important;height:46px!important;padding:16px!important;border-radius:22px!important;margin:0 auto 22px!important}
   #modalAuth .ap-divider {display:none!important}
   #modalAuth #authSubmit {margin-top:4px!important}
-  #modalAuth .ap-ts {border-radius:16px!important}
+  #modalAuth .ap-ts {
+    position:relative!important;
+    height:65px!important;
+    min-height:65px!important;
+    padding:0!important;
+    border:1px solid #353535!important;
+    border-radius:16px!important;
+    background:#232323!important;
+    overflow:hidden!important;
+    isolation:isolate!important;
+    -webkit-mask-image:-webkit-radial-gradient(white,black)!important;
+    box-sizing:border-box!important;
+  }
+  #modalAuth .ap-ts > div {width:100%!important;height:100%!important}
+  #modalAuth .ap-ts iframe {
+    display:block!important;
+    border:0!important;
+    border-radius:0!important;
+    width:calc(100% + 4px)!important;
+    height:65px!important;
+    max-width:none!important;
+    margin:-1px 0 0 -2px!important;
+  }
   @media(max-width:700px) {
     body.auth-open #modalAuth.auth-page {inset:56px 0 0!important;padding:20px 12px!important}
     body.auth-open #modalAuth .ap-wrap {padding:24px 12px!important}

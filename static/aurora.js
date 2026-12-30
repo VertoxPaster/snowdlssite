@@ -61,17 +61,17 @@
       float stripe=exp(-pow((r.x+.34-.18*r.y)/.075,2.))*smoothstep(-.2,.65,r.y);
       float strip2=exp(-pow((r.y-.45+.19*r.x)/.055,2.))*smoothstep(.2,.8,r.x);
       float thin=exp(-pow((r.y+.28+.28*r.x)/.035,2.))*smoothstep(.15,.7,r.z);
-      return vec3(.28,.29,.31)*(.35*broad+.45*fill)
-         +vec3(.78,.80,.84)*(1.05*key+.68*stripe+.45*strip2+.16*thin)
-         +vec3(.95,.96,.98)*.82*pow(fill,4.)
-         +vec3(.74,.76,.80)*.52*pow(max(0.,dot(r,normalize(vec3(.65,.23,.72)))),4.)
-         +vec3(.44,.46,.50)*.34*pow(max(0.,dot(r,normalize(vec3(-.25,-.54,.8)))),7.);
+      return vec3(.14,.145,.155)*(.35*broad+.45*fill)
+         +vec3(.38,.39,.41)*(1.0*key+.64*stripe+.42*strip2+.15*thin)
+         +vec3(.52,.53,.55)*.62*pow(fill,4.)
+         +vec3(.36,.37,.39)*.42*pow(max(0.,dot(r,normalize(vec3(.65,.23,.72)))),4.)
+         +vec3(.22,.23,.25)*.28*pow(max(0.,dot(r,normalize(vec3(-.25,-.54,.8)))),7.);
     }
     vec4 glass(vec2 p,float layer,vec3 behind){
       vec2 q=shellUV(p,layer);
       float cov=coverage(q);
-      if(cov<-.015)return vec4(0.);
-      float e=.0045;
+      if(cov<-.02)return vec4(0.);
+      float e=.008;
       float z=surface(p,layer);
       vec3 n=normalize(vec3(
         (surface(p-vec2(e,0),layer)-surface(p+vec2(e,0),layer))/(2.*e),
@@ -81,24 +81,24 @@
       vec3 refr=refract(-v,n,1./1.48);
       float facing=clamp(dot(n,v),0.,1.);
       float fres=.045+.955*pow(1.-facing,4.);
-      float rim=exp(-abs(cov)*22.);
+      float rim=exp(-abs(cov)*18.);
       float body=pow(clamp(.5+.5*refr.x+.25*refr.y,0.,1.),2.);
-      float shade=.05+.15*body;
-      // Light passing through a neutral gray frosted sheet.
-      vec3 transmitted=vec3(.09,.095,.105)*shade*5.8;
-      transmitted+=behind*vec3(.42,.44,.48)*.18;
+      float shade=.04+.12*body;
+      // Light passing through a dark charcoal frosted sheet.
+      vec3 transmitted=vec3(.045,.047,.052)*shade*4.5;
+      transmitted+=behind*vec3(.24,.25,.27)*.14;
       vec3 reflected=studio(refl);
-      vec3 color=transmitted*(1.-fres)*(.5+.5*facing)+reflected*(.48+.82*fres);
-      color+=vec3(.42,.44,.48)*rim*.48;
-      color+=vec3(.64,.66,.70)*rim*pow(max(0.,n.y),2.)*.42;
+      vec3 color=transmitted*(1.-fres)*(.5+.5*facing)+reflected*(.42+.68*fres);
+      color+=vec3(.22,.23,.25)*rim*.38;
+      color+=vec3(.34,.35,.38)*rim*pow(max(0.,n.y),2.)*.32;
       color*=smoothstep(-.18,.08,p.y);
-      return vec4(color, smoothstep(-.012,.015,cov));
+      return vec4(color, smoothstep(-.018,.025,cov));
     }
     void main(){
       vec2 uv=gl_FragCoord.xy/size;
       float aspect=size.x/size.y;
       vec2 p=vec2((uv.x-.5)*1.82*max(.78,aspect/1.43),uv.y*mix(1.52,.94,smoothstep(.45,1.1,aspect)));
-      vec3 col=vec3(.003,.003,.004);
+      vec3 col=vec3(.002,.002,.002);
       vec4 rear=glass(p,0.,col);
       col=mix(col,rear.rgb,rear.a);
       vec4 front=glass(p,1.,col);
@@ -106,7 +106,7 @@
       // Fade to black at the screen edges, keeping the site text readable.
       col*=smoothstep(0.,.045,uv.x)*smoothstep(0.,.045,1.-uv.x);
       col*=smoothstep(0.,.09,uv.y);
-      col=1.-exp(-col*1.72);
+      col=1.-exp(-col*1.08);
       gl_FragColor=vec4(col,1.);
     }
   `);
