@@ -1,0 +1,5 @@
+﻿#modalAuth #authForm > [hidden] {display:none!important}
+#modalAuth #authForm .mail-link {align-self:center;border:none;background:none;color:#ff7685;font:500 14px/1.5 Inter,Arial,sans-serif;cursor:pointer;padding:4px 8px}
+#modalAuth #authForm .mail-link:disabled {color:#b4b4be;cursor:default}
+#modalAuth #mailHint {color:#c6c6d1;font-size:14px;line-height:1.55;overflow-wrap:anywhere;text-align:center;margin:0 0 6px}
+#modalAuth #mailCode {font-size:23px!important;letter-spacing:.35em;text-align:center;font-variant-numeric:tabular-nums}
