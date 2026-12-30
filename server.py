@@ -2,6 +2,7 @@ import base64
 import calendar
 import hashlib
 import hmac
+import http.client
 import http.server
 import ipaddress
 import logging
@@ -1691,6 +1692,149 @@ def verify_turnstile(token: str, ip: str | None = None) -> bool:
         return False
 
 
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+MAIL_FROM = "SnowClient <noreply@snowdlc.xyz>"
+MAIL_TTL = 600
+
+
+def _send_code(email, code, purpose):
+    title = "Подтверждение регистрации" if purpose == "register" else "Восстановление пароля"
+    note = "Код действует 10 минут. Никому его не сообщайте. Если вы не запрашивали код, просто проигнорируйте письмо."
+    payload = {
+        "from": MAIL_FROM, "to": [email], "subject": title + " · SnowClient",
+        "text": f"{title}\n\nВаш код: {code}\n\n{note}",
+        "html": f"""<div lang="ru" style="background:#0d0e11;padding:32px 12px;font:16px/1.55 Arial,sans-serif;color:#f8f8fb">
+        <div style="max-width:440px;margin:auto;background:#16171b;border:1px solid #292a30;border-radius:20px;padding:28px">
+        <b style="font-size:21px"><span style="color:#ff4055">❄</span> SnowClient</b>
+        <h1 style="font-size:23px;margin:24px 0 8px">{title}</h1>
+        Введите этот код на сайте snowdlc.xyz
+        <p style="font:bold 32px monospace;letter-spacing:5px;text-align:center;padding:18px 0;background:#301a22;border-radius:12px;color:#ff6677">{code}</p>
+        <p style="color:#c1c2cb;font-size:14px">{note}</p></div></div>"""
+    }
+    req = urllib.request.Request("https://api.resend.com/emails", data=json.dumps(payload).encode(),
+        headers={"Authorization": "Bearer " + RESEND_API_KEY, "Content-Type": "application/json",
+                 "User-Agent": "SnowClient/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=8) as response:
+            if json.load(response).get("id"):
+                return True
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        logging.warning("Mail delivery failed (%s)", getattr(exc, "code", type(exc).__name__))
+    return False
+
+
+def _valid_mail(email):
+    return len(email) <= 254 and re.fullmatch(
+        r"[a-z0-9._%+'-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+", email, re.ASCII)
+
+
+def _mail_digest(challenge, code):
+    return hmac.new(challenge.encode(), code.encode(), hashlib.sha256).hexdigest()
+
+
+def _issue_mail(h, purpose, email, username="", password_hash="", previous=None):
+    if not RESEND_API_KEY:
+        return h.json_out({"message":"Отправка писем временно недоступна. Попробуйте позже."}, 503)
+    if (limited("mail-ip:"+h.client_ip(), 15, 3600) or
+            limited("mail-hour:"+_th(email), 6, 3600)):
+        return h.json_out({"message":"Слишком много запросов. Попробуйте позже."}, 429)
+    challenge = secrets.token_urlsafe(32)
+    code = f"{secrets.randbelow(1000000):06d}"
+    now = time.time()
+    target = None
+    if purpose == "reset":
+        target = _db1("SELECT id,pass_hash FROM users WHERE lower(email)=? AND banned=0", (email,))
+        password_hash = _th(target["pass_hash"]) if target else ""
+    row = _db1("""INSERT INTO email_codes(email,purpose,challenge,digest,username,credential,user_id,issued,attempts)
+        VALUES(?,?,?,?,?,?,?,?,0) ON CONFLICT(email,purpose) DO UPDATE SET
+        challenge=excluded.challenge,digest=excluded.digest,username=excluded.username,
+        credential=excluded.credential,user_id=excluded.user_id,issued=excluded.issued,attempts=0
+        WHERE email_codes.issued<=? AND (CAST(? AS text) IS NULL OR email_codes.challenge=?)
+        RETURNING issued""", (email,purpose,_th(challenge),_mail_digest(challenge,code),username,
+                              password_hash,target["id"] if target else None,now,now-60,previous,previous))
+    if not row:
+        return h.json_out({"message":"Новый код можно запросить через минуту после предыдущего."}, 429)
+    if purpose == "reset":
+        # Identical HTTP responses and no provider latency for unknown and existing addresses.
+        if target:
+            threading.Thread(target=_send_code, args=(email,code,purpose), daemon=True).start()
+    elif not _send_code(email,code,purpose):
+        _run("DELETE FROM email_codes WHERE challenge=?", (_th(challenge),), False)
+        return h.json_out({"message":"Не удалось отправить письмо. Проверьте адрес и попробуйте позже."}, 503)
+    return h.json_out({"success":True,"challenge":challenge,"resendAfter":60,"expiresIn":MAIL_TTL})
+
+
+@route("POST", "/api/auth/resend-code")
+def resend_code(h, body, user):
+    previous = _th(str(body.get("challenge") or ""))
+    row = _db1("SELECT * FROM email_codes WHERE challenge=? AND issued>?", (previous,time.time()-MAIL_TTL))
+    if not row:
+        return h.json_out({"message":"Срок запроса истёк. Начните заново."}, 400)
+    return _issue_mail(h,row["purpose"],row["email"],row["username"],row["credential"],previous)
+
+
+@route("POST", "/api/auth/verify-code")
+def verify_code(h, body, user):
+    challenge = str(body.get("challenge") or "")
+    code = str(body.get("code") or "").strip()
+    purpose = body.get("purpose")
+    password = str(body.get("password") or "")
+    if limited("mail-check:"+h.client_ip(), 40, 900):
+        return h.json_out({"message":"Слишком много попыток. Попробуйте позже."}, 429)
+    if purpose not in ("register","reset") or not re.fullmatch(r"[0-9]{6}",code):
+        return h.json_out({"message":"Введите 6 цифр из письма."}, 400)
+    if purpose == "reset" and not MIN_PW <= len(password) <= MAX_PW:
+        return h.json_out({"message":f"Пароль должен содержать от {MIN_PW} до {MAX_PW} символов."}, 400)
+    token = secrets.token_hex(32)
+
+    def consume(cur):
+        cur.execute("""SELECT * FROM email_codes WHERE challenge=%s AND purpose=%s
+                     AND issued>%s AND attempts<5 FOR UPDATE""", (_th(challenge),purpose,time.time()-MAIL_TTL))
+        row = cur.fetchone()
+        if not row:
+            return None
+        if not hmac.compare_digest(row["digest"], _mail_digest(challenge,code)):
+            cur.execute("UPDATE email_codes SET attempts=attempts+1 WHERE challenge=%s", (row["challenge"],))
+            return None
+        cur.execute("DELETE FROM email_codes WHERE challenge=%s", (row["challenge"],))
+        if purpose == "reset":
+            cur.execute("SELECT id,pass_hash FROM users WHERE id=%s AND lower(email)=%s AND banned=0 FOR UPDATE",
+                        (row["user_id"],row["email"]))
+            account = cur.fetchone()
+            if not account or _th(account["pass_hash"]) != row["credential"]:
+                return None
+            uid = account["id"]
+            cur.execute("UPDATE users SET pass_hash=%s WHERE id=%s", (hash_password(password),uid))
+            cur.execute("DELETE FROM tokens WHERE user_id=%s", (uid,))
+            cur.execute("DELETE FROM launcher_remember WHERE user_id=%s", (uid,))
+            return uid
+        cur.execute("SELECT pg_advisory_xact_lock(hashtext(lower(%s)))", (row["username"],))
+        cur.execute("SELECT id FROM users WHERE lower(username)=lower(%s) OR lower(email)=%s",
+                    (row["username"],row["email"]))
+        if cur.fetchone():
+            return -1
+        cur.execute("""INSERT INTO users(username,email,pass_hash,role,created_at,terms_accepted_at,terms_version)
+            VALUES(%s,%s,%s,'user',%s,%s,%s) RETURNING id""",
+            (row["username"],row["email"],row["credential"],now_iso(),now_iso(),TERMS_VERSION))
+        uid = cur.fetchone()["id"]
+        cur.execute("INSERT INTO tokens(token,user_id,created_at) VALUES(%s,%s,%s)", (_th(token),uid,now_iso()))
+        return uid
+
+    try:
+        uid = _tx(consume)
+    except psycopg2.errors.UniqueViolation:
+        uid = -1
+    if uid == -1:
+        return h.json_out({"message":"Ник или почта уже заняты. Начните регистрацию заново."}, 409)
+    if not uid:
+        return h.json_out({"message":"Код неверный или истёк. После 5 ошибок запросите новый код."}, 400)
+    if purpose == "reset":
+        return h.json_out({"success":True})
+    data = {"token":token,"user":user_json(get_user_by_id(uid))}
+    return h.json_out({"success":True,**data,"data":data})
+
+
+
 @route("POST", "/api/auth/register")
 def auth_register(h, body, user):
     username = str(body.get("username") or "").strip()
@@ -1701,32 +1845,17 @@ def auth_register(h, body, user):
         return h.json_out({"message": "Проверка капчи не пройдена"}, 400)
     if not re.fullmatch(r"[A-Za-z0-9_]{3,20}", username):
         return h.json_out({"message": "Ник: 3-20 символов (латиница, цифры, _)"}, 400)
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
-        return h.json_out({"message": "Некорректный email"}, 400)
-    if len(email) > 254:
-        return h.json_out({"message": "Некорректный email"}, 400)
+    if not _valid_mail(email):
+        return h.json_out({"message":"Некорректный email"},400)
     if len(password) < MIN_PW or len(password) > MAX_PW:
         return h.json_out({"message": "Пароль: от %d до %d символов" % (MIN_PW, MAX_PW)}, 400)
     if body.get("acceptTerms") is not True:
         return h.json_out({"message": "Необходимо принять пользовательское соглашение"}, 400)
-    if throttled("reg:" + h.client_ip(), 5, 3600):
+    if limited("signup:" + h.client_ip(), 5, 3600):
         return h.json_out({"message": "Слишком много регистраций, попробуйте позже"}, 429)
-    note_fail("reg:" + h.client_ip())
     if _db1("SELECT id FROM users WHERE lower(username)=lower(?) OR lower(email)=lower(?)", (username, email)):
         return h.json_out({"message": "Пользователь с таким ником или email уже существует"}, 400)
-    role = "user"
-    try:
-        uid = _db1(
-            "INSERT INTO users(username,email,pass_hash,role,created_at,terms_accepted_at,terms_version)"
-            " VALUES(?,?,?,?,?,?,?) RETURNING id",
-            (username, email, hash_password(password), role, now_iso(), now_iso(), TERMS_VERSION),
-        )["id"]
-    except psycopg2.errors.UniqueViolation:
-        return h.json_out({"message": "Пользователь с таким ником или email уже существует"}, 400)
-    token = secrets.token_hex(32)
-    _db("INSERT INTO tokens(token,user_id,created_at) VALUES(?,?,?)", (_th(token), uid, now_iso()))
-    u = get_user_by_id(uid)
-    return h.json_out({"success": True, "token": token, "user": user_json(u), "data": {"token": token, "user": user_json(u)}})
+    return _issue_mail(h,"register",email,username,hash_password(password))
 
 
 @route("POST", "/api/auth/login")
@@ -1826,7 +1955,12 @@ def tg_unlink(h, body, user):
 
 @route("POST", "/api/auth/forgot-password")
 def forgot(h, body, user):
-    return h.json_out({"success": True, "method": "email"})
+    email = str(body.get("email") or "").strip().lower()
+    if not _valid_mail(email):
+        return h.json_out({"message":"Введите корректный email."},400)
+    if not verify_turnstile(str(body.get("turnstileToken") or ""),h.client_ip()):
+        return h.json_out({"message":"Проверка капчи не пройдена"},400)
+    return _issue_mail(h,"reset",email)
 
 
 @route("GET", "/api/balance")
@@ -2423,6 +2557,15 @@ def refresh_payment(row):
         settle_payment(row["order_id"])
     elif items[0].get("status") == "expired":
         close_unpaid(row["order_id"], "pending", "expired")
+
+
+def purge_mail_codes():
+    while True:
+        try:
+            _run("DELETE FROM email_codes WHERE issued<=?", (time.time()-MAIL_TTL,), False)
+        except Exception:
+            logger.exception("Could not remove expired email challenges")
+        time.sleep(60)
 
 
 def reconcile_orders():
@@ -3279,6 +3422,13 @@ def note_fail(key, window=900):
 
 
 _EXTRA_TABLES = """
+CREATE TABLE IF NOT EXISTS email_codes(
+    email TEXT NOT NULL, purpose TEXT NOT NULL, challenge TEXT NOT NULL UNIQUE,
+    digest TEXT NOT NULL, username TEXT NOT NULL, credential TEXT NOT NULL,
+    user_id INTEGER, issued DOUBLE PRECISION NOT NULL, attempts INTEGER NOT NULL,
+    PRIMARY KEY(email,purpose)
+);
+CREATE INDEX IF NOT EXISTS email_codes_issued ON email_codes(issued);
 CREATE TABLE IF NOT EXISTS audit(
     id SERIAL PRIMARY KEY,
     ts TEXT NOT NULL,
@@ -3738,6 +3888,9 @@ def main():
     os.makedirs(UPLOADS_LOCAL, exist_ok=True)
     init_db()
     migrate()
+    threading.Thread(target=purge_mail_codes, daemon=True).start()
+    if not RESEND_API_KEY:
+        logger.warning("RESEND_API_KEY is missing. Registration and password recovery are unavailable.")
     if CRYPTO_TOKEN:
         threading.Thread(target=reconcile_orders, daemon=True).start()
     srv = Server(("0.0.0.0", PORT), Handler)

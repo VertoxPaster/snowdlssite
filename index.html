@@ -1,13 +1,14 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+<link rel="stylesheet" href="/static/mono.css?v=1">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SnowClient — Minecraft 2026</title>
   <meta name="description" content="SnowClient — клиент для Minecraft 1.21.11 с обходами GrimAC, Matrix и Vulcan, оптимизацией FPS и кастомным ClickGUI." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Caveat:wght@600;700&display=swap" rel="stylesheet" />
+
+
+
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="redesign.css" />
 <link rel="stylesheet" href="/matte.css">
@@ -21,8 +22,9 @@
 <link rel="stylesheet" href="/spring.css?v=spring2">
 <link rel="stylesheet" href="/static/shop.css?v=plans3">
 
-<link rel="icon" href="/favicon.ico?v=snow-red-1" type="image/x-icon">
+<link rel="icon" href="/static/client-logo.png?v=white1" type="image/png">
 <link rel="stylesheet" href="/static/brand.css?v=red2">
+<link rel="stylesheet" href="/static/email.css?v=1">
 </head>
 <body class="ready landing">
 
@@ -40,7 +42,7 @@
   <div class="mast">
 
     <ul class="mast-links" id="navCenter">
-      <li class="spring-only"><a href="#spring-features">Возможности</a></li>
+      <li><a href="/#interface">Интерфейс</a></li>
       <li><a href="#pricing"  data-i18n="nav3">Тарифы</a></li>
       <li><a href="/documents" data-i18n="nav1">Документы</a></li>
     <li><a href="#start">Как начать</a></li><li><a href="#faq">FAQ</a></li></ul>
@@ -73,7 +75,7 @@
 </nav>
 
 <div class="mobile-menu" id="mobileMenu">
-  <a class="spring-only" href="#spring-features" onclick="closeMobileMenu()">Возможности</a>
+  <a href="/#interface" onclick="closeMobileMenu()">Интерфейс</a>
   <a href="#pricing"  onclick="closeMobileMenu()" data-mob-i18n="nav3">Тарифы</a>
   <a href="/documents" onclick="closeMobileMenu()" data-mob-i18n="nav1">Документы</a>
 <a href="#start" onclick="closeMobileMenu()">Как начать</a><a href="#faq" onclick="closeMobileMenu()">FAQ</a>  <button class="mobile-auth" id="mobileAuth" type="button" onclick="closeMobileMenu(); onAuthClick()">
@@ -85,33 +87,28 @@
 <main>
 <div id="summit">
   <div class="summit-copy">
-    
-    <h1>SnowClient</h1>
-    <p>Настрой HUD, эффекты и модули под свой стиль игры. <br>Выбирай, что видеть на экране в разгар боя.</p>
-    <a class="snow-action" href="#pricing">Купить</a>
+    <h1>SnowClient<br><span>для Minecraft</span></h1>
+    <p>Настрой интерфейс, модули и эффекты под свой стиль игры. Всё в одном клиенте для Minecraft.</p>
+    <div class="hero-links">
+      <a class="snow-action" href="#pricing">Купить</a>
+      <a href="#interface"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/static/snow-icons.svg#cube"/></svg>Смотреть интерфейс</a>
+    </div>
   </div>
-  
+  <div class="ice-art" aria-hidden="true"></div>
 </div>
-<section id="spring-features" class="spring-only spring-scene spring-scene-features" aria-labelledby="spring-features-title">
-  <div class="spring-scene-inner">
-    <div class="spring-scene-copy">
-      <div class="spring-kicker">Персонализация</div>
-      <h2 id="spring-features-title">Твой стиль.<br>Твои настройки.</h2>
-      <p>Настраивай интерфейс, HUD и визуальные эффекты под себя. Собери именно тот набор функций, который нужен тебе в игре.</p>
-      <div class="spring-feature-list"><span>ClickGUI</span><span>Кастомный HUD</span><span>Визуальные эффекты</span></div>
-      <a class="btn btn-primary" href="#pricing">Выбрать тариф</a>
-    </div>
-  </div>
-</section>
-<section id="spring-performance" class="spring-only spring-scene spring-scene-performance" aria-labelledby="spring-performance-title">
-  <div class="spring-scene-inner">
-    <div class="spring-scene-copy">
-      <div class="spring-kicker">Производительность</div>
-      <h2 id="spring-performance-title">Меньше лишнего.<br>Больше игры.</h2>
-      <p>Оптимизация FPS, удобное управление и настраиваемые модули — всё в одном клиенте для Minecraft 1.21.11.</p>
-      <a class="btn btn-outline" href="#start">Как начать <span aria-hidden="true">↗</span></a>
-    </div>
-  </div>
+<section id="interface">
+ <img src="/static/client-logo.png" alt="" width="32" height="32">
+ <h2>Интерфейс в игре</h2>
+ <p>Переключайся между версиями и посмотри, как выглядят меню и HUD.</p>
+ <div class="demo-frame">
+   <div role="group" aria-label="Скриншоты клиента">
+     <button aria-pressed="true" data-shot="1.21.11clickgui">Меню 1.21.11</button>
+     <button aria-pressed="false" data-shot="1.21.11world">HUD 1.21.11</button>
+     <button aria-pressed="false" data-shot="26.4.1clickgui">Меню 26.4</button>
+     <button aria-pressed="false" data-shot="26.4.1world">HUD 26.4</button>
+   </div>
+   <img id="demo-shot" loading="lazy" src="/static/1.21.11clickgui.png" alt="Меню 1.21.11">
+ </div>
 </section>
 <div id="versions">
   <div id="pricing"></div>
@@ -197,9 +194,9 @@
 <section id="start">
  <h2>Как начать</h2>
  <div class="steps">
-  <button onclick="heroRegister()"><small>01 <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></small><span class="step-art" aria-hidden="true"></span><strong>Создай аккаунт</strong>Укажи ник, почту и пароль.</button>
-  <a href="#pricing"><small>02 <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></small><span class="step-art" aria-hidden="true"></span><strong>Выбери тариф</strong>Определи срок подписки и оплати её.</a>
-  <a href="/cabinet#client"><small>03 <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></small><span class="step-art" aria-hidden="true"></span><strong>Скачай лаунчер</strong>Открой раздел «Клиент» в кабинете.</a>
+  <button onclick="heroRegister()"><small>01 <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></small><svg class="mono-step line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#person"/></svg><strong>Создай аккаунт</strong>Укажи ник, почту и пароль.</button>
+  <a href="#pricing"><small>02 <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></small><svg class="mono-step line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#bag"/></svg><strong>Выбери тариф</strong>Определи срок подписки и оплати её.</a>
+  <a href="/cabinet#client"><small>03 <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></small><svg class="mono-step line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#download"/></svg><strong>Скачай лаунчер</strong>Открой раздел «Клиент» в кабинете.</a>
  </div>
 </section>
 <section id="reviews">
@@ -231,14 +228,16 @@
  <a id="scDiscord" href="https://discord.gg/7pJcgXMPKj" target="_blank" rel="noopener"><img class="social-logo" src="/static/discord-symbol.svg" alt=""><b>Discord</b><span>Общение и поддержка</span><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a>
 </section>
 
-<div class="garland garland-end" aria-hidden="true"></div>
+
 </main>
 <script>
-  // Spring changes the landing narrative; original IDs and handlers stay intact.
-  if (document.documentElement.dataset.theme === 'spring') {
-    const main = document.querySelector('main');
-    main.insertBefore(document.getElementById('telemetry'), document.getElementById('spring-performance'));
-  }
+  const demo = document.getElementById('demo-shot');
+  const choices = document.querySelectorAll('[data-shot]');
+  choices.forEach(button => button.addEventListener('click', () => {
+    choices.forEach(item => item.setAttribute('aria-pressed', item === button));
+    demo.src = '/static/' + button.dataset.shot + '.png';
+    demo.alt = button.textContent;
+  }));
 </script>
 <footer class="footer footer-ref">
   <div class="footer-ref-inner">
@@ -275,7 +274,7 @@
       <button class="auth-tab" id="tabRegister" role="tab" type="button" onclick="switchAuthTab('register')">Регистрация</button>
     </div>
 
-    <div class="ap-eyebrow"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#person"/></svg><span id="apEyebrow">Вход в SnowClient</span></div>
+    <img class="auth-mark" src="/static/client-logo.png" width="32" height="32" alt=""><div class="ap-eyebrow"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#person"/></svg><span id="apEyebrow">Вход в SnowClient</span></div>
     <h1 class="ap-title" id="authZTitle">С возвращением.</h1>
     <p class="ap-hidden" id="authSub"></p>
 
@@ -291,6 +290,11 @@
         <input type="text" id="authIdent" autocomplete="username" placeholder="Введите никнейм или email" />
       </div>
 
+      <p id="mailHint" hidden aria-live="polite"></p>
+      <div class="ap-field" id="mailField" hidden>
+        <label for="mailCode">Код из письма</label>
+        <input id="mailCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+      </div>
       <div class="ap-field" id="fieldPassword">
         <label for="authPassword"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#lock"/></svg><span id="authPasswordLabel">Пароль</span></label>
         <input type="password" id="authPassword" autocomplete="current-password" placeholder="Введите пароль" />
@@ -306,6 +310,8 @@
         <span><span data-i18n="authAgreePre">Я принимаю</span> <a href="/documents#terms" target="_blank" rel="noopener" data-i18n="footerTerms">Условия использования</a></span>
       </label>
 
+      <button type="button" class="mail-link" id="forgotBtn" onclick="switchAuthTab('forgot')">Забыли пароль?</button>
+      <button type="button" class="mail-link" id="resendBtn" hidden onclick="resendMail()">Отправить код ещё раз</button>
       <!-- Cloudflare Turnstile -->
       <div class="ap-ts" id="tsBox"></div>
 
@@ -319,7 +325,7 @@
       </button>
     </form>
 
-    <button class="ap-switch" id="apSwitch" type="button" onclick="switchAuthTab(authTab==='register'?'login':'register')">Нет аккаунта? Зарегистрироваться.</button>
+    <button class="ap-switch" id="apSwitch" type="button" onclick="switchAuthTab(authTab==='login'?'register':'login')">Нет аккаунта? Зарегистрироваться.</button>
   </div>
 </div>
 
@@ -366,10 +372,10 @@
 
 <div class="toast" id="toast"><svg class="line-icon success-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#check"/></svg><svg class="line-icon error-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#alert"/></svg><span id="toastMsg"></span></div>
 
-<script src="config.js?v=winter26b"></script>
+<script src="config.js?v=mono1"></script>
 <script src="/payment-brands.js?v=winter26b"></script>
 
-<script src="script.js?v=winter26c"></script>
+<script src="script.js?v=mail1"></script>
 <script src="client-auth.js"></script>
 
 

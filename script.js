@@ -548,6 +548,13 @@ function closeModal(key) {
 }
 
 function authPageClosed() {
+  clearInterval(mailTimer);
+  mailStep = null;
+  authVersion++;
+  for (const id of ['mailCode','authPassword','authPassword2']) {
+    const field = document.getElementById(id);
+    if (field) field.value = '';
+  }
   document.body.classList.remove('auth-open');
   document.querySelectorAll('body > main,body > footer').forEach(el => el.inert = false);
   if (/^#(login|register)$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
@@ -606,6 +613,7 @@ const TOKEN_KEY = CONFIG.auth?.tokenKey || 'vortex_token';
 let currentUser = null;
 let authTab     = 'login';
 let authBusy    = false;
+let mailStep = null, mailTimer, authVersion = 0;
 
 const tt  = key => (CONFIG.i18n[currentLang] && CONFIG.i18n[currentLang][key]) ?? CONFIG.i18n.ru[key] ?? key;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -803,7 +811,7 @@ function tsRequired() {
 }
 function updateSubmitState() {
   const b = document.getElementById('authSubmit');
-  if (b) b.disabled = tsRequired() && !tsToken;
+  if (b) b.disabled = authBusy || (!mailStep && tsRequired() && !tsToken);
 }
 function initTurnstile() {
   if (!tsRequired()) {
@@ -895,7 +903,7 @@ function openAuth(tab = 'login') {
   openModal('auth');
   switchAuthTab(tab, true);
   clearAuthError();
-  if (location.hash !== '#' + tab) history.pushState(null, '', location.pathname + location.search + '#' + tab);
+  if (location.hash !== '#' + tab) history.pushState(null, '', location.pathname + location.search + '#' + (tab === 'forgot' ? 'login' : tab));
 
   if (!window.turnstile) {
     initTurnstile();
@@ -909,6 +917,11 @@ function openAuth(tab = 'login') {
 }
 
 function switchAuthTab(tab, instant = false) {
+  authVersion++;
+  if (mailStep) resetTurnstile();
+  mailStep = null;
+  clearInterval(mailTimer);
+  document.getElementById('mailCode').value = '';
   authTab = tab;
   const form = document.getElementById('authForm');
   const tabs = document.getElementById('authTabs');
@@ -925,7 +938,7 @@ function switchAuthTab(tab, instant = false) {
   }
   updateAuthTexts();
   clearAuthError();
-  if (document.body.classList.contains('auth-open')) history.replaceState(null, '', location.pathname + location.search + '#' + tab);
+  if (document.body.classList.contains('auth-open')) history.replaceState(null, '', location.pathname + location.search + '#' + (tab === 'forgot' ? 'login' : tab));
 }
 
 function updateAuthTexts() {
@@ -957,6 +970,33 @@ function updateAuthTexts() {
   ph('authIdent',    apt(reg ? 'emailPh' : 'identPh'));
   ph('authPassword', apt('passPh'));
   ph('authPassword2', apt('pass2Ph'));
+  const forgot = authTab === 'forgot';
+  const code = !!mailStep;
+  const show = (id, visible) => document.getElementById(id).hidden = !visible;
+  show('fieldIdent', !code);
+  show('fieldUsername', reg && !code);
+  show('fieldPassword', forgot ? code : !code);
+  show('fieldPassword2', (reg && !code) || (forgot && code));
+  show('fieldAgree', reg && !code);
+  show('forgotBtn', authTab === 'login');
+  show('tsBox', !code);
+  for (const id of ['mailField','mailHint','resendBtn']) show(id, code);
+  document.getElementById('authForm').classList.toggle('is-register', (reg && !code) || (forgot && code));
+  if (forgot) {
+    setT('apEyebrow', 'Восстановление пароля');
+    setT('authZTitle', code ? 'Новый пароль' : 'Забыли пароль?');
+    setT('authPasswordLabel','Новый пароль (от 8 символов)');
+    setT('authIdentLabel','Email');
+    setT('apSwitch','Вернуться ко входу');
+    ident.type = 'email'; ident.autocomplete = 'email'; ident.placeholder = apt('emailPh');
+    pass.autocomplete = 'new-password';
+  }
+  if (reg || forgot) setT('authSubmitLabel', 'Получить код');
+  if (code) {
+    if (reg) setT('authZTitle', 'Подтвердите почту');
+    setT('authSubmitLabel', reg ? 'Подтвердить регистрацию' : 'Сменить пароль');
+    setT('mailHint', (reg ? 'Отправили код на ' : 'Если аккаунт существует, код придёт на ') + mailStep.email + '. Код действует 10 минут.');
+  }
   updateSubmitState();
 }
 
@@ -973,6 +1013,38 @@ function clearAuthError() {
   if (el) { el.classList.remove('show'); }
 }
 
+function beginMail(result, email) {
+  mailStep = {challenge:result.challenge, email, until:Date.now()+result.resendAfter*1000};
+  for (const id of ['authPassword','authPassword2','mailCode']) document.getElementById(id).value = '';
+  clearAuthError();
+  updateAuthTexts();
+  document.getElementById('mailCode').focus();
+  clearInterval(mailTimer);
+  const tick = () => {
+    if (!mailStep) return;
+    const left = Math.max(0, Math.ceil((mailStep.until-Date.now())/1000));
+    const b = document.getElementById('resendBtn');
+    b.disabled = left > 0;
+    b.textContent = left ? 'Повторная отправка через ' + left + ' с' : 'Отправить код ещё раз';
+    if (!left) clearInterval(mailTimer);
+  };
+  mailTimer = setInterval(tick, 1000);
+  tick();
+}
+
+async function resendMail() {
+  if (authBusy || !mailStep || Date.now()<mailStep.until) return;
+  const step = mailStep;
+  authBusy = true;
+  updateSubmitState();
+  try {
+    const r = await api('/api/auth/resend-code',{method:'POST',token:null,timeout:15000,body:{challenge:step.challenge}});
+    if (step === mailStep) beginMail(r,step.email);
+  } catch (e) {
+    if (step === mailStep) showAuthError(e.message);
+  } finally {authBusy = false; updateSubmitState();}
+}
+
 async function submitAuth(e) {
   e.preventDefault();
   if (authBusy) return;
@@ -981,21 +1053,36 @@ async function submitAuth(e) {
   const pass  = document.getElementById('authPassword').value;
   const uname = document.getElementById('authUsername').value.trim();
 
-  if (!ident || !pass || (reg && !uname)) return showAuthError(tt('authFill'));
-  if (reg && (!/^[A-Za-z0-9_]{3,20}$/.test(uname) || pass.length < 6)) return showAuthError(tt('authShort'));
-  if (reg && pass !== (document.getElementById('authPassword2')?.value ?? pass)) return showAuthError(apt('mismatch'));
-  if (reg && !document.getElementById('authAgree')?.checked) return showAuthError(tt('authAgreeNeed'));
-  if (tsRequired() && !tsToken) return showAuthError(apt('captchaNeed'));
+  const forgot = authTab === 'forgot';
+  const code = document.getElementById('mailCode').value.trim();
+  const version = authVersion;
+  if (mailStep && !/^[0-9]{6}$/.test(code)) return showAuthError('Введите 6 цифр из письма.');
+  if (!mailStep && (!ident || (!forgot && !pass) || (reg && !uname))) return showAuthError(tt('authFill'));
+  if (!mailStep && reg && (!/^[A-Za-z0-9_]{3,20}$/.test(uname) || pass.length < 8)) return showAuthError(tt('authShort'));
+  if (mailStep && forgot && pass.length < 8) return showAuthError('Минимум 8 символов в пароле.');
+  if (((!mailStep && reg) || (mailStep && forgot)) && pass !== document.getElementById('authPassword2').value) return showAuthError(apt('mismatch'));
+  if (!mailStep && reg && !document.getElementById('authAgree').checked) return showAuthError(tt('authAgreeNeed'));
+  if (!mailStep && tsRequired() && !tsToken) return showAuthError(apt('captchaNeed'));
 
   const submit = document.getElementById('authSubmit');
-  authBusy = true; submit.classList.add('loading'); clearAuthError();
-
+  authBusy = true; submit.classList.add('loading'); clearAuthError(); updateSubmitState();
   try {
-    const payload = reg
-      ? { username: uname, email: ident, password: pass, acceptTerms: true, turnstileToken: tsToken }
-      : { email: ident, password: pass, turnstileToken: tsToken };   // email принимает и email, и ник
-    const r = await api(reg ? '/api/auth/register' : '/api/auth/login', { method: 'POST', body: payload, token: null });
-
+    const path = mailStep ? 'verify-code' : forgot ? 'forgot-password' : reg ? 'register' : 'login';
+    const payload = mailStep
+      ? {challenge:mailStep.challenge, code, purpose:reg?'register':'reset', ...(forgot ? {password:pass} : {})}
+      : {email:ident,turnstileToken:tsToken,...(forgot ? {} : {password:pass}),...(reg ? {username:uname,acceptTerms:true} : {})};
+    const r = await api('/api/auth/'+path,{method:'POST',body:payload,token:null,timeout:20000});
+    if (version !== authVersion) return;
+    if (r.challenge) return beginMail(r,ident);
+    if (forgot) {
+      document.getElementById('authPassword').value = '';
+      document.getElementById('authPassword2').value = '';
+      switchAuthTab('login');
+      showToast('Пароль изменён. Войдите с новым паролем.', 'success');
+      return;
+    }
+    clearInterval(mailTimer);
+    mailStep = null;
     const token = r.token || r.data?.token;
     const user  = r.user  || r.data?.user;
     if (!token) throw new Error('No token');
@@ -1017,10 +1104,11 @@ async function submitAuth(e) {
       return;
     }
   } catch (err) {
+    if (version !== authVersion) return;
     showAuthError(err.message);
-    resetTurnstile();      // токен одноразовый — после ошибки нужна новая проверка
+    if (!mailStep) resetTurnstile();
   } finally {
-    authBusy = false; submit.classList.remove('loading');
+    authBusy = false; submit.classList.remove('loading'); updateSubmitState();
   }
 }
 

@@ -502,7 +502,7 @@ async function changePassword(e) {
   const nw = newInput.value;
 
   if (!cur || !nw || (btn && btn.classList.contains('loading'))) return;
-  if (nw.length < 6) {
+  if (nw.length < 8) {
     showToast(tt('authShort'), 'error');
     return;
   }
