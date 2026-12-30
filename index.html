@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
@@ -19,8 +19,10 @@
 <link rel="stylesheet" href="/system.css?v=red2">
 <script src="/theme.config.js?v=spring2"></script>
 <link rel="stylesheet" href="/spring.css?v=spring2">
-<link rel="stylesheet" href="/static/shop.css?v=264b">
-<link rel="icon" href="/static/snow-logo.png">
+<link rel="stylesheet" href="/static/shop.css?v=inline1">
+
+<link rel="icon" href="/static/brand-red.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/brand.css?v=1">
 </head>
 <body class="ready landing">
 
@@ -43,7 +45,7 @@
       <li><a href="/documents" data-i18n="nav1">Документы</a></li>
     <li><a href="#start">Как начать</a></li><li><a href="#faq">FAQ</a></li></ul>
 
-    <a class="wordmark" href="/"><img src="/static/snow-logo.png" alt="">SnowClient</a>
+    <a class="wordmark" href="/"><img class="snow-brand" src="/static/brand-red.svg" width="32" height="32" alt="">SnowClient</a>
 
     <div class="mast-actions">
       <div class="lang-selector" id="langSelector">
@@ -84,12 +86,12 @@
 <main>
 <div id="summit">
   <div class="summit-copy">
-    <span class="snow-tag">Minecraft Java Edition</span>
+    
     <h1>SnowClient</h1>
-    <p>Настрой HUD, эффекты и модули под свой стиль игры.<br>Выбирай, что видеть на экране в разгар боя.</p>
-    <a class="snow-action" href="#pricing">Купить <span>→</span></a>
+    <p>Настрой HUD, эффекты и модули под свой стиль игры. <br>Выбирай, что видеть на экране в разгар боя.</p>
+    <a class="snow-action" href="#pricing">Купить</a>
   </div>
-  <a class="snow-down" href="#pricing" aria-label="К выбору версии">⌄</a>
+  
 </div>
 <section id="spring-features" class="spring-only spring-scene spring-scene-features" aria-labelledby="spring-features-title">
   <div class="spring-scene-inner">
@@ -114,24 +116,24 @@
 </section>
 <div id="versions">
   <div id="pricing"></div>
-  <div class="snow-head"><span class="snow-tag">SnowClient</span><h2>Выбери версию</h2></div>
+  <div class="snow-head"><h2>Выбери версию</h2></div>
   <div class="snow-cards">
     <a href="?version=1.21.11" class="snow-card">
       <img src="/static/snow-art0.webp" loading="lazy" alt="">
-      <span class="snow-status">Доступна</span>
+      
       <h3>1.21.11</h3>
       <p>Меняй расположение HUD и настраивай модули в ClickGUI прямо в игре.</p>
-      <div><strong id="snow-from"></strong><span class="snow-action">Купить <span>→</span></span></div>
+      <div><strong id="snow-from"></strong><span class="snow-action">Купить</span></div>
     </a>
     <a href="?version=26.4" class="snow-card">
       <img src="/static/snow-art1.webp" loading="lazy" alt="">
-      <span class="snow-status">Предзаказ</span>
+      
       <h3>26.4</h3>
       <p>Посмотри новый интерфейс и эффекты Chams. Выбери предзаказ или ранний доступ.</p>
-      <div><strong>от 199 ₽</strong><span class="snow-action">Предзаказ <span>→</span></span></div>
+      <div><strong>от 199 ₽</strong><span class="snow-action">Предзаказ</span></div>
     </a>
   </div>
-  <a class="snow-key" href="/cabinet#keys">Уже есть ключ? <b>Активировать в кабинете ↗</b></a>
+  <a class="snow-key" href="/cabinet#keys">Уже есть ключ? <b>Активировать в кабинете</b></a>
 </div>
 <div id="snow-detail" hidden>
   <a href="/#pricing" class="snow-back">← Все версии</a>
@@ -214,8 +216,8 @@
 <section id="faq" class="pair">
  <div><h2>Вопросы</h2><a class="btn btn-outline" href="https://discord.gg/7pJcgXMPKj">Написать в Discord <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a></div>
  <div>
-  <details open><summary>Какая версия Minecraft нужна?<svg class="line-icon expand" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#plus"/></svg><svg class="line-icon collapse" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#minus"/></svg></summary><p>SnowClient рассчитан на Minecraft 1.21.11 с Fabric.</p></details>
-  <details><summary>Чем отличаются тарифы?<svg class="line-icon expand" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#plus"/></svg><svg class="line-icon collapse" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#minus"/></svg></summary><p>В каждом доступен полный набор функций. Отличаются срок подписки и цена.</p></details>
+  <details open><summary>Какая версия Minecraft нужна?<svg class="line-icon expand" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#plus"/></svg><svg class="line-icon collapse" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#minus"/></svg></summary><p>Для текущей версии нужен Minecraft 1.21.11 с Fabric. Для версии 26.4 открыт предзаказ.</p></details>
+  <details><summary>Чем отличаются тарифы?<svg class="line-icon expand" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#plus"/></svg><svg class="line-icon collapse" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#minus"/></svg></summary><p>Тарифы отличаются ценой и сроком подписки. Для 26.4 обычный предзаказ действует с релиза, а ранний доступ — сразу после оплаты.</p></details>
   <details><summary>Где найти мой UID?<svg class="line-icon expand" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#plus"/></svg><svg class="line-icon collapse" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#minus"/></svg></summary><p>Открой обзор в личном кабинете. UID указан рядом с именем профиля.</p></details>
   <details><summary>Как активировать ключ?<svg class="line-icon expand" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#plus"/></svg><svg class="line-icon collapse" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#minus"/></svg></summary><p>Войди в личный кабинет, открой раздел ключей и введи код активации.</p></details>
  </div>
@@ -236,9 +238,9 @@
 </script>
 <footer class="footer footer-ref">
   <div class="footer-ref-inner">
-    <div class="footer-big">SnowClient</div>
+    <div class="footer-big"><img class="snow-brand" src="/static/brand-red.svg" width="44" height="44" alt="">SnowClient</div>
     <nav class="footer-links" aria-label="Footer">
-      <a href="/" class="active" id="ftHome" onclick="scrollTo({top:0,behavior:'smooth'});return false;">Главная</a>
+      <a href="/" class="active" id="ftHome">Главная</a>
       <a href="#pricing" id="ftPricing">Тарифы</a>
       <a href="/cabinet" id="ftCabinet">Кабинет</a>
       <a href="/documents" id="ftDocs">Документы</a>
@@ -257,59 +259,6 @@
   </div>
 </footer>
 
-
-<!-- ═════ PAYMENT MODAL ═════ -->
-<div class="modal-overlay" id="modalPayment" onclick="closeModalOutside(event,'modalPayment')">
-  <div class="modal glass pay-modal">
-    <div class="pay-modal-head">
-      <h3>Выберите способ оплаты</h3>
-      <button class="modal-close" type="button" onclick="closeModal('payment')" aria-label="Закрыть">
-        <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#close"/></svg>
-      </button>
-    </div>
-
-    <div class="pay-modal-grid">
-      <div class="pay-left-col">
-        <div class="pay-methods-grid" id="payMethodsGrid"></div>
-        <div class="pay-info-box">
-          <strong>Информация</strong>
-          <span class="pay-info-warn">Важно:</span> после прямой оплаты подписка активируется автоматически на ваш аккаунт. При покупке через FunPay полученный ключ активируется в личном кабинете.
-        </div>
-      </div>
-
-      <div class="pay-summary">
-        <h4 class="pay-summary-title" id="paySummaryTitle">Покупка «SnowClient — 30 Дней»</h4>
-
-        <div class="pay-plans-tabs" id="payPlansTabs"></div>
-
-        <div class="chosen-brand" aria-live="polite"></div>
-        <div class="pay-total-row">
-          <span>К оплате:</span>
-          <span>
-            <span class="pay-total-old" id="payTotalOld" hidden></span>
-            <span class="pay-total-price" id="payTotalPrice">180 ₽</span>
-          </span>
-        </div>
-
-        <div class="pay-promo-row">
-          <input type="text" id="payPromoInput" class="pay-promo-input" placeholder="Введите промокод (не обязательно)" autocomplete="off" />
-          <button type="button" class="btn btn-outline" style="height:42px;padding:0 16px;" onclick="applyPayPromo()">OK</button>
-        </div>
-
-        <button type="button" class="btn btn-primary pay-btn-continue" id="payContinueBtn" onclick="submitPayment()">
-          <span class="spinner"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#loading"/></svg></span>
-          <span>Продолжить</span>
-        </button>
-
-        <a href="https://funpay.com/lots/offer?id=78533148" target="_blank" rel="noopener" class="pay-btn-funpay" id="payFunpayBtn">
-          <img class="brand-logo" width="24" height="24" src="/static/payments/funpay.png" alt="">
-          <span>Купить через FunPay</span>
-          
-        </a>
-      </div>
-    </div>
-  </div>
-</div>
 
 <!-- ═════ AUTH MODAL (ZENITH SPLIT + FULL COMPATIBILITY) ═════ -->
 <div class="modal-overlay auth-page" id="modalAuth" role="region" aria-labelledby="authZTitle">
@@ -416,11 +365,11 @@
 <script src="config.js?v=motion1"></script>
 <script src="/payment-brands.js"></script>
 
-<script src="script.js?v=264b"></script>
+<script src="script.js?v=inline1"></script>
 <script src="client-auth.js"></script>
 
 
-<script src="/static/shop.js?v=264b"></script>
+<script src="/static/shop.js?v=inline1"></script>
 <script src="reviews.js"></script>
 <script src="/spring-petals.js?v=spring1" defer></script>
 <script>
@@ -436,3 +385,4 @@
 </script>
 </body>
 </html>
+

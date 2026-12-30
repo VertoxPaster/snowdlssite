@@ -409,173 +409,6 @@ function buildPricing() {
   window.dispatchEvent(new Event('pricingchange'));
 }
 
-let checkoutPlans = CONFIG.pricing.plans;
-let selectedPayPlanId   = 'month';
-let selectedPayMethodId = 'cryptobot';
-let payPromoDiscount    = 0;
-let payAppliedPromo     = '';
-
-
-
-function handleBuy(planId) {
-  openPaymentModal(planId || 'month');
-}
-
-function openPaymentModal(planId = 'month', options = CONFIG.pricing.plans) {
-  checkoutPlans = options;
-  const plans = checkoutPlans;
-  selectedPayPlanId = plans.some(p => p.id === planId) ? planId : (plans[0]?.id || 'month');
-  const methods = CONFIG.payment?.methods || [];
-  if (!methods.some(m => m.id === selectedPayMethodId)) {
-    selectedPayMethodId = methods[0]?.id || 'cryptobot';
-  }
-  payPromoDiscount = 0;
-  payAppliedPromo = '';
-  const promoInput = document.getElementById('payPromoInput');
-  if (promoInput) promoInput.value = '';
-
-  renderPaymentModal();
-  openModal('payment');
-}
-
-function selectPayMethod(methodId) {
-  selectedPayMethodId = methodId;
-  renderPaymentModal();
-}
-
-function selectPayPlan(planId) {
-  selectedPayPlanId = planId;
-  renderPaymentModal();
-}
-
-function renderPaymentModal() {
-  const methodsGrid = document.getElementById('payMethodsGrid');
-  const plansTabs   = document.getElementById('payPlansTabs');
-  const titleEl     = document.getElementById('paySummaryTitle');
-  const priceEl     = document.getElementById('payTotalPrice');
-  const oldPriceEl  = document.getElementById('payTotalOld');
-  const funpayBtn   = document.getElementById('payFunpayBtn');
-  if (!methodsGrid || !plansTabs) return;
-
-  const methods = CONFIG.payment?.methods || [];
-  const nextVersion = selectedPayPlanId.startsWith('264-');
-  funpayBtn?.style.setProperty('display', nextVersion ? 'none' : '', 'important');
-  const info = document.querySelector('.pay-info-box');
-  if (info) {
-    if (!info.dataset.initial) info.dataset.initial = info.innerHTML;
-    if (nextVersion) info.textContent = selectedPayPlanId === '264-early'
-      ? 'После оплаты доступ к 26.4 откроется навсегда. Сборку можно скачать в кабинете.'
-      : 'Подписка на 26.4 начнётся с релиза. Предзаказ появится в кабинете после оплаты.';
-    else info.innerHTML = info.dataset.initial;
-  }
-  PaymentBrands.selected(selectedPayMethodId);
-  methodsGrid.innerHTML = methods.map(m => `
-    <button type="button" aria-pressed="${m.id === selectedPayMethodId}" class="pay-method-card ${m.id === selectedPayMethodId ? 'active' : ''}" onclick="selectPayMethod('${m.id}')">
-      <span class="pay-method-badge" style="background:${m.badgeColor || '#2563eb'}">${esc(m.badge)}</span>
-      <span class="pay-method-ico">${PaymentBrands.icon(m.id)}</span>
-      <span class="pay-method-name">${esc(m.name)}</span>
-    </button>
-  `).join('');
-
-  const plans = checkoutPlans;
-  const cur   = CONFIG.pricing?.currency || '₽';
-  plansTabs.innerHTML = plans.map(p => {
-    const dur = p.duration[currentLang] || p.duration.ru;
-    return `
-      <button type="button" class="pay-plan-tab ${p.id === selectedPayPlanId ? 'active' : ''}" onclick="selectPayPlan('${p.id}')">
-        ${esc(dur)}
-      </button>
-    `;
-  }).join('');
-
-  const plan = plans.find(p => p.id === selectedPayPlanId) || plans[0];
-  if (plan) {
-    const dur = plan.duration[currentLang] || plan.duration.ru;
-    const basePrice = Number(plan.price) || 0;
-    const finalPrice = payPromoDiscount > 0
-      ? Math.max(1, Math.round(basePrice * (100 - payPromoDiscount) / 100))
-      : basePrice;
-
-    if (titleEl) titleEl.textContent = `Покупка «${CONFIG.clientName}${nextVersion ? " 26.4" : ""} — ${dur}»`;
-    if (priceEl) priceEl.textContent = `${finalPrice} ${cur}`;
-    if (oldPriceEl) {
-      oldPriceEl.hidden = payPromoDiscount <= 0;
-      oldPriceEl.textContent = `${basePrice} ${cur}`;
-    }
-  }
-
-  if (funpayBtn) {
-    funpayBtn.href = CONFIG.payment?.redirectUrls?.[selectedPayPlanId]
-      || CONFIG.payment?.funpayUrl
-      || 'https://funpay.com/lots/offer?id=78533148';
-  }
-}
-
-async function applyPayPromo() {
-  const input = document.getElementById('payPromoInput');
-  const code = (input?.value || '').trim();
-  if (!code) {
-    payPromoDiscount = 0;
-    payAppliedPromo = '';
-    renderPaymentModal();
-    return;
-  }
-  try {
-    const r = await api('/api/orders/check-promo', { method: 'POST', body: { code, planId: selectedPayPlanId } });
-    if (r.valid && Number(r.discount) > 0) {
-      payPromoDiscount = Number(r.discount);
-      payAppliedPromo = code;
-      renderPaymentModal();
-      showToast(`Промокод применён: -${payPromoDiscount}%`, 'success');
-    } else {
-      payPromoDiscount = 0;
-      payAppliedPromo = '';
-      renderPaymentModal();
-      showToast(r.message || 'Промокод не найден или неактивен', 'error');
-    }
-  } catch (e) {
-    showToast(e.message, 'error');
-  }
-}
-
-async function submitPayment() {
-  if (!currentUser) {
-    closeModal('payment');
-    openAuth('login');
-    showToast('Войдите в аккаунт для автоматической выдачи подписки', 'info');
-    return;
-  }
-  const btn = document.getElementById('payContinueBtn');
-  if (!btn || btn.classList.contains('loading')) return;
-
-  btn.classList.add('loading');
-  try {
-    const r = await api('/api/payments/create', {
-      method: 'POST',
-      body: {
-        planId: selectedPayPlanId,
-        method: selectedPayMethodId,
-        expectedAmount: Number.parseInt(document.getElementById("payTotalPrice").textContent, 10),
-        promoCode: payAppliedPromo
-      }
-    });
-    if (r.payUrl) {
-      closeModal('payment');
-      showToast('Счёт создан. После оплаты заказ появится в кабинете', 'info');
-      watchPayment(r.orderId);
-      location.assign(r.payUrl);
-      return;
-    }
-    showToast(r.message || 'Счёт сформирован', 'success');
-    closeModal('payment');
-  } catch (err) {
-    if (err.status === 401) handleExpired();
-    showToast(err.message, 'error');
-  } finally {
-    btn.classList.remove('loading');
-  }
-}
-
 function watchPayment(orderId) {
   if (!orderId) return;
   try { localStorage.setItem('snw_order', orderId); } catch {}
@@ -684,7 +517,6 @@ function closeMobileMenu() {
    MODALS
 ════════════════════════════════════════ */
 const MODAL_IDS = {
-  payment: 'modalPayment',
   auth:    'modalAuth',
   cabinet: 'modalCabinet'
 };
@@ -1370,7 +1202,6 @@ async function checkSessionAlive() {
     if (e.status !== 401 || getToken() !== token) return;
     handleExpired();
     closeModal('cabinet');
-    closeModal('payment');
     openAuth('login');
     showToast('Сессия завершена, войдите заново', 'error');
   }

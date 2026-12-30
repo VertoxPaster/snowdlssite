@@ -20,6 +20,8 @@
 <script src="/theme.config.js?v=spring2"></script>
 <link rel="stylesheet" href="/spring.css?v=spring1">
 <script src="/static/valley.js?v=valley3"></script>
+<link rel="icon" href="/static/brand-red.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/brand.css?v=1">
 </head>
 <body class="ready account">
 
@@ -37,7 +39,7 @@
       <li><a href="/documents" data-i18n="nav1">Документы</a></li>
     </ul>
 
-    <a class="wordmark" href="/">SnowClient</a>
+    <a class="wordmark" href="/"><img class="snow-brand" src="/static/brand-red.svg" width="32" height="32" alt="">SnowClient</a>
 
     <div class="mast-actions">
       <div class="lang-selector" id="langSelector">
@@ -181,7 +183,7 @@
                 <p data-i18n="clientNoSubDesc">Приобретите подписку или активируйте ключ во вкладке «Ключи и оплата», чтобы открыть доступ к скачиванию.</p>
               </div>
               <div class="client-locked-btns">
-                <a class="btn btn-primary" id="cabBuyClientBtn" href="#buy" style="border-radius:99px;" data-i18n="cabBuySub">Купить подписку</a>
+                <a class="btn btn-primary" id="cabBuyClientBtn" href="/#pricing" style="border-radius:99px;" data-i18n="cabBuySub">Купить подписку</a>
                 <button class="btn btn-outline" type="button" onclick="switchCabTab('keys')" data-i18n="cabActivate">Активировать ключ</button>
               </div>
             </div>
@@ -221,7 +223,7 @@
                 <h2 data-i18n="cabFunpayTitle">Покупка подписки</h2>
                 <p class="cab-card-sub" style="margin-bottom:0;" data-i18n="cabFunpayDesc">Выбор тарифа и автоматическая выдача подписки на аккаунт.</p>
               </div>
-              <a class="btn btn-primary" id="cabBuyKeysBtn" href="#buy" style="border-radius:99px;" data-i18n="cabBuySub">Купить подписку <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a>
+              <a class="btn btn-primary" id="cabBuyKeysBtn" href="/#pricing" style="border-radius:99px;" data-i18n="cabBuySub">Купить подписку</a>
             </div>
           </div>
         </section>
@@ -300,59 +302,6 @@
   </button>
 </nav>
 
-<!-- ═════ PAYMENT MODAL ═════ -->
-<div class="modal-overlay" id="modalPayment" onclick="closeModalOutside(event,'modalPayment')">
-  <div class="modal glass pay-modal">
-    <div class="pay-modal-head">
-      <h3>Выберите способ оплаты</h3>
-      <button class="modal-close" type="button" onclick="closeModal('payment')" aria-label="Закрыть">
-        <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#close"/></svg>
-      </button>
-    </div>
-
-    <div class="pay-modal-grid">
-      <div class="pay-left-col">
-        <div class="pay-methods-grid" id="payMethodsGrid"></div>
-        <div class="pay-info-box">
-          <strong>Информация</strong>
-          <span class="pay-info-warn">Важно:</span> после прямой оплаты подписка активируется автоматически на ваш аккаунт. При покупке через FunPay полученный ключ активируется в личном кабинете.
-        </div>
-      </div>
-
-      <div class="pay-summary">
-        <h4 class="pay-summary-title" id="paySummaryTitle">Покупка «SnowClient — 30 Дней»</h4>
-
-        <div class="pay-plans-tabs" id="payPlansTabs"></div>
-
-        <div class="chosen-brand" aria-live="polite"></div>
-        <div class="pay-total-row">
-          <span>К оплате:</span>
-          <span>
-            <span class="pay-total-old" id="payTotalOld" hidden></span>
-            <span class="pay-total-price" id="payTotalPrice">180 ₽</span>
-          </span>
-        </div>
-
-        <div class="pay-promo-row">
-          <input type="text" id="payPromoInput" class="pay-promo-input" placeholder="Введите промокод (не обязательно)" autocomplete="off" />
-          <button type="button" class="btn btn-outline" style="height:42px;padding:0 16px;" onclick="applyPayPromo()">OK</button>
-        </div>
-
-        <button type="button" class="btn btn-primary pay-btn-continue" id="payContinueBtn" onclick="submitPayment()">
-          <span class="spinner"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#loading"/></svg></span>
-          <span>Продолжить</span>
-        </button>
-
-        <a href="https://funpay.com/lots/offer?id=78533148" target="_blank" rel="noopener" class="pay-btn-funpay" id="payFunpayBtn">
-          <img class="brand-logo" width="24" height="24" src="/static/payments/funpay.png" alt="">
-          <span>Купить через FunPay</span>
-          
-        </a>
-      </div>
-    </div>
-  </div>
-</div>
-
 <canvas id="cabConfetti" aria-hidden="true"></canvas>
 <div class="toast" id="toast"><svg class="line-icon success-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#check"/></svg><svg class="line-icon error-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#alert"/></svg><span id="toastMsg"></span></div>
 
@@ -402,7 +351,7 @@
   requestAnimationFrame(frame);
 })();
 </script>
-<script src="cabinet.js?v=264b"></script>
+<script src="cabinet.js?v=inline1"></script>
 <script src="client-auth.js"></script>
 <script src="/spring-petals.js?v=spring1" defer></script>
 
