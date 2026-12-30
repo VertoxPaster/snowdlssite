@@ -211,7 +211,7 @@ function setupSmoothLinks() {
   document.querySelectorAll('a[href^="#"]').forEach(a => {
     a.addEventListener('click', e => {
       const href = a.getAttribute('href');
-      if (href === '#') return;
+      if (!href.startsWith('#') || href === '#') return;
       const target = document.querySelector(href);
       if (target) {
         e.preventDefault();
@@ -404,36 +404,12 @@ function buildFeatures() {
    PRICING
 ════════════════════════════════════════ */
 function buildPricing() {
-  const grid  = document.getElementById('pricingGrid');
-  const t     = CONFIG.i18n[currentLang];
-  const cur   = CONFIG.pricing.currency;
-  const valueLabel = {ru:'Выгодно',en:'Best value',uk:'Вигідно',pl:'Opłaca się',tr:'Avantajlı'}[currentLang] || 'Выгодно';
-  const winterCover = {month:'fox', '6months':'village', lifetime:'gift'};
-  grid.innerHTML = CONFIG.pricing.plans.map(plan => {
-    const dur = plan.duration[currentLang] ?? plan.duration.ru;
-    const price = Number.isInteger(plan.price) ? String(plan.price) : plan.price.toFixed(2);
-    return `
-      <button class="edition" type="button" data-plan="${plan.id}"
-        aria-label="${t.btnBuy} — ${dur}, ${price} ${cur}"
-        onclick="handleBuy('${plan.id}', '${dur}', '${price} ${cur}')">
-        <span aria-hidden="true" class="plan-cover cover-${winterCover[plan.id]}"></span>
-        <strong>${dur}</strong>
-        ${plan.id === 'lifetime' ? `<span class="value-badge">${valueLabel}</span>` : ''}
-        <span class="plan-cost">${price} <small>${cur}</small></span>
-        <span class="plan-action">${t.btnBuy}</span>
-        <i aria-hidden="true"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></i>
-      </button>`;
-  }).join('');
-
-  observeRevealElements();
+  const from = document.getElementById('snow-from');
+  if (from) from.textContent = 'от ' + Math.min(...CONFIG.pricing.plans.map(p => p.price)) + ' ' + CONFIG.pricing.currency;
+  window.dispatchEvent(new Event('pricingchange'));
 }
 
-/* ════════════════════════════════════════
-   ПОКУПКА — логика из config.js → payment
-════════════════════════════════════════ */
-/* ════════════════════════════════════════
-   ПОКУПКА — МОДАЛЬНОЕ ОКНО ВЫБОРА ОПЛАТЫ
-════════════════════════════════════════ */
+let checkoutPlans = CONFIG.pricing.plans;
 let selectedPayPlanId   = 'month';
 let selectedPayMethodId = 'cryptobot';
 let payPromoDiscount    = 0;
@@ -445,8 +421,9 @@ function handleBuy(planId) {
   openPaymentModal(planId || 'month');
 }
 
-function openPaymentModal(planId = 'month') {
-  const plans = CONFIG.pricing?.plans || [];
+function openPaymentModal(planId = 'month', options = CONFIG.pricing.plans) {
+  checkoutPlans = options;
+  const plans = checkoutPlans;
   selectedPayPlanId = plans.some(p => p.id === planId) ? planId : (plans[0]?.id || 'month');
   const methods = CONFIG.payment?.methods || [];
   if (!methods.some(m => m.id === selectedPayMethodId)) {
@@ -481,6 +458,16 @@ function renderPaymentModal() {
   if (!methodsGrid || !plansTabs) return;
 
   const methods = CONFIG.payment?.methods || [];
+  const nextVersion = selectedPayPlanId.startsWith('264-');
+  funpayBtn?.style.setProperty('display', nextVersion ? 'none' : '', 'important');
+  const info = document.querySelector('.pay-info-box');
+  if (info) {
+    if (!info.dataset.initial) info.dataset.initial = info.innerHTML;
+    if (nextVersion) info.textContent = selectedPayPlanId === '264-early'
+      ? 'После оплаты доступ к 26.4 откроется навсегда. Сборку можно скачать в кабинете.'
+      : 'Подписка на 26.4 начнётся с релиза. Предзаказ появится в кабинете после оплаты.';
+    else info.innerHTML = info.dataset.initial;
+  }
   PaymentBrands.selected(selectedPayMethodId);
   methodsGrid.innerHTML = methods.map(m => `
     <button type="button" aria-pressed="${m.id === selectedPayMethodId}" class="pay-method-card ${m.id === selectedPayMethodId ? 'active' : ''}" onclick="selectPayMethod('${m.id}')">
@@ -490,7 +477,7 @@ function renderPaymentModal() {
     </button>
   `).join('');
 
-  const plans = CONFIG.pricing?.plans || [];
+  const plans = checkoutPlans;
   const cur   = CONFIG.pricing?.currency || '₽';
   plansTabs.innerHTML = plans.map(p => {
     const dur = p.duration[currentLang] || p.duration.ru;
@@ -506,10 +493,10 @@ function renderPaymentModal() {
     const dur = plan.duration[currentLang] || plan.duration.ru;
     const basePrice = Number(plan.price) || 0;
     const finalPrice = payPromoDiscount > 0
-      ? Math.max(1, Math.round(basePrice * (1 - payPromoDiscount / 100)))
+      ? Math.max(1, Math.round(basePrice * (100 - payPromoDiscount) / 100))
       : basePrice;
 
-    if (titleEl) titleEl.textContent = `Покупка «${CONFIG.clientName} — ${dur}»`;
+    if (titleEl) titleEl.textContent = `Покупка «${CONFIG.clientName}${nextVersion ? " 26.4" : ""} — ${dur}»`;
     if (priceEl) priceEl.textContent = `${finalPrice} ${cur}`;
     if (oldPriceEl) {
       oldPriceEl.hidden = payPromoDiscount <= 0;
@@ -544,7 +531,7 @@ async function applyPayPromo() {
       payPromoDiscount = 0;
       payAppliedPromo = '';
       renderPaymentModal();
-      showToast('Промокод не найден или неактивен', 'error');
+      showToast(r.message || 'Промокод не найден или неактивен', 'error');
     }
   } catch (e) {
     showToast(e.message, 'error');
@@ -568,14 +555,15 @@ async function submitPayment() {
       body: {
         planId: selectedPayPlanId,
         method: selectedPayMethodId,
+        expectedAmount: Number.parseInt(document.getElementById("payTotalPrice").textContent, 10),
         promoCode: payAppliedPromo
       }
     });
     if (r.payUrl) {
       closeModal('payment');
-      showToast('Счёт создан. Оплатите в Crypto Bot — подписка выдастся автоматически', 'info');
+      showToast('Счёт создан. После оплаты заказ появится в кабинете', 'info');
       watchPayment(r.orderId);
-      if (!window.open(r.payUrl, '_blank', 'noopener')) location.href = r.payUrl;
+      location.assign(r.payUrl);
       return;
     }
     showToast(r.message || 'Счёт сформирован', 'success');
@@ -599,7 +587,7 @@ function watchPayment(orderId) {
       if (r.paid) {
         clearInterval(t);
         try { localStorage.removeItem('snw_order'); } catch {}
-        showToast(orderId.startsWith('BAL-') ? 'Баланс пополнен' : 'Оплата получена! Подписка активирована', 'success');
+        showToast(orderId.startsWith('BAL-') ? 'Баланс пополнен' : (r.preorder ? 'Предзаказ 26.4 оплачен' : 'Оплата получена! Подписка активирована'), 'success');
         setTimeout(() => location.reload(), 1200);
       } else if (r.status === 'expired') {
         clearInterval(t);
@@ -879,6 +867,7 @@ function fillAvatar(el, avatar, uname) {
 }
 
 function renderAuthUI() {
+  window.dispatchEvent(new Event('sessionchange'));
   const btn   = document.getElementById('navAuth');
   const name  = document.getElementById('navAuthName');
   const bal   = document.getElementById('navAuthBal');
@@ -1388,3 +1377,4 @@ async function checkSessionAlive() {
 }
 setInterval(checkSessionAlive, 10000);
 document.addEventListener('visibilitychange', checkSessionAlive);
+

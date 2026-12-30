@@ -181,7 +181,16 @@ function renderProfile() {
   const adminBtn = document.getElementById('cabAdminBtn');
   if (adminBtn) {
     adminBtn.hidden = u.role !== 'admin';
-    adminBtn.href = CONFIG.auth?.adminUrl || '/admin';
+    adminBtn.href = '/admin';
+    adminBtn.onclick = async event => {
+      event.preventDefault();
+      try {
+        await api('/api/admin/entry', {method:'POST', body:{}});
+        sessionStorage.setItem('vortex_token', getToken());
+        sessionStorage.setItem('vortex_t0', String(Date.now()));
+        location.assign('/admin');
+      } catch (e) { showToast(e.message,'error'); }
+    };
   }
 
   // Запуски клиента
@@ -327,7 +336,7 @@ async function loadPurchases() {
     ul.innerHTML = list.map((p, i) => {
       const expMs = p.expires_at ? Date.parse(p.expires_at) : NaN;
       const isExpired = !isNaN(expMs) && expMs < now;
-      const badgeText = p.expires_at
+      const badgeText = p.waiting ? "Ожидает релиза" : p.expires_at
         ? (isExpired ? `${tt('cabExpired')} (${fmtDate(p.expires_at)})` : `${tt('cabUntil')}${fmtDate(p.expires_at)}`)
         : tt('cabForever');
 
@@ -338,8 +347,23 @@ async function loadPurchases() {
             <div class="cab-purchase-meta">${PaymentBrands.history(p)}<span>${esc(fmtDate(p.purchased_at))}</span></div>
           </div>
           <span class="cab-purchase-badge ${isExpired ? 'expired' : ''}">${esc(badgeText)}</span>
+          ${p.source === 'preorder' && p.active ? '<button class="btn btn-primary" type="button" id="download264">Скачать 26.4</button>' : ''}
         </li>`;
     }).join('');
+    const download = ul.querySelector('#download264');
+    if (download) download.onclick = async () => {
+      download.disabled = true;
+      try {
+        const response = await fetch('/api/loader/download-264', {headers:{Authorization:'Bearer '+getToken()}});
+        if (!response.ok) throw new Error((await response.json()).message);
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(await response.blob());
+        link.download = 'SnowClient-26.4.exe';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      } catch (e) { showToast(e.message, 'error'); }
+      finally { download.disabled = false; }
+    };
   } catch (e) {
     if (e.status === 401) return handleExpired();
     ul.innerHTML = `<li class="cab-empty">${esc(e.message)}</li>`;
@@ -689,7 +713,7 @@ function renderPaymentModal() {
     const dur = plan.duration[currentLang] || plan.duration.ru;
     const basePrice = Number(plan.price) || 0;
     const finalPrice = payPromoDiscount > 0
-      ? Math.max(1, Math.round(basePrice * (1 - payPromoDiscount / 100)))
+      ? Math.max(1, Math.round(basePrice * (100 - payPromoDiscount) / 100))
       : basePrice;
 
     if (titleEl) titleEl.textContent = `Покупка «${CONFIG.clientName} — ${dur}»`;
@@ -727,7 +751,7 @@ async function applyPayPromo() {
       payPromoDiscount = 0;
       payAppliedPromo = '';
       renderPaymentModal();
-      showToast('Промокод не найден или неактивен', 'error');
+      showToast(r.message || 'Промокод не найден или неактивен', 'error');
     }
   } catch (e) {
     showToast(e.message, 'error');
@@ -751,6 +775,7 @@ async function submitPayment() {
       body: {
         planId: selectedPayPlanId,
         method: selectedPayMethodId,
+        expectedAmount: Number.parseInt(document.getElementById("payTotalPrice").textContent, 10),
         promoCode: payAppliedPromo
       }
     });
@@ -758,7 +783,7 @@ async function submitPayment() {
       closeModal('payment');
       showToast('Счёт создан. Оплатите в Crypto Bot — подписка выдастся автоматически', 'info');
       watchPayment(r.orderId);
-      if (!window.open(r.payUrl, '_blank', 'noopener')) location.href = r.payUrl;
+      location.assign(r.payUrl);
       return;
     }
     showToast(r.message || 'Счёт сформирован', 'success');
@@ -782,7 +807,7 @@ function watchPayment(orderId) {
       if (r.paid) {
         clearInterval(t);
         try { localStorage.removeItem('snw_order'); } catch {}
-        showToast(orderId.startsWith('BAL-') ? 'Оплата получена' : 'Оплата получена! Подписка активирована', 'success');
+        showToast(orderId.startsWith('BAL-') ? 'Оплата получена' : (r.preorder ? 'Предзаказ 26.4 оплачен' : 'Оплата получена! Подписка активирована'), 'success');
         setTimeout(() => location.reload(), 1200);
       } else if (r.status === 'expired') {
         clearInterval(t);

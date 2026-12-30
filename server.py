@@ -407,7 +407,6 @@ def _tx(fn):
                     with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
                         res = fn(cur)
                     conn.commit()
-                    return res
                 except Exception:
                     try:
                         conn.rollback()
@@ -427,6 +426,7 @@ def _tx(fn):
                 raise
             else:
                 _pool.putconn(conn)
+                return res
         raise last
 
 
@@ -497,6 +497,12 @@ def init_db():
             token TEXT PRIMARY KEY,
             user_id INTEGER NOT NULL,
             created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS client_preorders(
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            version TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY(user_id, version)
         );
         CREATE TABLE IF NOT EXISTS inventory(
             user_id INTEGER NOT NULL,
@@ -744,6 +750,43 @@ def issue_check_token(user_id) -> str:
 
 def fetch_cosmetics():
     return _cosmetics_cache["data"] or []
+
+
+def iso_at(ts):
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(ts)) + ".000Z"
+
+
+# 12 January 2027, 00:00 Moscow (UTC+3).
+PRICE_SWITCH_264 = calendar.timegm((2027, 1, 11, 21, 0, 0))
+BUILD_264 = os.path.join(ROOT, "private", "SnowClient-26.4.exe")
+RELEASE_264 = int(os.environ.get("SNOW_264_RELEASE_UNIX") or 0)
+
+
+def build_ready_264():
+    return os.path.isfile(BUILD_264) and os.path.getsize(BUILD_264) > 0
+
+
+def plans_264():
+    return [
+        {"id": 26401, "slug": "264-month", "title": "SnowClient 26.4 — 30 дней", "price": 199},
+        {"id": 26402, "slug": "264-life", "title": "SnowClient 26.4 — Навсегда",
+         "price": 699 if time.time() < PRICE_SWITCH_264 else 799},
+        {"id": 26403, "slug": "264-early", "title": "SnowClient 26.4 — Ранний доступ навсегда",
+         "price": 909, "disabled": not build_ready_264()},
+    ]
+
+
+def checkout_product(pid):
+    return next((p for p in plans_264() if pid in (p["slug"], p["id"])), None) or find_product(pid)
+
+
+def access_264(row):
+    early = row["product_id"] == 26403
+    start = max(RELEASE_264, calendar.timegm(time.strptime(row["purchased_at"][:19], "%Y-%m-%dT%H:%M:%S")))
+    expires = start + 30*86400 if RELEASE_264 and row["product_id"] == 26401 else None
+    active = early or bool(RELEASE_264 and time.time() >= start and (not expires or time.time() < expires))
+    return {"active": active, "expires_at": iso_at(expires) if expires else None,
+            "waiting": not early and (not RELEASE_264 or time.time() < start)}
 
 
 def fetch_products():
@@ -1140,6 +1183,8 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str, pak_token_
     session_vault_key = os.urandom(32)
     vm_env_mask = os.urandom(32)
     hb_pepper = _get_env_hex32("SERVER_HB_PEPPER")
+    mod_master_key = _get_env_hex32("MOD_MASTER_KEY")
+    obf_seed_32 = hmac.new(mod_master_key, b"snow-obf-key-v1", hashlib.sha256).digest()
     im = _load_integrity_manifest()
 
     server_hb_secret = hmac.new(
@@ -1216,7 +1261,7 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str, pak_token_
     vm_blob = vm_signed_core + ecdsa_vm_sig
     vm_payload_b64 = base64.b64encode(vm_blob).decode("ascii")
 
-    # 2. Конверт для jvm_ext.dll: iv(12) + tag(16) + ct(160) + server_pub(65) + ecdsa_sig(64)
+    # 2. Конверт для jvm_ext.dll (v5): iv(12) + tag(16) + ct(192) + server_pub(65) + ecdsa_sig(64) = 349 bytes
     wrap_key = HKDF(
         algorithm=hashes.SHA256(),
         length=32,
@@ -1231,6 +1276,7 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str, pak_token_
         + jvm_sha_bytes
         + stub_init_sha_bytes
         + native_bridge_sha_bytes
+        + obf_seed_32
     )
     ct_and_tag = AESGCM(wrap_key).encrypt(iv, plaintext, aad)
     ciphertext = ct_and_tag[:-16]
@@ -1668,13 +1714,7 @@ def auth_register(h, body, user):
     note_fail("reg:" + h.client_ip())
     if _db1("SELECT id FROM users WHERE lower(username)=lower(?) OR lower(email)=lower(?)", (username, email)):
         return h.json_out({"message": "Пользователь с таким ником или email уже существует"}, 400)
-    boot_u = os.environ.get("ADMIN_USERNAME", "").lower()
-    boot_e = os.environ.get("ADMIN_EMAIL", "").lower()
-    is_boot = bool(
-        boot_u and boot_e and username.lower() == boot_u and email == boot_e
-        and not _db1("SELECT 1 FROM users WHERE role='admin'")
-    )
-    role = "admin" if is_boot else "user"
+    role = "user"
     try:
         uid = _db1(
             "INSERT INTO users(username,email,pass_hash,role,created_at,terms_accepted_at,terms_version)"
@@ -1858,8 +1898,11 @@ def purchase_product(h, body, user):
         urow = cur.fetchone()
         if not urow:
             return ("err", 401, {"message": "Не авторизован"})
-        if is_hwid_reset(prod) and not (urow.get("hwid") or "").strip():
-            return ("err", 400, {"message": "HWID не привязан — сбрасывать нечего"})
+        if pending_order(cur, user["id"]):
+            return ("err", 409, {"message":"Уже есть открытый счёт"})
+        reason = purchase_block(cur, user["id"], prod["id"])
+        if reason:
+            return ("err", 409, {"message":reason})
         cur_bal = float(urow["balance"])
         if cur_bal < price:
             return ("err", 400, {"message": "Недостаточно средств. Требуется: %.2f ₽, у вас: %.2f ₽" % (price, cur_bal)})
@@ -2225,23 +2268,28 @@ def keys_activate(h, body, user):
         return h.json_out({"message": "Слишком много попыток. Подождите 15 минут"}, 429)
     if not key or len(key) > 64:
         return h.json_out({"message": "Ключ недействителен или уже использован"}, 400)
-    peek = _db1("SELECT product_id FROM keys WHERE upper(key)=? AND used_by IS NULL", (key,))
-    if peek and is_hwid_reset(find_product(peek["product_id"])) and not (user.get("hwid") or "").strip():
-        return h.json_out({"message": "HWID не привязан — ключ сброса пока не нужен. Ключ не потрачен"}, 400)
-    row = _db1(
-        "UPDATE keys SET used_by=?, used_at=? WHERE upper(key)=? AND used_by IS NULL RETURNING key, product_id",
-        (user["id"], now_iso(), key),
-    )
-    if not row:
+    def activate(cur):
+        cur.execute("SELECT id FROM users WHERE id=%s FOR UPDATE", (user["id"],))
+        cur.execute("SELECT product_id FROM keys WHERE upper(key)=%s AND used_by IS NULL FOR UPDATE", (key,))
+        row = cur.fetchone()
+        prod = find_product(row["product_id"]) if row else None
+        if not prod:
+            return None, "Ключ недействителен или уже использован"
+        if pending_order(cur, user["id"]):
+            return None, "Уже есть открытый счёт. Ключ не потрачен."
+        reason = purchase_block(cur, user["id"], prod["id"])
+        if reason:
+            return None, reason + " Ключ не потрачен."
+        cur.execute("UPDATE keys SET used_by=%s, used_at=%s WHERE upper(key)=%s AND used_by IS NULL",
+                    (user["id"], now_iso(), key))
+        _grant_product_cur(cur, user["id"], prod, "key")
+        return prod, None
+
+    prod, error = _tx(activate)
+    if error:
         note_fail(k_u)
         note_fail(k_ip)
-        return h.json_out({"message": "Ключ недействителен или уже использован"}, 400)
-    prod = find_product(row["product_id"]) or {"id": row["product_id"], "title": "Подписка SnowClient #%s" % row["product_id"], "price": 0}
-    try:
-        grant_product(user["id"], prod, "key")
-    except Exception:
-        _db("UPDATE keys SET used_by=NULL, used_at=NULL WHERE key=?", (row["key"],))
-        raise
+        return h.json_out({"message": error}, 400)
     product = {"id": prod.get("id"), "title": prod.get("title")}
     return h.json_out({"success": True, "data": {"product": dict(product)}, "product": dict(product)})
 
@@ -2322,35 +2370,110 @@ def _release_reserved_promo_cur(cur, order_id: str, user_id: int, promo_code: st
 
 def settle_payment(order_id):
     def do_settle(cur):
-        cur.execute(
-            "UPDATE payments SET status='paid', paid_at=%s WHERE order_id=%s AND status='pending' RETURNING *",
-            (now_iso(), order_id),
-        )
+        cur.execute("UPDATE payments SET status='paid',paid_at=%s WHERE order_id=%s "
+                    "AND status='pending' RETURNING *", (now_iso(), order_id))
         row = cur.fetchone()
         if not row:
             return False
-        prod = dict(find_product(row["product_id"]) or {"id": row["product_id"], "title": "Подписка SnowClient", "duration": None})
-        prod["price"] = row["amount"]
-        _grant_product_cur(cur, row["user_id"], prod, "pay", row.get("payment_method") or "cryptobot")
+        prod = checkout_product(row["product_id"])
+        if not prod:
+            raise ValueError("Unknown payment product")
+        cur.execute("SELECT id FROM users WHERE id=%s FOR UPDATE", (row["user_id"],))
         if row["promo"]:
-            cur.execute("SELECT 1 FROM promo_uses WHERE code=%s AND user_id=%s", (row["promo"], row["user_id"]))
+            cur.execute("SELECT 1 FROM promo_uses WHERE code=%s AND user_id=%s AND order_id=%s",
+                        (row["promo"], row["user_id"], order_id))
             if not cur.fetchone():
-                cur.execute(
-                    "UPDATE promocodes SET uses=uses+1"
-                    " WHERE code=%s AND (max_uses=0 OR uses<max_uses)"
-                    " RETURNING discount",
-                    (row["promo"],),
-                )
-                d = cur.fetchone()
-                if d:
-                    cur.execute(
-                        "INSERT INTO promo_uses(code,user_id,order_id,discount,amount,used_at)"
-                        " VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-                        (row["promo"], row["user_id"], order_id, int(d["discount"]), row["amount"], now_iso()),
-                    )
+                raise ValueError("Missing promo reservation")
+        if prod["id"] in (26401, 26402, 26403):
+            cur.execute("INSERT INTO orders_264(user_id, product_id, order_id, title, amount, purchased_at, payment_method) "
+                        "VALUES(%s,%s,%s,%s,%s,%s,%s)",
+                        (row["user_id"], prod["id"], order_id, prod["title"], row["amount"],
+                         row["paid_at"], row["payment_method"]))
+        else:
+            _grant_product_cur(cur, row["user_id"], dict(prod, price=row["amount"]), "pay", row["payment_method"])
         return True
-
     return _tx(do_settle)
+
+
+def close_unpaid(order_id, previous, status):
+    def close(cur):
+        cur.execute("UPDATE payments SET status=%s WHERE order_id=%s AND status=%s RETURNING user_id,promo",
+                    (status, order_id, previous))
+        row = cur.fetchone()
+        if row:
+            _release_reserved_promo_cur(cur, order_id, row["user_id"], row["promo"])
+    _tx(close)
+
+
+def invoice_matches(row, inv):
+    try:
+        return (int(inv["invoice_id"]) == int(row["invoice_id"]) and inv.get("payload") == row["order_id"]
+                and inv.get("currency_type") == "fiat" and inv.get("fiat") == "RUB"
+                and float(inv["amount"]) == float(row["amount"]) > 0)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
+def refresh_payment(row):
+    result = crypto_call("getInvoices", {"invoice_ids": str(row["invoice_id"])})
+    items = result.get("items", []) if isinstance(result, dict) else result
+    if not items or not invoice_matches(row, items[0]):
+        return
+    if items[0].get("status") == "paid":
+        settle_payment(row["order_id"])
+    elif items[0].get("status") == "expired":
+        close_unpaid(row["order_id"], "pending", "expired")
+
+
+def reconcile_orders():
+    # A closed browser must not hold the last use of a promo indefinitely.
+    while True:
+        try:
+            _run("DELETE FROM rate_limits WHERE reset_at<?", (time.time(),), False)
+            for row in _db("SELECT * FROM payments WHERE status='creating' AND created_at<?", (iso_at(time.time()-300),)):
+                close_unpaid(row["order_id"], "creating", "failed")
+            for row in _db("SELECT * FROM payments WHERE status='pending' AND created_at<? "
+                           "ORDER BY random() LIMIT 30", (iso_at(time.time()-3605),)):
+                try:
+                    refresh_payment(row)
+                except Exception:
+                    logger.warning("Invoice reconciliation deferred: %s", row["order_id"])
+        except Exception:
+            logger.exception("Order reconciliation failed")
+        time.sleep(60)
+
+
+def purchase_block(cur, uid, pid):
+    if pid in (26401, 26402, 26403):
+        cur.execute("SELECT 1 FROM orders_264 WHERE user_id=%s", (uid,))
+        if cur.fetchone():
+            return "Версия 26.4 уже куплена. Проверьте личный кабинет."
+    elif pid == 5:
+        cur.execute("SELECT hwid FROM users WHERE id=%s", (uid,))
+        if not (cur.fetchone()["hwid"] or "").strip():
+            return "HWID не привязан"
+    else:
+        cur.execute("SELECT 1 FROM purchases WHERE user_id=%s AND (expires_at IS NULL OR expires_at='' "
+                    "OR expires_at>%s) LIMIT 1", (uid, now_iso()))
+        if cur.fetchone():
+            return "У вас уже есть активная подписка. Повторная покупка недоступна."
+    return None
+
+
+def pending_order(cur, uid):
+    cur.execute("SELECT * FROM payments WHERE user_id=%s AND status IN ('creating','pending') "
+                "ORDER BY created_at DESC LIMIT 1", (uid,))
+    return cur.fetchone()
+
+
+def limited(key, limit, window):
+    now = time.time()
+    row = _db1("INSERT INTO rate_limits(bucket_key,hits,reset_at) VALUES(?,1,?) "
+               "ON CONFLICT(bucket_key) DO UPDATE SET "
+               "hits=CASE WHEN rate_limits.reset_at<=? THEN 1 ELSE rate_limits.hits+1 END, "
+               "reset_at=CASE WHEN rate_limits.reset_at<=? THEN EXCLUDED.reset_at ELSE rate_limits.reset_at END "
+               "RETURNING hits", (key, now+window, now, now))
+    return row["hits"] > limit
 
 
 @route("POST", "/api/payments/create")
@@ -2360,65 +2483,67 @@ def payments_create(h, body, user):
     if not require(user):
         return h.json_out({"message": "Сначала войдите в аккаунт"}, 401)
     if not CRYPTO_TOKEN:
-        return h.json_out({"message": "Оплата криптой временно недоступна. Используйте FunPay"}, 400)
-    k = "pay:%s" % user["id"]
-    if throttled(k, 10, 600):
+        return h.json_out({"message": "Оплата временно недоступна. Попробуйте позже"}, 400)
+    uid = user["id"]
+    if limited(f"pay:{uid}", 10, 600):
         return h.json_out({"message": "Слишком много попыток, подождите немного"}, 429)
-    note_fail(k, 600)
-    prod = find_product(body.get("planId") or body.get("productId"))
-    if not prod or prod.get("hidden"):
+    pid = body.get("planId") or body.get("productId")
+    if type(pid) not in (str,int):
         return h.json_out({"message": "Тариф не найден"}, 400)
-    assets = CRYPTO_ASSETS.get(str(body.get("method") or "cryptobot").strip().lower())
+    prod = checkout_product(pid)
+    if not prod or prod.get("hidden") or prod.get("disabled"):
+        return h.json_out({"message": "Тариф недоступен"}, 400)
+    method = str(body.get("method") or "cryptobot").strip().lower()
+    assets = CRYPTO_ASSETS.get(method)
     if not assets:
         return h.json_out({"message": "Способ оплаты недоступен"}, 400)
-    price = float(prod.get("price") or 0)
-    order_id = "SNW-" + secrets.token_hex(6).upper()
-    raw_promo = str(body.get("promoCode") or "").strip().upper()[:32]
-    promo_code, discount, amount = None, 0, int(price)
+    order_id = "SNW-" + secrets.token_hex(12).upper()
+    promo_code = str(body.get("promoCode") or "").strip().upper() or None
+    if promo_code and not re.fullmatch(r"[A-Z0-9_-]{2,24}", promo_code):
+        return h.json_out({"message": "Неверный промокод"}, 400)
 
-    if raw_promo:
-        def reserve_promo(cur):
-            now_s = now_iso()
-            # Release any earlier unpaid pending order by this same user for this promo code
-            cur.execute(
-                "UPDATE payments SET status='cancelled' WHERE user_id=%s AND promo=%s AND status='pending' RETURNING order_id",
-                (user["id"], raw_promo),
-            )
-            for old_ord in cur.fetchall():
-                _release_reserved_promo_cur(cur, old_ord["order_id"], user["id"], raw_promo)
-
-            cur.execute("SELECT * FROM promocodes WHERE code=%s FOR UPDATE", (raw_promo,))
-            p = cur.fetchone()
-            if not p or not p["active"]:
-                return (None, 0, 0, "Промокод не найден")
-            if p["expires_at"] and p["expires_at"] < now_s:
-                return (None, 0, 0, "Срок действия промокода истёк")
-            cur.execute("SELECT 1 FROM promo_uses WHERE code=%s AND user_id=%s", (raw_promo, user["id"]))
+    def reserve(cur):
+        cur.execute("SELECT id FROM users WHERE id=%s AND banned=0 FOR UPDATE", (uid,))
+        if not cur.fetchone():
+            return {"message":"Нет доступа"}, 403
+        prior = pending_order(cur, uid)
+        if prior:
+            if (prior["status"] == "pending" and prior["pay_url"] and prior["product_id"] == prod["id"]
+                    and prior["promo"] == promo_code and prior["payment_method"] == method
+                    and body.get("expectedAmount", prior["amount"]) == prior["amount"]):
+                return {"success":True, "orderId":prior["order_id"], "amount":prior["amount"], "payUrl":prior["pay_url"]}, 200
+            return {"message":"Уже есть открытый счёт. Завершите оплату или дождитесь истечения срока счёта (до часа)."}, 409
+        reason = purchase_block(cur, uid, prod["id"])
+        if reason:
+            return {"message":reason}, 409
+        price = checkout_product(prod["id"])["price"]
+        disc = 0
+        now = now_iso()
+        if promo_code:
+            cur.execute("SELECT * FROM promocodes WHERE code=%s FOR UPDATE", (promo_code,))
+            promo = cur.fetchone()
+            if (not promo or not promo["active"] or (promo["expires_at"] and promo["expires_at"] <= now)
+                    or (promo["max_uses"] and promo["uses"] >= promo["max_uses"])):
+                return {"message":"Промокод недоступен"}, 400
+            cur.execute("SELECT 1 FROM promo_uses WHERE code=%s AND user_id=%s", (promo_code,uid))
             if cur.fetchone():
-                return (None, 0, 0, "Вы уже использовали этот промокод")
-            cur.execute(
-                "UPDATE promocodes SET uses=uses+1"
-                " WHERE code=%s AND active=1"
-                " AND (expires_at IS NULL OR expires_at>=%s)"
-                " AND (max_uses=0 OR uses<max_uses)"
-                " RETURNING code, discount",
-                (raw_promo, now_s),
-            )
-            upd = cur.fetchone()
-            if not upd:
-                return (None, 0, 0, "Промокод закончился")
-            disc = int(upd["discount"])
-            amt = max(1, int(price * (100 - disc) / 100 + 0.5)) if disc else int(price)
-            cur.execute(
-                "INSERT INTO promo_uses(code,user_id,order_id,discount,amount,used_at) VALUES(%s,%s,%s,%s,%s,%s)",
-                (upd["code"], user["id"], order_id, disc, amt, now_s),
-            )
-            return (upd["code"], disc, amt, None)
+                return {"message":"Вы уже использовали этот промокод"}, 409
+            disc = int(promo["discount"])
+        amount = max(1, (price * (100-disc) + 50)//100)
+        if body.get("expectedAmount", None if prod["id"] >= 26401 else amount) != amount:
+            return {"message":"Цена изменилась. Обновите страницу и проверьте сумму."}, 409
+        if promo_code:
+            cur.execute("UPDATE promocodes SET uses=uses+1 WHERE code=%s", (promo_code,))
+            cur.execute("INSERT INTO promo_uses(code,user_id,order_id,discount,amount,used_at) VALUES(%s,%s,%s,%s,%s,%s)",
+                        (promo_code,uid,order_id,disc,amount,now))
+        cur.execute("INSERT INTO payments(order_id,user_id,product_id,amount,promo,created_at,payment_method,status) "
+                    "VALUES(%s,%s,%s,%s,%s,%s,%s,'creating')",
+                    (order_id,uid,prod["id"],amount,promo_code,now,method))
+        return amount, 201
 
-        promo_code, discount, amount, promo_err = _tx(reserve_promo)
-        if not promo_code:
-            return h.json_out({"message": promo_err or "Промокод не найден"}, 400)
-
+    amount, code = _tx(reserve)
+    if code != 201:
+        return h.json_out(amount, code)
     params = {
         "currency_type": "fiat", "fiat": "RUB", "amount": str(amount),
         "accepted_assets": assets, "description": prod["title"][:200],
@@ -2430,23 +2555,17 @@ def payments_create(h, body, user):
         params.pop("accepted_assets", None)
     try:
         inv = crypto_call("createInvoice", params, post=True)
+        pay_url = (inv.get("bot_invoice_url") if method == "cryptobot" else inv.get("web_app_invoice_url"))
+        pay_url = pay_url or inv.get("bot_invoice_url") or inv.get("web_app_invoice_url") or inv.get("pay_url")
+        if not pay_url or urlsplit(pay_url).scheme != "https" or not inv.get("invoice_id"):
+            raise ValueError("Missing invoice")
     except Exception:
-        if promo_code:
-            try:
-                _tx(lambda cur: _release_reserved_promo_cur(cur, order_id, user["id"], promo_code))
-            except Exception:
-                logger.exception("Failed to release promo reservation after invoice error")
-        traceback.print_exc()
-        return h.json_out({"message": "Не удалось создать счёт, попробуйте позже или купите через FunPay"}, 502)
-    method = str(body.get("method") or "cryptobot").strip().lower()
-    if method == "cryptobot":
-        pay_url = inv.get("bot_invoice_url") or inv.get("web_app_invoice_url") or inv.get("pay_url")
-    else:
-        pay_url = inv.get("web_app_invoice_url") or inv.get("bot_invoice_url") or inv.get("pay_url")
-    _db(
-        "INSERT INTO payments(order_id,user_id,product_id,amount,promo,invoice_id,created_at,payment_method) VALUES(?,?,?,?,?,?,?,?)",
-        (order_id, user["id"], int(prod["id"]), amount, promo_code, inv["invoice_id"], now_iso(), method),
-    )
+        close_unpaid(order_id, "creating", "failed")
+        return h.json_out({"message": "Не удалось создать счёт, попробуйте позже"}, 502)
+    saved = _db1("UPDATE payments SET invoice_id=?,pay_url=?,status='pending' "
+                 "WHERE order_id=? AND status='creating' RETURNING order_id", (inv["invoice_id"],pay_url,order_id))
+    if not saved:
+        return h.json_out({"message":"Не удалось сохранить счёт"}, 503)
     return h.json_out({"success": True, "orderId": order_id, "amount": amount, "payUrl": pay_url})
 
 
@@ -2468,17 +2587,9 @@ def payments_webhook(h, body, user):
         if not order_id:
             return h.json_out({"ok": False}, 400)
         pay_row = _db1("SELECT * FROM payments WHERE order_id=?", (order_id,))
-        if not pay_row:
-            return h.json_out({"ok": True})
-        try:
-            inv_id_match = pay_row.get("invoice_id") is not None and int(inv.get("invoice_id")) == int(pay_row["invoice_id"])
-            inv_amt = float(inv.get("amount") or 0)
-        except (TypeError, ValueError):
-            return h.json_out({"ok": False}, 400)
-        if not inv_id_match or (inv_amt + 1e-6) < float(pay_row["amount"]):
-            logger.warning("Webhook invoice mismatch for order_id=%s", order_id)
-            return h.json_out({"ok": False}, 400)
-        if inv.get("currency_type") == "fiat" and str(inv.get("fiat") or "").upper() != "RUB":
+        if not pay_row or pay_row["status"] == "creating":
+            return h.json_out({"ok": False}, 503)
+        if not invoice_matches(pay_row, inv):
             return h.json_out({"ok": False}, 400)
         settle_payment(order_id)
     return h.json_out({"ok": True})
@@ -2491,44 +2602,54 @@ def payments_status(h, mo, body, user):
     row = _db1("SELECT * FROM payments WHERE order_id=? AND user_id=?", (mo.group(1), user["id"]))
     if not row:
         return h.json_out({"message": "Заказ не найден"}, 404)
-    status = row["status"]
-    if status == "pending":
+    if row["status"] == "pending" and not limited("poll:%s" % user["id"], 24, 60):
         try:
-            res = crypto_call("getInvoices", {"invoice_ids": str(row["invoice_id"])})
-            items = res.get("items", []) if isinstance(res, dict) else res
-            inv = items[0] if items else None
-            st = inv.get("status", "active") if isinstance(inv, dict) else "active"
-            if st == "paid" and isinstance(inv, dict):
-                if int(inv.get("invoice_id") or 0) == int(row["invoice_id"] or -1) and (float(inv.get("amount") or 0) + 1e-6) >= float(row["amount"]):
-                    settle_payment(row["order_id"])
-                    status = "paid"
-            elif st == "expired":
-                def expire_ord(cur):
-                    cur.execute(
-                        "UPDATE payments SET status='expired' WHERE order_id=%s AND status='pending' RETURNING user_id, promo",
-                        (row["order_id"],),
-                    )
-                    er = cur.fetchone()
-                    if er and er.get("promo"):
-                        _release_reserved_promo_cur(cur, row["order_id"], er["user_id"], er["promo"])
-                _tx(expire_ord)
-                status = "expired"
+            refresh_payment(row)
         except Exception:
-            traceback.print_exc()
-    return h.json_out({"success": True, "status": status, "paid": status == "paid"})
+            logger.warning("Invoice status unavailable: %s", row["order_id"])
+        row = _db1("SELECT * FROM payments WHERE order_id=?", (row["order_id"],))
+    return h.json_out({"success": True, "status": row["status"], "paid": row["status"] == "paid",
+                       "preorder": row["product_id"] in (26401,26402)})
 
 
 @route("POST", "/api/orders/check-promo")
 def check_promo(h, body, user):
-    k = "promo:" + h.client_ip()
-    if throttled(k, 30, 600):
+    if not user:
+        return h.json_out({"message": "Войдите для проверки промокода"}, 401)
+    if limited("promo_u:%s" % user["id"], 15, 600) or limited("promo_ip:" + h.client_ip(), 50, 600):
         return h.json_out({"message": "Слишком много попыток"}, 429)
-    p, err = promo_lookup(body.get("code"), user["id"] if user else None)
+    p, err = promo_lookup(body.get("code"), user["id"])
     if not p:
-        note_fail(k)
         return h.json_out({"success": True, "valid": False, "discount": 0, "message": err or "Промокод не найден"})
     d = int(p["discount"])
     return h.json_out({"success": True, "valid": True, "discount": d, "data": {"valid": True, "discount": d}})
+
+
+@route("GET", "/api/preorders/26.4")
+def preorder_status(h, body, user):
+    row = _db1("SELECT * FROM orders_264 WHERE user_id=?", (user["id"],)) if user else None
+    return h.json_out({"success": True, "plans": plans_264(), "owned": row["product_id"] if row else None,
+                       "sale": time.time() < PRICE_SWITCH_264, "switchAt": PRICE_SWITCH_264})
+
+
+@route("GET", "/api/loader/download-264")
+def download_264(h, body, user):
+    if not user:
+        return h.json_out({"message": "Войдите в аккаунт"}, 401)
+    row = _db1("SELECT * FROM orders_264 WHERE user_id=?", (user["id"],))
+    if not row or not access_264(row)["active"]:
+        return h.json_out({"message": "Нет доступа к версии 26.4"}, 403)
+    if not build_ready_264():
+        return h.json_out({"message": "Сборка пока недоступна"}, 503)
+    with open(BUILD_264, "rb") as f:
+        h.send_response(200)
+        h.send_header("Content-Type", "application/octet-stream")
+        h.send_header("Cache-Control", "private, no-store")
+        h.send_header("Content-Disposition", 'attachment; filename="SnowClient-26.4.exe"')
+        h.send_header("Content-Length", str(os.fstat(f.fileno()).st_size))
+        h.end_headers()
+        while chunk := f.read(65536):
+            h.wfile.write(chunk)
 
 
 @route("GET", "/api/users/products")
@@ -2549,6 +2670,9 @@ def users_products(h, body, user):
         }
         for r in rows
     ]
+    order = _db1("SELECT * FROM orders_264 WHERE user_id=?", (user["id"],))
+    if order:
+        out.insert(0, {**order, **access_264(order), "price": order["amount"], "source": "preorder"})
     return h.json_out({"success": True, "data": out, "count": len(out)})
 
 
@@ -2580,14 +2704,35 @@ def freeze_get(h, mo, body, user):
 
 
 def is_admin_role(user):
-    return user is not None and user["role"] == "admin"
+    return bool(user and user.get("_scope") == "web" and user["role"] == "admin" and not user.get("banned"))
+
+
+@route("POST", "/api/admin/entry")
+def panel_entry(h, body, user):
+    if not is_admin_role(user):
+        return h.json_out({"message": "Нет доступа"}, 403)
+    ticket = secrets.token_urlsafe(32)
+    _run("UPDATE tokens SET panel_ticket=?,panel_until=? WHERE token=? AND scope='web'",
+         (_th(ticket), time.time()+120, user["_token"]), False)
+    h.panel_cookie = ticket
+    return h.json_out({"success": True})
+
+
+def panel_allowed(h):
+    match = re.search(r"(?:^|; *)snow_panel=([A-Za-z0-9_-]{43})(?:;|$)", h.headers.get("Cookie", ""))
+    if not match:
+        return False
+    return bool(_db1("SELECT 1 FROM tokens t JOIN users u ON u.id=t.user_id "
+                     "WHERE t.panel_ticket=? AND t.panel_until>? AND t.scope='web' "
+                     "AND u.role='admin' AND u.banned=0 AND t.created_at>?",
+                     (_th(match[1]), time.time(), iso_at(time.time()-TOKEN_TTL))))
 
 
 def require_admin(user):
     return (
         is_admin_role(user)
         and bool(user["totp_enabled"])
-        and time.time() - user["_mfa_at"] < ADMIN_MFA_TTL
+        and 0 <= time.time() - user["_mfa_at"] < ADMIN_MFA_TTL
     )
 
 
@@ -2806,7 +2951,7 @@ def admin_keys_del(h, body, user):
 def admin_promos(h, body, user):
     if not require_admin(user):
         return h.json_out({"message": "Доступ только для админа"}, 403)
-    rows = _db("SELECT * FROM promocodes ORDER BY created_at DESC LIMIT 200")
+    rows = _db("SELECT * FROM promocodes WHERE active=1 ORDER BY created_at DESC LIMIT 200")
     out = [
         {
             "code": r["code"],
@@ -2867,8 +3012,28 @@ def admin_promos_del(h, body, user):
     if not code:
         return h.json_out({"message": "Код не указан"}, 400)
     audit(user, "delete_promo", code)
-    _db("DELETE FROM promocodes WHERE code=?", (code,))
+    _db("UPDATE promocodes SET active=0 WHERE code=?", (code,))
     return h.json_out({"success": True})
+
+
+@route("GET", "/api/admin/purchases")
+def admin_purchases(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message":"Нет доступа"}, 403)
+    rows = _db("""
+        SELECT u.username, p.* FROM (
+            SELECT user_id,title,price,source,purchased_at,expires_at,product_id
+            FROM purchases
+            UNION ALL
+            SELECT user_id,title,amount,'preorder',purchased_at,NULL,product_id
+            FROM orders_264
+        ) p JOIN users u ON u.id=p.user_id
+        ORDER BY p.purchased_at DESC LIMIT 500
+    """)
+    for row in rows:
+        if row["source"] == "preorder":
+            row.update(access_264(row))
+    return h.json_out({"success":True, "data":rows})
 
 
 @route("GET", "/api/admin/stats")
@@ -2878,10 +3043,11 @@ def admin_stats(h, body, user):
     r = _db1(
         "SELECT"
         " (SELECT COUNT(*) FROM users) AS users,"
-        " (SELECT COUNT(*) FROM purchases) AS purchases,"
-        " (SELECT COALESCE(SUM(price), 0) FROM purchases WHERE source = 'buy') AS revenue,"
+        " (SELECT COUNT(*) FROM purchases) + (SELECT COUNT(*) FROM orders_264) AS purchases,"
+        " (SELECT COALESCE(SUM(price), 0) FROM purchases WHERE source IN ('buy','pay'))"
+        " + (SELECT COALESCE(SUM(amount),0) FROM orders_264) AS revenue,"
         " (SELECT COUNT(*) FROM keys WHERE used_by IS NULL) AS free_keys,"
-        " (SELECT COUNT(*) FROM purchases WHERE source = 'pay') AS paid_orders"
+        " (SELECT COUNT(*) FROM purchases WHERE source = 'pay') + (SELECT COUNT(*) FROM orders_264) AS paid_orders"
     )
     d = {
         "users": r["users"],
@@ -2938,7 +3104,8 @@ def admin_mfa_enroll(h, body, user):
     if user["totp_enabled"]:
         return h.json_out({"message": "2FA уже подключена"}, 400)
     secret = "".join(_B32[b & 31] for b in os.urandom(20))
-    _db("UPDATE users SET totp_secret=? WHERE id=?", (secret, user["id"]))
+    if not _db1("UPDATE users SET totp_secret=? WHERE id=? AND totp_enabled=0 RETURNING id", (secret, user["id"])):
+        return h.json_out({"message":"2FA уже подключена"}, 409)
     issuer = urllib.parse.quote("SnowClient")
     label = urllib.parse.quote("SnowClient:" + user["username"])
     uri = "otpauth://totp/%s?secret=%s&issuer=%s" % (label, secret, issuer)
@@ -2950,7 +3117,7 @@ def admin_mfa_verify(h, body, user):
     if not is_admin_role(user):
         return h.json_out({"message": "Доступ только для админа"}, 403)
     k = "mfa:%s" % user["id"]
-    if throttled(k, 5, 900):
+    if limited("verify:"+k, 5, 900):
         return h.json_out({"message": "Слишком много попыток. Подождите 15 минут"}, 429)
     matched_step = _totp_verify(user["totp_secret"], body.get("code"))
     if matched_step is None:
@@ -2958,15 +3125,16 @@ def admin_mfa_verify(h, body, user):
         return h.json_out({"message": "Неверный код"}, 401)
     claimed = _db1(
         "UPDATE users SET totp_last_step=?, totp_enabled=1"
-        " WHERE id=? AND COALESCE(totp_last_step, 0) < ?"
+        " WHERE id=? AND COALESCE(totp_last_step, 0) < ? AND totp_secret=?"
         " RETURNING id",
-        (matched_step, user["id"], matched_step),
+        (matched_step, user["id"], matched_step, user["totp_secret"]),
     )
     if not claimed:
         note_fail(k, 900)
         return h.json_out({"message": "Этот код уже был использован. Дождитесь нового кода"}, 401)
     if not user["totp_enabled"]:
         audit(user, "mfa_enabled", "")
+    _db("DELETE FROM rate_limits WHERE bucket_key=?", ("verify:"+k,))
     _db("UPDATE tokens SET mfa_at=? WHERE token=?", (time.time(), user["_token"]))
     return h.json_out({"success": True})
 
@@ -3167,6 +3335,18 @@ def migrate():
     _run("DELETE FROM rate_limits WHERE bucket_key LIKE ?", ("launch_cd:%",), False)
     _exec_script("""
         ALTER TABLE payments ADD COLUMN IF NOT EXISTS payment_method TEXT;
+        ALTER TABLE payments ADD COLUMN IF NOT EXISTS pay_url TEXT;
+        CREATE INDEX IF NOT EXISTS active_payments_by_user ON payments(user_id,status);
+        ALTER TABLE tokens ADD COLUMN IF NOT EXISTS panel_ticket TEXT;
+        ALTER TABLE tokens ADD COLUMN IF NOT EXISTS panel_until DOUBLE PRECISION;
+        CREATE UNIQUE INDEX IF NOT EXISTS panel_ticket_idx ON tokens(panel_ticket) WHERE panel_ticket IS NOT NULL;
+        CREATE TABLE IF NOT EXISTS orders_264(
+            user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            product_id INTEGER NOT NULL CHECK(product_id IN (26401,26402,26403)),
+            order_id TEXT UNIQUE NOT NULL,
+            title TEXT NOT NULL, amount INTEGER NOT NULL,
+            purchased_at TEXT NOT NULL, payment_method TEXT
+        );
         ALTER TABLE purchases ADD COLUMN IF NOT EXISTS payment_method TEXT;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS last_daily DOUBLE PRECISION NOT NULL DEFAULT 0;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS banned INTEGER NOT NULL DEFAULT 0;
@@ -3216,7 +3396,7 @@ PAGES = {
     "/register": "index.html",
     "/cabinet": "cabinet.html",
     "/dashboard": "cabinet.html",
-    "/admin": "admin.html",
+
     "/terms": "terms.html",
     "/privacy": "privacy.html",
     "/oferta": "oferta.html",
@@ -3227,7 +3407,8 @@ TEXT_EXT = {".html", ".css", ".js", ".json", ".svg", ".txt"}
 
 def _safe_join(base, rel):
     rel = rel.lstrip("/").replace("\\", "/")
-    full = os.path.abspath(os.path.join(base, rel))
+    base = os.path.realpath(base)
+    full = os.path.realpath(os.path.join(base, rel))
     if not (full == base or full.startswith(base + os.sep)):
         return None
     return full
@@ -3270,7 +3451,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Strict-Transport-Security", "max-age=31536000")
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
-        clean_path = urlsplit(self.path).path
+        ticket = getattr(self, "panel_cookie", None)
+        if ticket:
+            self.panel_cookie = None
+            self.send_header("Set-Cookie", f"snow_panel={ticket}; Path=/; Max-Age=120; HttpOnly; Secure; SameSite=Strict")
+        clean_path = unquote(urlsplit(self.path).path)
         if clean_path in ("/admin", "/admin/", "/admin.html", "/admin.js"):
             self.send_header("Cache-Control", "no-store")
         if clean_path in ("/admin", "/admin/", "/admin.html"):
@@ -3318,12 +3503,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if ext in TEXT_EXT and SITE_URL:
             with open(path, "rb") as f:
                 data = f.read().replace(b"https://snowclient.ru", SITE_URL.encode("utf-8"))
-            return self.send_bytes(data, ctype, "no-cache" if ext == ".html" else cache)
+            return self.send_bytes(data, ctype, "no-cache" if ext == ".html" and cache != "no-store" else cache)
 
         size = os.path.getsize(path)
         self.send_response(200)
         self.send_header("Content-Type", ctype)
-        self.send_header("Cache-Control", "no-cache" if ext == ".html" else cache)
+        self.send_header("Cache-Control", "no-cache" if ext == ".html" and cache != "no-store" else cache)
         self.send_header("Content-Length", str(size))
         self.end_headers()
         with open(path, "rb") as f:
@@ -3338,7 +3523,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             return None
-        if n <= 0:
+        if n < 0:
+            return None
+        if n == 0:
             return b""
         if n > limit:
             return False
@@ -3349,7 +3536,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 break
             chunks.append(chunk)
             rem -= len(chunk)
-        return b"".join(chunks)
+        return b"".join(chunks) if not rem else None
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -3376,9 +3563,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = unquote(raw_path)
 
         try:
+            if (self.headers.get("Transfer-Encoding") is not None
+                    or len(self.headers.get_all("Content-Length", [])) > 1
+                    or (not path.startswith("/api/") and self.headers.get("Content-Length", "0") != "0")):
+                self.close_connection = True
+                return self.send_error(400)
             self.raw_body = b""
             if path.startswith("/api/"):
                 raw = self.read_body(MAX_UPLOAD if path in UPLOAD_PATHS else MAX_JSON)
+                if raw is None or raw is False:
+                    self.close_connection = True
                 if raw is None:
                     return self.json_out({"message": "Некорректный заголовок Content-Length"}, 400)
                 if raw is False:
@@ -3394,9 +3588,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     else:
                         body = {}
 
+                if path not in UPLOAD_PATHS and not isinstance(body, dict):
+                    return self.json_out({"message": "Ожидается объект JSON"}, 400)
                 user = self.current_user()
                 if user and user.get("_scope") == "loader" and (method, path) not in LOADER_ALLOWED:
                     return self.json_out({"message": "Не авторизован"}, 401)
+                if path.startswith("/api/admin/"):
+                    if not is_admin_role(user):
+                        return self.json_out({"message":"Нет доступа"}, 403)
+                    if path not in ("/api/admin/entry", "/api/admin/mfa/status", "/api/admin/mfa/enroll", "/api/admin/mfa/verify") and not require_admin(user):
+                        return self.json_out({"message":"Подтвердите вход по коду"}, 403)
                 fn = ROUTES.get((method, path))
                 if fn:
                     return fn(self, body, user)
@@ -3415,6 +3616,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send_error(405)
                 return
 
+            if path in ("/admin", "/admin/", "/admin.html", "/admin.js"):
+                if not panel_allowed(self):
+                    return self.send_error(404)
+                name = "admin.js" if path == "/admin.js" else "admin.html"
+                return self.serve_file(os.path.join(ROOT, name), "no-store")
             if path in PAGES:
                 return self.serve_file(os.path.join(ROOT, PAGES[path]))
             if path.startswith("/static/"):
@@ -3441,6 +3647,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/favicon.ico":
                 return self.serve_file(_safe_join(ROOT, "favicon.ico"))
             ext = os.path.splitext(path)[1].lower()
+            if not re.fullmatch(r"/[A-Za-z0-9_.-]+", path) or path.lower().startswith("/admin"):
+                return self.send_error(404)
             if ext in MIME and ext not in _FORBIDDEN_STATIC_EXTS and ext != ".txt" and "/" not in path.lstrip("/"):
                 return self.serve_file(_safe_join(ROOT, path.lstrip("/")))
             self.send_error(404)
@@ -3485,6 +3693,8 @@ def main():
     os.makedirs(UPLOADS_LOCAL, exist_ok=True)
     init_db()
     migrate()
+    if CRYPTO_TOKEN:
+        threading.Thread(target=reconcile_orders, daemon=True).start()
     srv = Server(("0.0.0.0", PORT), Handler)
     logger.info("SnowClient server ready on http://0.0.0.0:%d", PORT)
     try:

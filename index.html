@@ -19,7 +19,8 @@
 <link rel="stylesheet" href="/system.css?v=red2">
 <script src="/theme.config.js?v=spring2"></script>
 <link rel="stylesheet" href="/spring.css?v=spring2">
-<script src="/static/valley.js?v=valley3"></script>
+<link rel="stylesheet" href="/static/shop.css?v=264b">
+<link rel="icon" href="/static/snow-logo.png">
 </head>
 <body class="ready landing">
 
@@ -42,7 +43,7 @@
       <li><a href="/documents" data-i18n="nav1">Документы</a></li>
     <li><a href="#start">Как начать</a></li><li><a href="#faq">FAQ</a></li></ul>
 
-    <a class="wordmark" href="#hero" onclick="scrollTo({top:0,behavior:'smooth'});return false;">SnowClient</a>
+    <a class="wordmark" href="/"><img src="/static/snow-logo.png" alt="">SnowClient</a>
 
     <div class="mast-actions">
       <div class="lang-selector" id="langSelector">
@@ -81,22 +82,15 @@
 
 
 <main>
-<section id="hero">
- 
- <div class="intro">
-  
-  <div class="build-info">Minecraft 1.21.11 <span>Fabric</span></div>
-  <h1>SnowClient</h1>
-  <div class="spring-hero-title spring-only">Играй по своим<br>правилам.</div>
-  <p>Держи фокус на PvP. Настрой HUD, визуальные эффекты и модули под свой стиль боя.</p>
-  <div class="actions"><a href="#pricing" class="btn btn-primary" id="heroBtnPrices">Посмотреть цены</a><a href="#start" class="btn btn-outline">Как начать</a></div>
- </div>
- <a class="spring-scroll spring-only" href="#spring-features" aria-label="Перейти к возможностям"><span>Открой больше</span><span aria-hidden="true">↓</span></a>
-<div class="laptop-view">
-<img class="idea-art" src="/static/idea-laptop.png" alt="Проект SnowClient в IntelliJ IDEA на ноутбуке" width="1536" height="1024" fetchpriority="high">
+<div id="summit">
+  <div class="summit-copy">
+    <span class="snow-tag">Minecraft Java Edition</span>
+    <h1>SnowClient</h1>
+    <p>Настрой HUD, эффекты и модули под свой стиль игры.<br>Выбирай, что видеть на экране в разгар боя.</p>
+    <a class="snow-action" href="#pricing">Купить <span>→</span></a>
+  </div>
+  <a class="snow-down" href="#pricing" aria-label="К выбору версии">⌄</a>
 </div>
-<script src="/static/laptop.js?v=detail2" defer></script>
-</section>
 <section id="spring-features" class="spring-only spring-scene spring-scene-features" aria-labelledby="spring-features-title">
   <div class="spring-scene-inner">
     <div class="spring-scene-copy">
@@ -118,24 +112,40 @@
     </div>
   </div>
 </section>
-<div class="garland garland-hero" aria-hidden="true"></div>
-<section id="pricing">
-  <div class="container">
-
-    <div class="section-header reveal">
-      <div class="section-eyebrow" data-i18n="eyebrowPricing">Тарифы</div>
-      <h2 class="section-title" data-i18n="sectionPricing">Тарифы</h2>
-      <p class="section-subtitle">Все функции доступны на каждом тарифе.</p>
-    </div>
-
-    <div class="catalog">
-      <div class="pricing-grid" id="pricingGrid"></div>
-      <aside class="redeem"><h3>Уже есть ключ?</h3><p>Активируй его в личном кабинете.</p><a href="/cabinet#keys">Перейти в кабинет <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#external"/></svg></a></aside>
-      
-    </div>
-
+<div id="versions">
+  <div id="pricing"></div>
+  <div class="snow-head"><span class="snow-tag">SnowClient</span><h2>Выбери версию</h2></div>
+  <div class="snow-cards">
+    <a href="?version=1.21.11" class="snow-card">
+      <img src="/static/snow-art0.webp" loading="lazy" alt="">
+      <span class="snow-status">Доступна</span>
+      <h3>1.21.11</h3>
+      <p>Меняй расположение HUD и настраивай модули в ClickGUI прямо в игре.</p>
+      <div><strong id="snow-from"></strong><span class="snow-action">Купить <span>→</span></span></div>
+    </a>
+    <a href="?version=26.4" class="snow-card">
+      <img src="/static/snow-art1.webp" loading="lazy" alt="">
+      <span class="snow-status">Предзаказ</span>
+      <h3>26.4</h3>
+      <p>Посмотри новый интерфейс и эффекты Chams. Выбери предзаказ или ранний доступ.</p>
+      <div><strong>от 199 ₽</strong><span class="snow-action">Предзаказ <span>→</span></span></div>
+    </a>
   </div>
-</section>
+  <a class="snow-key" href="/cabinet#keys">Уже есть ключ? <b>Активировать в кабинете ↗</b></a>
+</div>
+<div id="snow-detail" hidden>
+  <a href="/#pricing" class="snow-back">← Все версии</a>
+  <h1></h1>
+  <div class="snow-layout">
+    <div class="snow-shots">
+      <button id="snow-preview" aria-label="Увеличить скриншот"><img alt=""></button>
+      <div id="snow-thumbs"></div>
+      <p id="snow-caption"></p>
+    </div>
+    <div class="snow-order"></div>
+  </div>
+  <dialog id="snow-view"><button aria-label="Закрыть">×</button><img alt=""></dialog>
+</div>
 <section id="telemetry">
   <div class="container">
     <div class="section-header reveal">
@@ -228,7 +238,7 @@
   <div class="footer-ref-inner">
     <div class="footer-big">SnowClient</div>
     <nav class="footer-links" aria-label="Footer">
-      <a href="#hero" class="active" id="ftHome" onclick="scrollTo({top:0,behavior:'smooth'});return false;">Главная</a>
+      <a href="/" class="active" id="ftHome" onclick="scrollTo({top:0,behavior:'smooth'});return false;">Главная</a>
       <a href="#pricing" id="ftPricing">Тарифы</a>
       <a href="/cabinet" id="ftCabinet">Кабинет</a>
       <a href="/documents" id="ftDocs">Документы</a>
@@ -406,10 +416,11 @@
 <script src="config.js?v=motion1"></script>
 <script src="/payment-brands.js"></script>
 
-<script src="script.js?v=valley2"></script>
+<script src="script.js?v=264b"></script>
 <script src="client-auth.js"></script>
 
 
+<script src="/static/shop.js?v=264b"></script>
 <script src="reviews.js"></script>
 <script src="/spring-petals.js?v=spring1" defer></script>
 <script>

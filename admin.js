@@ -454,7 +454,23 @@ async function keysTab() {
 
 // ---------- подписки и покупки
 async function purchases() {
-  $('#m').innerHTML = `<div class="head"><h2>Все подписки и покупки</h2></div><p class="mut">Маршрут <code>/api/admin/purchases</code> в текущем <code>server.py</code> не реализован.</p>`;
+  const n = navId, result = await act(() => api('/api/admin/purchases'));
+  if (!result || n !== navId) return;
+  $('#m').innerHTML = '<h2>Подписки и покупки</h2><div class="bar"><input id="q" placeholder="Ник, ID или тариф"><span class="mut">Последние 500 записей</span></div><div id="t"></div>';
+  const list = grid($('#t'), [
+    {h:'Дата',v:p=>esc(fmt(p.purchased_at)),s:p=>p.purchased_at},
+    {h:'Аккаунт',v:p=>esc(p.username)+' #'+esc(p.user_id),s:p=>p.username},
+    {h:'Тариф',v:p=>esc(p.title),s:p=>p.title},
+    {h:'Источник',v:p=>esc(({buy:'Баланс', pay:'Оплата', preorder:'Оплата 26.4', key:'Ключ',admin:'Администратор'})[p.source] || p.source)},
+    {h:'Цена',v:p=>money(p.price),s:p=>+p.price},
+    {h:'Доступ',v:p=>p.waiting ? 'С релиза' : p.product_id === 5 ? 'Разовый' : p.expires_at ? esc(fmt(p.expires_at)) : 'Навсегда'}
+  ]);
+  const draw = () => {
+    const q = $('#q').value.trim().toLowerCase();
+    list.set(result.data.filter(p => [p.username,p.user_id,p.title].join(' ').toLowerCase().includes(q)));
+  };
+  $('#q').oninput = draw;
+  draw();
 }
 
 // ---------- промокоды
