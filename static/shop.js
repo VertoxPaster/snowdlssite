@@ -1,4 +1,4 @@
-(() => {
+﻿(() => {
   const version = new URLSearchParams(location.search).get('version');
   if (!['1.21.11','26.4'].includes(version)) return;
   const preorder = version === '26.4';
@@ -45,64 +45,154 @@
     if (e.key === 'ArrowRight') show(active+1);
   };
   const order = root.querySelector('.snow-order');
-  let chosen, plans, request = 0;
+  const methods = CONFIG.payment.methods;
+  let planId, methodId = methods[0].id, request = 0;
+  let account = currentUser?.id;
+
   async function renderOrder() {
     const id = ++request;
-    let data;
+    let plans = CONFIG.pricing.plans;
+    let sale = false;
     if (preorder) {
       try {
-        data = await api('/api/preorders/26.4');
+        const data = await api('/api/preorders/26.4');
         if (id !== request) return;
-      } catch (e) {
+        if (data.owned) {
+          order.innerHTML = '<h2>Заказ оформлен</h2><p></p><a class="snow-action" href="/cabinet">Перейти в кабинет</a>';
+          order.querySelector('p').textContent = data.plans.find(p => p.id === data.owned)?.title;
+          return;
+        }
+        sale = data.sale;
+        const labels = {'264-month':'30 дней', '264-life':'Навсегда', '264-early':'Ранний доступ'};
+        plans = data.plans.map(p => ({id:p.slug, price:p.price, disabled:p.disabled, duration:{ru:labels[p.slug]}}));
+      } catch {
         if (id !== request) return;
         order.innerHTML = '<p>Не удалось загрузить тарифы.</p><button class="snow-action">Повторить</button>';
         order.querySelector('button').onclick = renderOrder;
         return;
       }
-      if (data.owned) {
-        order.innerHTML = '<h2>Заказ оформлен</h2><p></p><a class="snow-action" href="/cabinet">Перейти в кабинет →</a>';
-        order.querySelector('p').textContent = data.plans.find(p => p.id === data.owned)?.title;
-        return;
-      }
-      const labels = {'264-month':'30 дней', '264-life':'Навсегда', '264-early':'Ранний доступ'};
-      plans = data.plans.map(p => ({id:p.slug, price:p.price, disabled:p.disabled, duration:{ru:labels[p.slug]}}));
-    } else plans = CONFIG.pricing.plans;
-    chosen = plans.find(p => p.id === chosen?.id && !p.disabled) || plans[0];
-    order.innerHTML = '<h2></h2><p></p><div id="snow-plans"></div><p class="snow-note"></p><button class="snow-action"></button>';
-    order.querySelector('h2').textContent = preorder ? 'Предзаказ 26.4' : 'Срок подписки';
-    order.querySelector('p').textContent = !preorder ? 'Все модули входят в каждый тариф.'
-      : data.sale ? 'Навсегда за 699 ₽ до 11 января включительно. С 12 января 2027, 00:00 МСК — 799 ₽.' : 'Выбери срок подписки или ранний доступ.';
-    const buy = order.querySelector('.snow-action');
-    const list = order.querySelector('#snow-plans');
-    function select(plan) {
-      chosen = plan;
-      [...list.children].forEach((btn,i) => btn.setAttribute('aria-pressed', plans[i] === chosen));
-      const early = plan.id === '264-early';
-      buy.textContent = (preorder && !early ? 'Предзаказ за ' : 'Купить за ') + chosen.price + ' ₽';
-      const note = order.querySelector('.snow-note');
-      note.textContent = !preorder ? '' : early ? 'Доступ сразу после оплаты и навсегда.'
-        : (plan.id === '264-month' ? '30 дней с даты релиза.' : 'Бессрочный доступ с даты релиза.')
-          + (plans[2].disabled ? ' Ранний доступ открывает версию сразу и навсегда. Продажи раннего доступа пока закрыты.' : ' Ранний доступ открывает версию сразу и навсегда.');
     }
-    for (const plan of plans) {
+    let chosen = plans.find(p => p.id === planId && !p.disabled) || plans[0];
+    let promo = '', discount = 0, checking = false, paying = false;
+    order.innerHTML = `
+      <h2>${preorder ? 'Предзаказ 26.4' : 'Срок подписки'}</h2>
+      <p class="snow-description">${sale ? 'С 12 января 2027, 00:00 МСК бессрочный доступ будет стоить 799 ₽.' : preorder ? 'Выбери срок или ранний доступ.' : 'Все модули входят в каждый тариф.'}</p>
+      <div id="snow-plans" role="group" aria-label="Тариф"></div>
+      <p class="snow-note"></p>
+      <h3>Способ оплаты</h3>
+      <div class="snow-methods" role="group" aria-label="Способ оплаты"></div>
+      <form class="snow-promo">
+        <input aria-label="Промокод" placeholder="Промокод" maxlength="24" autocomplete="off">
+        <button type="submit">Применить</button>
+      </form>
+      <div class="snow-message" role="status"></div>
+      <div class="snow-total">К оплате <strong aria-live="polite"></strong></div>
+      <button class="snow-action" id="payContinueBtn" type="button"></button>
+      ${preorder ? '' : '<a class="snow-fun" target="_blank" rel="noopener"><img src="/static/payments/funpay.png" width="20" height="20" alt="">Купить через FunPay</a><a class="snow-key" href="/cabinet#keys">Активировать ключ</a>'}`;
+    const list = order.querySelector('#snow-plans');
+    const ways = order.querySelector('.snow-methods');
+    const buy = order.querySelector('#payContinueBtn');
+    const form = order.querySelector('form');
+    const input = form.querySelector('input');
+    const apply = form.querySelector('button');
+    const message = order.querySelector('.snow-message');
+    const total = () => Math.max(1,Math.round(chosen.price * (100-discount)/100));
+    function update() {
+      const early = chosen.id === '264-early';
+      [...list.children].forEach((btn,i) => {
+        btn.disabled = paying || !!plans[i].disabled;
+        btn.setAttribute('aria-pressed', plans[i] === chosen);
+      });
+      [...ways.children].forEach((btn,i) => {
+        btn.disabled = paying;
+        btn.setAttribute('aria-pressed', methods[i].id === methodId);
+      });
+      if (preorder) {
+        const info = early ? 'Сразу после оплаты и навсегда.' : chosen.id === '264-month' ? '30 дней с даты релиза.' : 'Навсегда с даты релиза.';
+        order.querySelector('.snow-note').textContent = info + (plans.find(p=>p.id === '264-early')?.disabled ? ' Продажи раннего доступа пока закрыты.' : '');
+      } else {
+        order.querySelector('.snow-fun').href = CONFIG.payment.redirectUrls[chosen.id] || CONFIG.payment.funpayUrl;
+      }
+      order.querySelector('.snow-total strong').textContent = total() + ' ₽';
+      buy.textContent = paying ? 'Создаём счёт…' : preorder && !early ? 'Оформить предзаказ' : 'Купить';
+      buy.disabled = checking || paying;
+      apply.disabled = checking || paying || !input.value.trim();
+      apply.textContent = checking ? 'Проверяем…' : promo ? 'Убрать' : 'Применить';
+      input.disabled = paying || checking;
+    }
+    plans.forEach(plan => {
       const btn = document.createElement('button');
-      btn.disabled = !!plan.disabled;
       btn.textContent = plan.duration[currentLang] || plan.duration.ru;
       const price = document.createElement('b');
-      if (plan.id === '264-life' && data.sale) price.innerHTML = '<s>799 ₽</s> ';
+      if (plan.id === '264-life' && sale) price.innerHTML = '<s>799 ₽</s> ';
       price.append(plan.price + ' ₽');
       btn.append(price);
-      btn.onclick = () => select(plan);
+      btn.onclick = () => { chosen = plan; planId = plan.id; update(); };
       list.append(btn);
-    }
-    select(chosen);
-    buy.onclick = () => {
-      if (preorder && !currentUser) return openAuth('login');
-      openPaymentModal(chosen.id, plans.filter(p => !p.disabled));
+    });
+    methods.forEach(method => {
+      const btn = document.createElement('button');
+      btn.innerHTML = PaymentBrands.icon(method.id);
+      btn.append(method.name);
+      btn.onclick = () => { methodId = method.id; update(); };
+      ways.append(btn);
+    });
+    input.oninput = () => {
+      promo = ''; discount = 0;
+      message.textContent = '';
+      update();
     };
-    if (!preorder) order.insertAdjacentHTML('beforeend','<a class="snow-key" href="/cabinet#keys">Активировать ключ ↗</a>');
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (checking || paying || !input.value.trim()) return;
+      if (promo) { input.value = ''; input.oninput(); return; }
+      if (!currentUser) return openAuth('login');
+      checking = true;
+      update();
+      const code = input.value.trim();
+      try {
+        const result = await api('/api/orders/check-promo', {method:'POST',body:{code,planId:chosen.id}});
+        if (result.valid && result.discount > 0) {
+          promo = code;
+          discount = Number(result.discount);
+          message.textContent = 'Скидка по промокоду ' + discount + '%';
+        } else message.textContent = result.message || 'Промокод недоступен';
+      } catch (e) { message.textContent = e.message; }
+      finally { checking = false; update(); }
+    };
+    buy.onclick = async () => {
+      if (paying || checking) return;
+      if (!currentUser) return openAuth('login');
+      if (input.value.trim() && !promo) {
+        message.textContent = 'Примени промокод или очисти поле.';
+        input.focus();
+        return;
+      }
+      paying = true;
+      update();
+      try {
+        const result = await api('/api/payments/create', {method:'POST', body:{
+          planId:chosen.id, method:methodId, promoCode:promo, expectedAmount:total()
+        }});
+        if (!result.payUrl) throw new Error(result.message || 'Не удалось создать счёт');
+        watchPayment(result.orderId);
+        location.assign(result.payUrl);
+      } catch (e) {
+        paying = false;
+        update();
+        if (e.status === 401) { handleExpired(); openAuth('login'); }
+        else message.textContent = e.message;
+      }
+    };
+    update();
   }
   renderOrder();
-  if (preorder) window.addEventListener('sessionchange', renderOrder);
-  else window.addEventListener('pricingchange', renderOrder);
+  window.addEventListener('sessionchange', () => {
+    if (account === currentUser?.id) return;
+    account = currentUser?.id;
+    renderOrder();
+  });
+  window.addEventListener('pricingchange', () => { if (!preorder) renderOrder(); });
+  window.addEventListener('pageshow', event => { if (event.persisted) renderOrder(); });
 })();
+

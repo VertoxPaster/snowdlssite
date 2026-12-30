@@ -1,29 +1,22 @@
 ﻿body.landing {background:#0b0b0e!important}
 .landing :is(.bg-base,.bg-grid,.garland,.smoke-canvas,.cursor-glow),body.landing::before,body.landing::after {display:none!important}
-#navbar .mast .wordmark {display:inline-flex!important;align-items:center;gap:9px}
-#navbar .wordmark img {width:31px;height:31px;object-fit:contain}
 #summit,#versions,#snow-detail {position:relative;color:white;font-family:Inter,Arial,sans-serif}
-#summit {min-height:max(630px,100svh);display:grid;place-items:center;text-align:center;background:linear-gradient(#08070bc9,transparent 27%,transparent 62%,#0b0b0e 100%),radial-gradient(ellipse at center,#070409aa,transparent 65%),url(/static/snow-hero.webp) center / cover}
-.summit-copy {padding:70px 20px 20px}
-.snow-tag,.snow-status {display:inline-flex;align-items:center;gap:9px;font-size:12px;font-weight:600;letter-spacing:.02em;background:#120d11ad;border:1px solid #ffffff26;border-radius:30px;padding:8px 14px}
-.snow-tag:before,.snow-status:before {content:"";width:6px;height:6px;border-radius:50%;background:#ff4149;box-shadow:0 0 12px #ff3344}
-#summit h1 {font-size:clamp(54px,7vw,112px);font-weight:800;line-height:1.04;letter-spacing:-.07em;margin:19px 0}
+#summit {min-height:max(580px,calc(100svh - 48px));display:grid;place-items:center;text-align:center;background:linear-gradient(#08070bc9,transparent 27%,transparent 62%,#0b0b0e 100%),radial-gradient(ellipse at center,#070409aa,transparent 65%),url(/static/snow-hero.webp) center / cover}
+.summit-copy {padding:0 20px}
+#summit h1 {font-size:clamp(54px,7vw,112px);font-weight:800;line-height:1.04;letter-spacing:-.07em;margin:0 0 19px}
 #summit p {font-size:clamp(15px,1.2vw,19px);line-height:1.6;color:#f5eef1;text-shadow:0 1px 9px #000;margin-bottom:32px}
-.snow-action {display:inline-flex;align-items:center;justify-content:center;gap:20px;min-height:48px;padding:0 25px;border:0;border-radius:14px;background:#ec2537;color:white;font:600 15px Inter,Arial,sans-serif;cursor:pointer;transition:background .2s}
-.snow-action span {font-size:20px}
+.snow-action {display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:0 25px;border:0;border-radius:999px;background:#ec2537;color:white;font:600 15px Inter,Arial,sans-serif;cursor:pointer;transition:background .2s}
 .snow-action:hover,.snow-card:hover .snow-action {background:#ff3947}
-#summit .snow-action {min-width:184px;min-height:55px;box-shadow:0 7px 40px #fc20344d}
-.snow-down {position:absolute;bottom:32px;color:#fffc;font-size:30px}
-#versions {padding:90px 20px;text-align:center;background:#0b0b0e}
+#summit .snow-action {min-width:212px;min-height:54px;box-shadow:0 7px 40px #fc20344d}
+#versions {padding:90px var(--snow-pad);text-align:center;background:#0b0b0e}
 html body.landing #versions #pricing {position:absolute!important;top:0!important;height:0!important;min-height:0!important;padding:0!important;margin:0!important;background:none!important}
 #versions #pricing::before,#versions #pricing::after {display:none!important}
 .snow-head h2,#snow-detail h1 {font-size:clamp(34px,4vw,56px);letter-spacing:-.055em;font-weight:700;line-height:1.12;margin:16px 0 36px}
-.snow-cards {display:grid;grid-template-columns:repeat(2,1fr);gap:22px;max-width:970px;margin:auto}
+.snow-cards {display:grid;grid-template-columns:repeat(2,1fr);gap:22px;max-width:var(--snow-width);margin:auto}
 .snow-card,.snow-order {background:#151519;border:1px solid #ffffff16;border-radius:24px;padding:26px;text-align:left;color:white}
 .snow-card {display:flex;flex-direction:column;position:relative;overflow:hidden;transition:border-color .2s}
 .snow-card:hover {border-color:#ff495677}
 .snow-card>img {width:calc(100% + 52px);max-width:none;margin:-26px -26px 0;aspect-ratio:16/9;object-fit:cover;mask-image:linear-gradient(black 68%,transparent)}
-.snow-status {position:absolute;top:18px;left:18px;background:#0e0a10d9}
 .snow-card h3 {position:relative;margin:-20px 0 8px;font-size:40px;line-height:1.1;letter-spacing:-.05em}
 .snow-card p,.snow-order p,#snow-caption,.snow-back,.snow-key {font-size:15px;line-height:1.6;color:#b5b4be}
 .snow-card p {margin:0 0 26px;flex:1}
@@ -32,8 +25,8 @@ html body.landing #versions #pricing {position:absolute!important;top:0!importan
 .snow-key {display:block;text-align:center;margin-top:24px;font-size:14px}
 .snow-key b,.snow-back:hover,.snow-key:hover {color:white}
 body.snow-product main>:not(#snow-detail) {display:none!important}
-#snow-detail {max-width:1180px;padding:130px 24px 80px;margin:auto;min-height:90vh}
-.snow-layout {display:grid;grid-template-columns:minmax(0,1.8fr) minmax(330px,1fr);align-items:start;gap:30px}
+#snow-detail {max-width:calc(var(--snow-width) + 2 * var(--snow-pad));padding:130px var(--snow-pad) 80px;margin:auto;min-height:90vh}
+.snow-layout {display:grid;grid-template-columns:minmax(0,1.8fr) minmax(400px,1fr);align-items:start;gap:30px}
 .snow-shots button,#snow-plans button {display:block;background:#0b0b0f;border:1px solid #ffffff24;border-radius:14px;cursor:pointer;overflow:hidden;padding:0}
 #snow-preview {width:100%;cursor:zoom-in}
 .snow-shots img {display:block;width:100%;aspect-ratio:16/9;object-fit:contain}
@@ -65,7 +58,7 @@ body.snow-product main>:not(#snow-detail) {display:none!important}
 body.landing :is(#summit,#versions,#snow-detail) a {text-decoration:none!important}
 body.landing #snow-detail .snow-order h2 {font-size:26px!important;line-height:1.2!important;margin:0!important}
 body.landing #versions .snow-head h2 {font-size:clamp(34px,4vw,54px)!important;margin:16px 0 36px!important}
-body.landing #snow-detail {padding-top:84px}
+body.landing #snow-detail {padding-top:54px}
 body.landing #summit h1 {letter-spacing:-.055em!important;font-weight:750!important}
 @media(max-width:820px){body.landing #snow-detail {padding-top:64px}}
 #snow-plans button:disabled {opacity:.55;cursor:not-allowed}
@@ -74,3 +67,88 @@ body.landing #summit h1 {letter-spacing:-.055em!important;font-weight:750!import
 .snow-order .snow-note:empty {display:none}
 @media(max-width:390px){#snow-plans button {padding:14px 10px;font-size:14px}}
 @media(max-width:350px){#snow-plans s {display:none}}
+/* Shared spacing for the landing page and the inline checkout */
+body.landing {--snow-width:1072px;--snow-pad:clamp(16px,4vw,36px)}
+body.landing main :is(#start,#faq,section.community),body.landing .footer-ref .footer-ref-inner {
+  width:min(var(--snow-width), 100% - 2 * var(--snow-pad))!important;
+  max-width:none!important;margin-inline:auto!important;padding-inline:0!important;
+}
+body.landing main #start {padding-block:52px 32px!important}
+body.landing main #start .steps {margin-top:30px!important;gap:16px!important;align-items:stretch}
+body.landing main #start .steps>* {padding:22px!important;text-align:left!important;align-items:flex-start!important;justify-content:flex-start!important}
+body.landing main #start .steps strong {line-height:1.25!important;margin:14px 0 6px!important}
+body.landing main #start .steps small {top:18px!important;right:18px!important}
+body.landing main #faq {padding-block:44px!important;gap:clamp(24px,6vw,82px)!important;align-items:start}
+body.landing main #faq h2,body.landing main #start h2 {margin:0!important;font-size:clamp(38px,4.6vw,60px)!important;line-height:1.08!important;letter-spacing:-.05em!important}
+body.landing main #faq .btn {padding:0 20px!important;min-height:44px;display:inline-flex!important;align-items:center;justify-content:center;gap:10px}
+body.landing main section.community {padding-block:20px 46px!important;gap:16px!important}
+body.landing main section.community>a {display:grid!important;grid-template-columns:44px minmax(0,1fr) 24px!important;grid-template-rows:auto auto!important;align-items:center!important;gap:4px 16px!important;padding:24px!important}
+body.landing main section.community>a b {grid-column:2;grid-row:1;line-height:1.1!important;font-size:clamp(25px,2.4vw,34px)!important}
+body.landing main section.community>a img {grid-column:1;grid-row:1/3;justify-self:center}
+body.landing main section.community>a>svg {justify-self:end}
+body.landing .footer-ref {padding:32px 0!important}
+body.landing .footer-ref .footer-big {display:flex!important;align-items:center;gap:12px;line-height:1!important;font-size:34px!important}
+body.landing .footer-ref .footer-big img {width:38px;height:38px}
+body.landing .footer-ref .footer-links {align-items:center!important;align-self:center!important;gap:24px!important}
+body.landing .footer-ref .footer-ref-bottom {display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;flex-wrap:wrap}
+body.landing .footer-ref .payment-strip {display:flex!important;align-items:center!important;justify-content:center!important;flex-wrap:wrap}
+body.landing .snow-action,body.landing #snow-plans button,.snow-methods button,.snow-promo button,.snow-promo input,.snow-fun {
+  border-radius:999px!important;box-sizing:border-box;align-items:center;line-height:1.2;letter-spacing:normal;
+}
+body.landing .snow-action {justify-content:center!important;text-align:center!important;padding-block:0!important;text-indent:0!important;font-weight:600}
+body.landing .snow-card .snow-action {min-width:132px}
+body.landing #snow-detail .snow-order {padding:24px;min-width:0}
+#snow-detail .snow-order .snow-description {margin:8px 0 16px;font-size:14px;line-height:1.45}
+#snow-detail .snow-order .snow-note {line-height:1.45;font-size:13px;margin:10px 0 0}
+#snow-plans button {padding:0 18px;min-height:46px;font-weight:500;gap:8px}
+#snow-plans button b {white-space:nowrap}
+#snow-plans button:not(:disabled):hover,.snow-methods button:hover {border-color:#fa4b5a}
+#snow-detail .snow-order h3 {font-size:17px;font-weight:600;letter-spacing:-.025em;margin:20px 0 12px}
+.snow-methods {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.snow-methods button,.snow-fun,.snow-promo button,.snow-promo input {
+  background:#0f0f13;border:1px solid #ffffff20;display:flex;justify-content:center;gap:6px;color:#fafafb;
+  font:500 13px/1.2 Inter,Arial,sans-serif;cursor:pointer;min-height:41px;padding:0 6px;
+}
+.snow-methods button[aria-pressed=true] {border-color:#ff3749;background:#30171e}
+.snow-methods img {width:18px;height:18px;object-fit:contain}
+.snow-promo {display:flex;gap:8px;margin:16px 0 0}
+.snow-promo input {min-width:0;flex:1;padding:0 16px;cursor:text}
+.snow-promo button {background:#292930;padding-inline:16px}
+.snow-order .snow-promo button:disabled {background:#202025;color:#a6a6af}
+.snow-message:not(:empty) {margin-top:10px;font-size:13px;color:#eee;line-height:1.45}
+.snow-total {display:flex;align-items:center;justify-content:space-between;margin-top:18px;padding-top:16px;border-top:1px solid #ffffff17;font-size:15px;color:#cdccd4}
+.snow-total strong {font-size:22px;letter-spacing:-.04em;color:white}
+.snow-fun {align-items:center;margin-top:9px;font-size:14px;min-height:44px}
+.snow-fun:hover,.snow-promo button:enabled:hover {background:#38383e}
+.snow-order .snow-key {margin-top:14px}
+@media(min-width:821px){.snow-shots {position:sticky;top:80px}}
+@media(max-width:820px){
+ body.landing main #start .steps,body.landing main #faq,body.landing main section.community {grid-template-columns:1fr!important}
+ body.landing main #faq {padding-block:24px!important}
+ body.landing main section.community>a {padding:18px!important;gap:4px 12px!important}
+ body.landing .footer-ref .footer-ref-inner {display:flex!important;flex-direction:column;align-items:center;text-align:center}
+ body.landing .footer-ref .footer-links {justify-content:center!important;gap:14px!important;flex-wrap:wrap;margin-top:20px!important}
+ body.landing .footer-ref .footer-ref-bottom,body.landing .footer-ref .footer-legal {flex-direction:column;justify-content:center!important;gap:10px!important}
+ body.landing .footer-ref .footer-legal i {display:none}
+ body.landing .footer-ref .footer-dash {width:100%}
+ body.landing #snow-detail .snow-order {padding:18px}
+ body.landing .snow-card .snow-action {min-width:114px}
+}
+@media(max-width:410px){
+ .snow-methods {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #snow-plans button {padding-inline:13px}
+ .snow-promo button {padding-inline:12px}
+}
+body.landing main #start .steps {grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch!important}
+body.landing main #start .steps>* {min-width:0!important;height:auto!important;align-self:stretch!important}
+body.landing main #faq > div:first-child::after {margin-inline:0!important}
+@media(max-width:820px) {
+  body.landing main #faq > div:first-child {text-align:left!important}
+  body.landing main #faq > div:first-child::after {width:100%!important;max-width:100%!important}
+  body.landing .footer-ref .footer-links {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));justify-items:center;gap:14px 28px!important}
+}
+@media(max-width:500px){
+  #summit p {max-width:330px;margin-inline:auto;text-wrap:balance}
+  #summit h1 {font-size:clamp(44px,13vw,54px)}
+}
+
