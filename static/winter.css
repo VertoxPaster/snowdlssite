@@ -1,7 +1,8 @@
 @layer winter {
   body {isolation:isolate}
   #aurora {position:fixed!important;inset:0!important;width:100%!important;height:100%!important;pointer-events:none!important;z-index:-1!important;display:block!important}
-  #aurora.still {background:linear-gradient(154deg,#000 38%,#181922 52%,#000 65%)}
+  body.auth-open #aurora {filter:brightness(.72)!important}
+  #aurora.still {background:radial-gradient(ellipse at 63% 90%,#2b1559 0%,#110a24 25%,#000 65%)}
   .doc-page,.doc-wrap,.legal-page,body.snow-product #snow-detail,body.landing #versions {background:transparent!important}
   .smoke-canvas,body:has(#app)>.bg {display:none!important}
   #modalAuth.auth-page {background:transparent!important}
@@ -42,11 +43,11 @@
   }
   .account-head {position:sticky!important;top:0!important;z-index:90!important}
   body.landing:not(.snow-product) #summit {
-    background:none!important;
+    background:#000!important;
     isolation:isolate;
   }
   body.landing:not(.snow-product) #summit::before {
-    content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:-1!important;pointer-events:none;opacity:.93!important;
+    content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:-1!important;pointer-events:none;opacity:1!important;
     background:linear-gradient(0deg,#000 0%,transparent 8%),
       linear-gradient(90deg,#000c 0%,#08080894 32%,transparent 64%),
       url(wintervale.webp) center/cover no-repeat!important;
@@ -63,7 +64,7 @@
 
   #dashboard #access.dash-banner {background-size:cover,min(42%,186px) auto,auto!important}
   body.landing main>.realm {margin-block:0!important;scroll-margin-top:64px!important}
-  .realm {width:100%!important;max-width:none!important;margin:0!important;position:relative;display:flex;align-items:center;min-height:clamp(490px,48vw,880px);padding:75px max(7vw,50% - 600px)!important;isolation:isolate;overflow:hidden}
+  .realm {background:#000!important;width:100%!important;max-width:none!important;margin:0!important;position:relative;display:flex;align-items:center;min-height:clamp(490px,48vw,880px);padding:75px max(7vw,50% - 600px)!important;isolation:isolate;overflow:hidden}
   .realm>img {position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;mask-image:linear-gradient(transparent,#000 5%,#000 95%,transparent)}
   .vault {justify-content:flex-end}
   .realm>div {width:min(39%,450px);color:white;text-shadow:0 2px 22px #000b}

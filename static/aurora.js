@@ -1,4 +1,4 @@
-// A single full-screen triangle. The film grain stays still as the folds move through it.
+// A single full-screen triangle rendering animated violet glass folds.
 (() => {
   const canvas = document.getElementById('aurora');
   if (!canvas) return;
@@ -20,37 +20,94 @@
     precision highp float;
     uniform vec2 size;
     uniform float t;
-    float hash(vec2 p){
-      vec3 q = fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
-      q += dot(q,q.yzx+33.33);
-      return fract((q.x+q.y)*q.z);
+    // Two rounded, folded glass shells. Their projected height fields provide
+    // continuous surface normals for studio reflections and tinted refraction.
+    vec2 shellUV(vec2 p, float layer){
+      float phase=t*.17;
+      if(layer<.5){
+        float x=p.x/.87;
+        float edge=.31+.065*sin(x*8.5+phase)+.04*cos(x*14.+phase*.6);
+        float y=(p.y-edge)/.245;
+        x+=.08*sin(y*2.+phase*.7);
+        return vec2(x,y);
+      }
+      float x=p.x/.93;
+      float center=.065+.067*cos(x*3.1+phase*.6);
+      float y=(p.y-center)/.27;
+      x+=.085*sin(y*2.7-phase*.5);
+      return vec2(x,y);
     }
-    float dust(vec2 xy, float spacing, float speed) {
-      vec2 p = (xy+vec2(-.37,1.)*t*speed)/spacing;
-      vec2 cell=floor(p);
-      float v=hash(cell);
-      vec2 offset=vec2(hash(cell+17.),hash(cell-7.))*.84+.08;
-      float d=length(fract(p)-offset)*spacing;
-      return smoothstep(.5,.99,v)*exp(-d*d/(.42+1.9*v));
+    float coverage(vec2 q){
+      return 1.-dot(q,q);
+    }
+    float surface(vec2 p,float layer){
+      vec2 q=shellUV(p,layer);
+      float r=sqrt(max(0.,coverage(q)));
+      float phase=t*.17;
+      float f=q.x*9.5+q.y*2.6+1.9*sin(q.y*3.3+q.x*2.6+phase);
+      float g=q.x*6.2-q.y*4.4+1.25*sin(q.x*4.5-phase);
+      if(layer>.5){
+        f=atan(q.y+.55,q.x+.1)*7.5+length(q+vec2(.1,.55))*11.+phase;
+        g=q.x*6.5+q.y*3.3+2.2*sin(q.y*3.2+phase);
+      }
+      float pleat=.052*sin(f)+.031*sin(g)+.016*cos(f*1.8);
+      return r*(.24+pleat);
+    }
+    vec3 studio(vec3 r){
+      // Long strip lights, an oversized softbox and a dark studio between them.
+      float key=pow(max(0.,dot(r,normalize(vec3(-.72,.55,.3)))),24.);
+      float fill=pow(max(0.,dot(r,normalize(vec3(.8,.32,.52)))),10.);
+      float broad=pow(max(0.,dot(r,normalize(vec3(-.28,.85,.4)))),5.);
+      float stripe=exp(-pow((r.x+.34-.18*r.y)/.075,2.))*smoothstep(-.2,.65,r.y);
+      float strip2=exp(-pow((r.y-.45+.19*r.x)/.055,2.))*smoothstep(.2,.8,r.x);
+      float thin=exp(-pow((r.y+.28+.28*r.x)/.035,2.))*smoothstep(.15,.7,r.z);
+      return vec3(.24,.14,.81)*(.35*broad+.45*fill)
+         +vec3(.69,.58,1.)*(1.15*key+.74*stripe+.48*strip2+.17*thin)
+         +vec3(.94,.92,1.)*.95*pow(fill,4.)
+         +vec3(.72,.65,1.)*.57*pow(max(0.,dot(r,normalize(vec3(.65,.23,.72)))),4.)
+         +vec3(.46,.29,1.)*.38*pow(max(0.,dot(r,normalize(vec3(-.25,-.54,.8)))),7.);
+    }
+    vec4 glass(vec2 p,float layer,vec3 behind){
+      vec2 q=shellUV(p,layer);
+      float cov=coverage(q);
+      if(cov<-.008)return vec4(0.);
+      float e=.0016;
+      float z=surface(p,layer);
+      vec3 n=normalize(vec3(
+        (surface(p-vec2(e,0),layer)-surface(p+vec2(e,0),layer))/(2.*e),
+        (surface(p-vec2(0,e),layer)-surface(p+vec2(0,e),layer))/(2.*e),1.));
+      vec3 v=normalize(vec3(-p.x*.22,.08,1.));
+      vec3 refl=reflect(-v,n);
+      vec3 refr=refract(-v,n,1./1.48);
+      float facing=clamp(dot(n,v),0.,1.);
+      float fres=.045+.955*pow(1.-facing,4.);
+      float rim=exp(-abs(cov)*28.);
+      float body=pow(clamp(.5+.5*refr.x+.25*refr.y,0.,1.),2.);
+      float shade=.04+.14*body;
+      // Light passing through a violet-tinted thick sheet.
+      vec3 transmitted=vec3(.065,.035,.23)*shade*6.;
+      transmitted+=behind*vec3(.37,.24,.8)*.16;
+      vec3 reflected=studio(refl);
+      vec3 color=transmitted*(1.-fres)*(.5+.5*facing)+reflected*(.48+.85*fres);
+      color+=vec3(.32,.23,.69)*rim*.51;
+      color+=vec3(.48,.43,.70)*rim*pow(max(0.,n.y),2.)*.46;
+      color*=smoothstep(-.06,.12,p.y);
+      return vec4(color, smoothstep(-.006,.005,cov));
     }
     void main(){
-      vec2 px=gl_FragCoord.xy, uv=px/size;
-      float x=uv.x, y=uv.y;
-      float phase=t*.115;
-      float drift=.041*sin(phase*1.35+x*4.)+.025*cos(x*8.-phase);
-      float bend=.082*sin(x*5.7-phase*.6)+.026*sin(x*13.4+phase);
-      float h=y-.21-.46*x-drift-bend;
-      float warp=h+.055*sin(h*9.+x*6.+phase)+.032*sin(x*15.-h*12.-phase);
-      float ribbon=.09*exp(-abs(warp)*10.)+.048*exp(-abs(warp-.055)*17.);
-      float fold=warp-.085-.036*sin(x*11.+phase);
-      ribbon+=.115*exp(-abs(fold)*105.)+.06*exp(-abs(warp+.084)*95.);
-      float arc=y-.11+.16*sin(x*4.8+.6+phase*.6)-.04*cos(x*12.-phase);
-      ribbon+=.048*exp(-abs(arc)*22.)+.08*exp(-abs(arc+.022)*140.);
-      float grain=hash(px);
-      float light=ribbon*(.19+2.55*grain*grain*grain)*(.37+.63*smoothstep(.22,.96,x));
-      light+=.025*exp(-abs(h)*4.)+.009*grain;
-      ${document.body.classList.contains('account') ? '' : 'light+=.55*dust(px,104.,5.)+.27*dust(px,64.,2.6);'}
-      gl_FragColor=vec4(vec3(light),1.);
+      vec2 uv=gl_FragCoord.xy/size;
+      float aspect=size.x/size.y;
+      vec2 p=vec2((uv.x-.5)*2.*max(.78,aspect/1.43),uv.y*mix(1.64,1.,smoothstep(.45,1.1,aspect)));
+      vec3 col=vec3(.003,.002,.006);
+      vec4 rear=glass(p,0.,col);
+      col=mix(col,rear.rgb,rear.a);
+      vec4 front=glass(p,1.,col);
+      col=mix(col,front.rgb,front.a);
+      // Fade to black at the screen edges, keeping the site text readable.
+      col*=smoothstep(0.,.045,uv.x)*smoothstep(0.,.045,1.-uv.x);
+      col*=smoothstep(0.,.09,uv.y);
+      col=1.-exp(-col*1.72);
+      gl_FragColor=vec4(col,1.);
     }
   `);
   gl.linkProgram(program);
@@ -77,7 +134,7 @@
     }
   }
   function resize(){
-    const ratio=Math.min(devicePixelRatio,1.5,1800/innerWidth,1200/innerHeight);
+    const ratio=Math.min(devicePixelRatio,1.5,1440/innerWidth,960/innerHeight);
     canvas.width=Math.round(innerWidth*ratio);
     canvas.height=Math.round(innerHeight*ratio);
     gl.viewport(0,0,canvas.width,canvas.height);
