@@ -1,0 +1,25 @@
+/* Move a soft reflection across the existing fill without switching gradients. */
+@layer actions {
+  :is(button,.btn,.nav-buy-pill,.mobile-auth,.dash-primary,.snow-action,.paper-action,.dash-support a,#navAuth:not(.logged),[role="button"]):not(:disabled) {
+    background-image:linear-gradient(112deg,transparent 24%,#ffffff07 35%,#ffffff27 48%,#ffffff0d 60%,transparent 73%)!important;
+    background-repeat:no-repeat!important;
+    background-size:320% 100%!important;
+    background-position:100% center!important;
+    transition:background-position .55s cubic-bezier(.22,.7,.25,1),background-color .28s ease,border-color .28s ease,color .2s ease,box-shadow .3s ease!important;
+  }
+  :is(.btn,.nav-buy-pill,.mobile-auth,.dash-primary,.snow-action,#navAuth:not(.logged),#authSubmit,#apSwitch,.snow-promo button):not(:disabled){
+    background-color:#202020!important;
+    background-image:linear-gradient(112deg,transparent 24%,#ffffff08 35%,#ffffff30 48%,#ffffff0d 60%,transparent 73%),linear-gradient(#292929,#171717)!important;
+    transform:none!important;
+  }
+  @media (hover:hover) {
+    :is(button,.btn,.nav-buy-pill,.mobile-auth,.dash-primary,.snow-action,.paper-action,.dash-support a,#navAuth:not(.logged),[role="button"]):enabled:hover,
+    :is(a,.snow-card:hover .snow-action):is(.btn,.nav-buy-pill,.mobile-auth,.dash-primary,.snow-action,.paper-action,.dash-support a,#navAuth,[role="button"]):hover,
+    .snow-card:hover .snow-action {
+      background-position:20% center!important;
+    }
+  }
+  @media(prefers-reduced-motion:reduce){
+    body :is(button,a,[role="button"]):not(:disabled):is(:hover,:not(:hover)) {transition:none!important;background-position:100% center!important}
+  }
+}

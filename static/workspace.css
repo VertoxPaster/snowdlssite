@@ -1,103 +1,82 @@
-/* Compact account workspace. Keep this layer before the shared legacy styles. */
 @layer workspace {
-body.account{--rail:248px!important;--rule:1px solid #252527!important;--control:#151517!important;padding:0 0 46px var(--rail)!important;background:#000!important}
-#dashboard{width:min(1104px,100% - 88px)!important;padding:38px 0 60px!important;margin:auto!important;font:14px/1.45 Inter,Arial,sans-serif!important}
-#dashboard .dash-grid{display:block!important}
-#dashboard .dash-side{position:fixed!important;inset:0 auto 40px 0!important;width:var(--rail)!important;display:flex!important;align-items:stretch!important;flex-direction:column!important;justify-content:start!important;padding:16px!important;gap:12px!important;border:0!important;border-right:var(--rule)!important;border-radius:0!important;background:#000!important;overflow:auto!important;z-index:102!important}
-#dashboard .account-switch{position:relative!important;padding:0!important;margin:0!important;border:none!important}
-#dashboard .account-switch summary{display:flex!important;gap:10px!important;align-items:center!important;cursor:pointer!important;list-style:none!important;padding:6px 10px!important;border-radius:10px!important;min-height:36px!important;color:#ddd!important}
-.account-switch summary::-webkit-details-marker{display:none!important}
-#dashboard .account-switch summary svg{margin-left:auto!important}
-#dashboard .account-switch[open] summary svg{transform:rotate(180deg)!important}
-#dashboard #cabAvatar{width:24px!important;height:24px!important;min-width:24px!important;border-radius:7px!important;display:grid!important;place-items:center!important}
-#dashboard #cabName{font:500 14px Inter!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
-#dashboard .account-options{position:absolute!important;top:calc(100% + 6px)!important;left:0!important;min-width:210px!important;width:100%!important;padding:6px!important;border:1px solid #303030!important;background:#101012!important;border-radius:13px!important;box-shadow:0 12px 34px #000b!important;z-index:4!important}
-#dashboard .identity{display:flex!important;align-items:center!important;justify-content:space-between!important;padding:10px 8px 14px!important;border-bottom:var(--rule)!important;margin-bottom:5px!important}
-#dashboard .account-options :is(button,#cabAdminBtn),#dashboard .dash-tab,#dashboard .workspace-links a{display:flex!important;align-items:center!important;justify-content:flex-start!important;width:100%!important;height:auto!important;min-height:33px!important;padding:7px 12px!important;color:#aaa!important;background:none!important;border:none!important;gap:9px!important;font:450 14px/1.3 Inter!important;letter-spacing:-.02em!important;border-radius:10px!important;white-space:normal!important;box-shadow:none!important}
-#dashboard .dash-tabs,#dashboard .workspace-links{display:grid!important;gap:7px!important;padding:0!important}
-#dashboard .workspace-links{border-top:var(--rule)!important;padding-top:20px!important;margin-top:8px!important}
-#dashboard .dash-tab.active,#dashboard .dash-tab:hover,#dashboard .workspace-links a:hover,#dashboard .account-switch summary:hover,#dashboard .account-options :is(a,button):hover{background:#18181a!important;color:white!important}
-body.account #dashboard :is([hidden],#cabAdminBtn[hidden]){display:none!important}
-.side-tools,.workspace-foot,.workspace-foot a,.workspace-head,.workspace-row,.history-tools,.view-switch{display:flex!important;align-items:center!important;gap:8px!important}
-#dashboard .side-tools{margin-top:auto!important;justify-content:space-between!important;padding:10px!important}
-#dashboard #langDropdown{top:auto!important;bottom:calc(100% + 6px)!important;right:0!important;background:#111!important;border:var(--rule)!important}
-#dashboard #langBtn{background:none!important;color:#ccc!important;border:0!important}
-.workspace-foot{position:fixed!important;inset:auto 0 0!important;height:40px!important;background:#111113!important;border-top:var(--rule)!important;padding:0 28px!important;gap:22px!important;z-index:104!important}
-.workspace-foot a{font:450 13px Inter!important;color:#bbb!important;text-decoration:none!important}
-.workspace-foot a:first-child{margin-right:auto!important}
-.workspace-foot a:hover{color:white!important}
-.workspace-foot svg{width:15px!important;height:15px!important}
-#dashboard .workspace-head,#dashboard .workspace-row{justify-content:space-between!important;padding:0!important;border:0!important;background:none!important;position:static!important}
-#dashboard .workspace-head{margin:0 0 32px!important}
-#dashboard h1{font:580 27px/1.25 Inter!important;letter-spacing:-.045em!important;margin:0!important}
-#dashboard #panel-overview.active{display:block!important}
-#dashboard .workspace-row,.history-tools{margin-bottom:16px!important}
-#dashboard .view-switch button,#dashboard .open-key,#dashboard .history-tools :is(label,select,button){border:1px solid #2c2c2f!important;border-radius:10px!important;color:#b8b8ba!important;padding:0 10px!important;background:var(--control)!important;font:450 14px Inter!important;min-height:33px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important}
-#dashboard .view-switch button{background:transparent!important;border-color:transparent!important}
-#dashboard .view-switch button[aria-pressed=true],#dashboard .view-switch button:hover,#dashboard .open-key:hover{color:white!important;background:#18181a!important}
-#dashboard .history-tools label{flex:2!important;min-width:0!important;justify-content:start!important}
-#dashboard .history-tools select{flex:1!important;cursor:pointer!important;min-width:0!important}
-#dashboard .history-tools button{width:34px!important;padding:0!important}
-#dashboard .history-tools button:disabled{opacity:.55!important;cursor:default!important}
-#dashboard .history-tools input{margin:0!important;width:100%!important;min-width:0!important;padding:0!important;border:0!important;border-radius:0!important;outline:none!important;height:30px!important;font:14px Inter!important;background:none!important;box-shadow:none!important}
-#dashboard .history-tools label:focus-within{border-color:#777!important}
-#dashboard .paper-action,#dashboard #cabKeyBtn,#dashboard .btn-primary,#dashboard #btnDownloadClient,#dashboard #cabBuyClientBtn,#dashboard #creatorForm button[type=submit]{display:inline-flex!important;justify-content:center!important;align-items:center!important;gap:5px!important;background:#fafafa!important;color:#080808!important;border:1px solid #fff!important;box-shadow:0 1px 3px #0003!important;min-height:32px!important;height:auto!important;padding:7px 12px!important;border-radius:10px!important;font:550 14px/1.2 Inter!important;letter-spacing:-.02em!important}
-#dashboard .paper-action:hover,#dashboard .btn-primary:hover{background:#ddd!important}
-#dashboard #access.subscribed .without,#dashboard #access:not(.subscribed) .with{display:none!important}
-#dashboard .history-body,#dashboard .key-state,#dashboard .cab-card,#dashboard #creatorForm,#dashboard .dash-stats>div{border:var(--rule)!important;border-radius:16px!important;background:#030303!important}
-#dashboard .blank-state,#dashboard .client-hero-card{min-height:420px!important;display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;text-align:center!important;padding:36px 20px!important;background:radial-gradient(ellipse 42% 65% at 52% 32%,#131315,transparent),#000!important;border-radius:16px!important}
-#dashboard .blank-state img,.metal-sign{display:block!important;width:104px!important;height:104px!important;margin:0 auto 22px!important;filter:brightness(.85)!important}
+.account-head,.account-logo,.account-actions,.account-head nav {display:flex;align-items:center;gap:14px}
+.account-head {position:relative;z-index:20;justify-content:space-between;min-height:64px;padding:10px max(24px,50% - 568px)!important;border-bottom:var(--edge);font:14px Inter}
+.account-head a {text-decoration:none;color:#ccc}
+.account-head .account-logo {gap:8px;font-weight:650;font-size:21px;letter-spacing:-.05em;color:white}
+.account-head nav {gap:28px}
+.account-head a:hover {color:white}
+.account-head #langBtn {color:#ccc!important;display:flex!important;align-items:center;gap:6px}
+.account-head svg {width:15px;height:15px}
+.account-head [hidden],#dashboard [hidden]{display:none!important}
+#dashboard .dash-tab {gap:8px!important;padding:9px 8px!important;font-size:13px!important}
+#dashboard #panel-overview.active {gap:16px!important}
+#dashboard .dash-side {background:#090909!important}
+#dashboard .dash-crumb {margin-bottom:22px!important}
+#dashboard #access.dash-banner {min-height:204px!important;padding:22px!important;gap:9px!important;background-size:cover,220px auto,auto!important}
+#dashboard #access h2{font-size:26px!important}
+#dashboard .dash-stats>div {min-height:116px!important}
+#dashboard .dash-stats>div,#dashboard .dash-bottom>div {padding:18px!important}
+#dashboard .dash-bottom {align-items:start}
+#dashboard .dash-bottom>div {min-height:142px}
+#dashboard #cabKeyForm {grid-template-columns:minmax(0,1fr) auto!important}
+#dashboard #cabKeyInput {text-align:left!important}
+#dashboard .key-state {display:grid;justify-items:center;gap:14px;padding:44px 18px!important;border:var(--edge);border-radius:16px;text-align:center}
+#dashboard .key-state p {color:#aaa}
+#keysSlot {width:min(440px,100%);min-width:0}
+#library {position:relative}
+#library h3 {padding-right:72px}
+.filters summary {position:absolute;top:18px;right:18px;font-size:12px;color:#bbb;cursor:pointer;list-style:none;padding:2px 0}
+.filters summary:hover,.filters[open] summary {color:#fff}
+.history-tools {display:grid;grid-template-columns:1fr 1fr 34px;gap:6px;margin-top:12px}
+.history-tools label {grid-column:1/-1}
+.history-tools label svg {display:none}
+.history-tools :is(input,select,button){border:var(--edge)!important;background-color:#151515!important;border-radius:8px!important;color:white!important;height:34px!important;min-width:0;width:100%;padding:0 6px;font:12px Inter}
+#dashboard #cabPurchases li {animation:none!important;transform:none!important;opacity:1!important;filter:none!important}
+#blankState {display:grid;grid-template-columns:48px 1fr;gap:4px 12px;align-items:center;margin-top:14px!important}
+#blankState h2 {font:500 14px Inter}
+#blankState p {display:none}
+#blankState .paper-action {font:13px Inter;color:#bbb;display:flex;gap:5px;width:fit-content;background:none;border:0}
+#dashboard .metal-sign {width:64px;height:64px}
+#dashboard .brand-glass {width:48px;height:48px;grid-row:1/3;border-radius:13px!important}
 #dashboard .metal-sign{display:grid!important;place-items:center!important;border:1px solid #343438!important;border-radius:24px!important;background:linear-gradient(35deg,#080808,#222 48%,#101010 49%,#1d1d1d)!important;box-shadow:inset 0 1px 1px #ffffff30!important}
 #dashboard .metal-sign svg{width:50px!important;height:50px!important;stroke-width:1.1!important;color:#ddd!important}
-#dashboard .blank-state img{border-radius:24%!important}
-#dashboard .blank-state h2,#dashboard .cab-card h2{font:600 20px/1.25 Inter!important;letter-spacing:-.035em!important;margin:0 0 10px!important}
-#dashboard .blank-state p,#dashboard .client-card-desc{font:400 14px/1.45 Inter!important;color:#a6a6aa!important;max-width:290px!important;margin:0 0 22px!important}
-#dashboard #cabPurchases{border:0!important;margin:0!important}
-#dashboard #cabPurchases li{animation:none!important;opacity:1!important;filter:none!important;transform:none!important;border-radius:0!important;padding:18px 22px!important;border-bottom:var(--rule)!important}
-#dashboard #cabPurchases li:last-child{border-bottom:0!important}
-#dashboard .cab-purchase-title{font-size:15px!important;margin-bottom:5px!important}
-#dashboard .cab-purchase-badge{padding:5px 10px!important;border-radius:8px!important}
-#dashboard #access.dash-banner{margin-bottom:16px!important;background:linear-gradient(90deg,#090909,transparent 76%),url(/static/silverblade.webp) 94% center/240px auto no-repeat,#000!important}
-#dashboard .key-state #cabKeyForm{width:min(440px,100%)!important;margin:0!important}
-#dashboard .key-state #cabKeyForm label{display:none!important}
-#dashboard .key-state #cabKeyBtn{min-height:38px!important}
-#dashboard .client-badge-row{order:5!important;margin:20px 0 0!important}
-#dashboard #clientLockedBox{margin:0!important;border:0!important;padding:0!important;background:none!important}
-#dashboard .client-hero-card:has(#clientLockedBox:not([hidden])) .client-card-desc{display:none!important}
-#dashboard .client-locked-text p{max-width:340px!important;margin:8px auto 16px!important}
-#dashboard .client-locked-btns{display:flex!important;gap:8px!important;align-items:center!important;justify-content:center!important;flex-wrap:wrap!important}
-#dashboard .client-locked-btns .btn-outline{min-height:32px!important;padding:7px 12px!important;font:500 14px Inter!important}
-#dashboard .dash-mail{font-size:14px!important;margin-bottom:22px!important}
-#dashboard #panel-media>p{margin:0 0 22px!important}
-#dashboard #creatorForm input{height:34px!important}
-#dashboard .cab-settings-grid{align-items:stretch!important}
-@media(max-width:1100px){
-  body.account{--rail:224px!important}
-  #dashboard{width:calc(100% - 48px)!important}
-  #dashboard .dash-side{padding:12px!important}
-  #dashboard .history-tools label{flex:1.45!important}
+#dashboard .metal-sign.brand-glass{
+  background:linear-gradient(135deg,#9998,transparent 23%,#fff1 23.5%,transparent 42%),radial-gradient(ellipse at 60% 100%,#27282a,#080809 70%) padding-box,
+    linear-gradient(140deg,#fafafa,#383838 24%,#aaa 47%,#181818 68%,#ddd) border-box!important;
+  border:2px solid transparent!important;
+  box-shadow:inset 0 0 0 2px #030303,inset 0 0 0 3px #ffffff28,0 8px 18px #000b!important;
+  filter:none!important;
+}
+#dashboard .brand-glass::before{
+  content:"";
+  width:29px;
+  height:29px;
+  background:linear-gradient(140deg,#fff,#a7a9ac 36%,#fff 49%,#85868a 65%,#fafafa);
+  mask:url(/static/client-logo.png) center/contain no-repeat;
+}
+
+@media(min-width:861px){
+ #dashboard .dash-profile {display:flex!important;flex-direction:column!important;gap:7px!important;padding:4px 0 16px!important}
+ #dashboard #cabAvatarBtn,#dashboard #cabAvatar {width:56px!important;height:56px!important;border-radius:50%!important}
+ #dashboard #cabRole,#dashboard .dash-uid {background:#191919!important;padding:3px 9px!important}
+ #dashboard .dash-tabs {padding:12px 0!important}
 }
 @media(max-width:860px){
-  body.account{padding:0!important}
-  #dashboard{width:min(700px,100% - 32px)!important;padding:0 0 108px!important}
-  #dashboard .dash-side{position:relative!important;inset:auto!important;width:auto!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;padding:10px 0!important;border:none!important;border-bottom:var(--rule)!important;margin-bottom:26px!important;overflow:visible!important}
-  #dashboard .dash-tabs,#dashboard .workspace-links,.workspace-foot{display:none!important}
-  #dashboard .side-tools{margin:0!important;padding:0!important;flex-direction:row-reverse!important}
-  #dashboard #langDropdown{top:100%!important;bottom:auto!important}
-  #dashboard .account-switch{max-width:55%!important}
-  #dashboard .account-switch summary{padding:6px 0!important}
-  #dashboard .workspace-head{margin-bottom:22px!important;flex-wrap:wrap!important}
-  #dashboard h1{font-size:24px!important}
-  #dashboard .history-tools{display:grid!important;grid-template-columns:1fr 1fr 34px!important}
-  #dashboard .history-tools label{grid-column:1/-1!important}
-  #dashboard .history-tools select{width:100%!important}
-  #dashboard .workspace-row{gap:4px!important;flex-wrap:wrap!important}
-  #dashboard .view-switch{gap:2px!important}
-  #dashboard .open-key,#dashboard .view-switch button{padding:0 7px!important;font-size:13px!important}
-  #dashboard .blank-state{min-height:350px!important}
-  #dashboard #access.dash-banner{background:linear-gradient(90deg,#090909 18%,#0007 65%,transparent),url(/static/silverblade.webp) right center/46% auto no-repeat,#000!important}
-  #dashboard .account-options .mobile-only{display:grid!important;border-block:var(--rule)!important;padding:5px 0!important;margin:4px 0!important}
-  #dashboard .mobile-only a{padding:9px 12px!important;font:450 14px Inter!important;color:#bbb!important}
+ #dashboard #cabAvatarBtn {grid-row:1/4!important}
+ #dashboard .dash-profile {grid-template-columns:42px minmax(0,1fr)!important;min-width:0!important}
+ #dashboard .dash-uid {display:inline-flex!important;gap:4px}
+ #dashboard .dash-support a {padding:8px!important}
+ #dashboard .dash-bottom {grid-template-columns:1fr}
+ #dashboard .dash-stats>div {min-height:0!important}
 }
-@media(min-width:861px){#dashboard .mobile-only{display:none!important}}
+@media(max-width:620px){
+ .account-head {padding:10px 16px!important;flex-wrap:wrap;gap:8px}
+ .account-head nav {order:3;width:100%;font-size:12px;gap:16px}
+ .account-actions {gap:6px}
+ #cabAdminBtn {font-size:11px!important;padding:5px!important}
+ #dashboard #cabKeyForm {grid-template-columns:1fr!important}
+ #dashboard #access.dash-banner{padding:16px!important;background-size:cover,48% auto,auto!important;background-position:center,right center,center!important}
+ #dashboard #access h2 {max-width:52%;font-size:21px!important}
+ #dashboard .dash-support {width:100%}
+}
 }

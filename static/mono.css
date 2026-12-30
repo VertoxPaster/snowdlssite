@@ -113,7 +113,7 @@ body.snow-product main>:not(#snow-detail){display:none!important}
 #dashboard .dash-support a:hover{color:white!important;background:#171717!important}
 #dashboard h1{font-size:32px!important;font-weight:550!important}
 #dashboard .dash-crumb{margin:8px 0 32px!important}
-#dashboard #access.dash-banner{min-height:248px!important;padding:32px!important;gap:12px!important;border:var(--line)!important;border-radius:16px!important;background:linear-gradient(90deg,#0b0b0b 0%,#080808 37%,transparent 72%),url(silverblade.webp) 94% 50% / 263px auto no-repeat,#000!important}
+#dashboard #access.dash-banner{min-height:248px!important;padding:32px!important;gap:12px!important;border:var(--line)!important;border-radius:16px!important;background:linear-gradient(90deg,#0b0b0b 0%,#080808 37%,transparent 72%),url(ronin.webp) 94% 50% / 263px auto no-repeat,#000!important}
 #dashboard #access h2{font:520 clamp(27px,2.4vw,36px)/1.15 Inter!important;letter-spacing:-.05em!important}
 #dashboard #access h2 span{color:#999!important}
 #dashboard .platform{color:#aaa!important;font-size:14px!important;margin:-6px 0 12px!important}
@@ -132,18 +132,6 @@ body.snow-product main>:not(#snow-detail){display:none!important}
 #dashboard .creator-benefits>div{grid-template-columns:34px minmax(0,1fr)!important}
 #dashboard .cab-step-num,#dashboard .cab-avatar,#dashboard .client-badge-row>*{background:#151515!important;color:#ddd!important;border-color:#333!important}
 .cab-tabbar{background:#070707!important;border-top:var(--edge)!important;border-radius:0!important}
-@media(min-width:861px){
- body.account{padding:0 0 0 244px!important}
- body.account #navbar{right:0!important;width:auto!important;position:relative!important;left:0!important;border-bottom:var(--edge)!important;height:64px!important}
- body.account #navbar .mast{display:flex!important;justify-content:space-between!important;padding:0 4vw!important}
- body.account #navbar .wordmark{display:none!important}
- body.account #navbar .mast-links{position:static!important;transform:none!important;display:flex!important}
- #dashboard{width:min(1040px,100% - 8vw)!important;padding:56px 0 70px!important}
- #dashboard .dash-grid{display:block!important}
- #dashboard .dash-side{display:flex!important;flex-direction:column!important;position:fixed!important;inset:0 auto 0 0!important;width:244px!important;padding:18px 14px!important;overflow-y:auto!important;border-radius:0!important;border:0!important;border-right:var(--line)!important;z-index:101!important}
- .side-brand{display:flex!important;gap:8px!important;align-items:center!important;font:650 20px Inter!important;letter-spacing:-.055em!important;margin:4px 6px 21px!important}
- .side-brand img{width:24px!important}
-}
 @media(min-width:861px) and (max-width:1180px){
  #dashboard .dash-bottom{grid-template-columns:1fr!important}
  #dashboard .creator-benefits>div{display:flex!important;flex-direction:column!important;align-items:start!important}
@@ -182,7 +170,7 @@ body.snow-product main>:not(#snow-detail){display:none!important}
  #snow-detail{padding-top:40px!important}
  #dashboard .dash-stats>div{min-height:0!important;padding:16px!important}
  #dashboard .dash-stats strong{font-size:21px!important}
- #dashboard #access.dash-banner{background:linear-gradient(90deg,#0a0a0a 10%,#080808e8 40%,#0001),url(silverblade.webp) calc(100% + 27px) center / 210px auto no-repeat,#000!important}
+ #dashboard #access.dash-banner{background:linear-gradient(90deg,#0a0a0a 10%,#080808e8 40%,#0001),url(ronin.webp) calc(100% + 27px) center / 210px auto no-repeat,#000!important}
  #dashboard #access h2{font-size:23px!important}
  #dashboard #access h2 span{display:block!important}
  #dashboard .dash-bottom>div,#dashboard .cab-card,#dashboard #creatorForm{padding:16px!important}
@@ -219,7 +207,7 @@ body.snow-product main>:not(#snow-detail){display:none!important}
 
 @layer mono {
   .blade-art {
-    mask-image:linear-gradient(to right,transparent,#000 6%,#000 92%,transparent),linear-gradient(transparent,#000 5%,#000 95%,transparent);
+    mask-image:linear-gradient(to right,transparent,#000 2%,#000 97%,transparent),linear-gradient(transparent,#000 5%,#000 95%,transparent);
     mask-composite:intersect;
     display:block;width:113%;height:auto;max-width:none;position:relative;left:-5%;mix-blend-mode:screen;pointer-events:none}
   .snow-product .blade-art {display:none}
