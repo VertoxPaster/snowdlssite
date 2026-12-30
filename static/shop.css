@@ -1,0 +1,76 @@
+﻿body.landing {background:#0b0b0e!important}
+.landing :is(.bg-base,.bg-grid,.garland,.smoke-canvas,.cursor-glow),body.landing::before,body.landing::after {display:none!important}
+#navbar .mast .wordmark {display:inline-flex!important;align-items:center;gap:9px}
+#navbar .wordmark img {width:31px;height:31px;object-fit:contain}
+#summit,#versions,#snow-detail {position:relative;color:white;font-family:Inter,Arial,sans-serif}
+#summit {min-height:max(630px,100svh);display:grid;place-items:center;text-align:center;background:linear-gradient(#08070bc9,transparent 27%,transparent 62%,#0b0b0e 100%),radial-gradient(ellipse at center,#070409aa,transparent 65%),url(/static/snow-hero.webp) center / cover}
+.summit-copy {padding:70px 20px 20px}
+.snow-tag,.snow-status {display:inline-flex;align-items:center;gap:9px;font-size:12px;font-weight:600;letter-spacing:.02em;background:#120d11ad;border:1px solid #ffffff26;border-radius:30px;padding:8px 14px}
+.snow-tag:before,.snow-status:before {content:"";width:6px;height:6px;border-radius:50%;background:#ff4149;box-shadow:0 0 12px #ff3344}
+#summit h1 {font-size:clamp(54px,7vw,112px);font-weight:800;line-height:1.04;letter-spacing:-.07em;margin:19px 0}
+#summit p {font-size:clamp(15px,1.2vw,19px);line-height:1.6;color:#f5eef1;text-shadow:0 1px 9px #000;margin-bottom:32px}
+.snow-action {display:inline-flex;align-items:center;justify-content:center;gap:20px;min-height:48px;padding:0 25px;border:0;border-radius:14px;background:#ec2537;color:white;font:600 15px Inter,Arial,sans-serif;cursor:pointer;transition:background .2s}
+.snow-action span {font-size:20px}
+.snow-action:hover,.snow-card:hover .snow-action {background:#ff3947}
+#summit .snow-action {min-width:184px;min-height:55px;box-shadow:0 7px 40px #fc20344d}
+.snow-down {position:absolute;bottom:32px;color:#fffc;font-size:30px}
+#versions {padding:90px 20px;text-align:center;background:#0b0b0e}
+html body.landing #versions #pricing {position:absolute!important;top:0!important;height:0!important;min-height:0!important;padding:0!important;margin:0!important;background:none!important}
+#versions #pricing::before,#versions #pricing::after {display:none!important}
+.snow-head h2,#snow-detail h1 {font-size:clamp(34px,4vw,56px);letter-spacing:-.055em;font-weight:700;line-height:1.12;margin:16px 0 36px}
+.snow-cards {display:grid;grid-template-columns:repeat(2,1fr);gap:22px;max-width:970px;margin:auto}
+.snow-card,.snow-order {background:#151519;border:1px solid #ffffff16;border-radius:24px;padding:26px;text-align:left;color:white}
+.snow-card {display:flex;flex-direction:column;position:relative;overflow:hidden;transition:border-color .2s}
+.snow-card:hover {border-color:#ff495677}
+.snow-card>img {width:calc(100% + 52px);max-width:none;margin:-26px -26px 0;aspect-ratio:16/9;object-fit:cover;mask-image:linear-gradient(black 68%,transparent)}
+.snow-status {position:absolute;top:18px;left:18px;background:#0e0a10d9}
+.snow-card h3 {position:relative;margin:-20px 0 8px;font-size:40px;line-height:1.1;letter-spacing:-.05em}
+.snow-card p,.snow-order p,#snow-caption,.snow-back,.snow-key {font-size:15px;line-height:1.6;color:#b5b4be}
+.snow-card p {margin:0 0 26px;flex:1}
+.snow-card>div {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #ffffff17;padding-top:20px}
+.snow-card strong {font-size:19px}
+.snow-key {display:block;text-align:center;margin-top:24px;font-size:14px}
+.snow-key b,.snow-back:hover,.snow-key:hover {color:white}
+body.snow-product main>:not(#snow-detail) {display:none!important}
+#snow-detail {max-width:1180px;padding:130px 24px 80px;margin:auto;min-height:90vh}
+.snow-layout {display:grid;grid-template-columns:minmax(0,1.8fr) minmax(330px,1fr);align-items:start;gap:30px}
+.snow-shots button,#snow-plans button {display:block;background:#0b0b0f;border:1px solid #ffffff24;border-radius:14px;cursor:pointer;overflow:hidden;padding:0}
+#snow-preview {width:100%;cursor:zoom-in}
+.snow-shots img {display:block;width:100%;aspect-ratio:16/9;object-fit:contain}
+#snow-thumbs {display:flex;gap:10px;margin:12px 0}
+#snow-thumbs button {width:22%;border-radius:9px;opacity:.65}
+#snow-thumbs button[aria-pressed=true],#snow-plans button[aria-pressed=true] {border-color:#ff3749;opacity:1;background:#30171e}
+.snow-order h2 {font-size:26px;letter-spacing:-.04em}
+.snow-order p {margin:12px 0 22px}
+.snow-order p:empty {display:none}
+#snow-plans button {display:flex;justify-content:space-between;padding:15px;width:100%;color:white;font-size:15px;margin-bottom:8px}
+.snow-order .snow-action {width:100%;margin-top:12px}
+.snow-order button:disabled {background:#343239;cursor:default}
+#snow-view {position:fixed;inset:0;margin:auto;background:transparent;border:none;max-width:98vw;max-height:98vh;padding:0}
+#snow-view::backdrop {background:#000e}
+#snow-view img {display:block;max-width:98vw;max-height:96vh;cursor:zoom-out}
+#snow-view button {position:absolute;right:8px;top:8px;border:0;background:#111b;color:white;font-size:26px;width:42px;height:42px;border-radius:50%;cursor:pointer}
+@media(max-width:820px){
+ .snow-layout,.snow-cards {grid-template-columns:1fr}
+ .snow-cards {max-width:490px}
+ #summit {background-position:78% center}
+ .summit-copy {background:radial-gradient(ellipse,#080609c9,transparent 75%);padding:100px 16px 0}
+ #summit p br {display:none}
+ #snow-detail {padding:105px 16px 50px}
+ .snow-card,.snow-order {padding:18px}
+ .snow-card>img {width:calc(100% + 36px);margin:-18px -18px 0}
+ .snow-card strong {font-size:15px}
+ .snow-card .snow-action {padding:0 13px;gap:8px;font-size:14px}
+}
+body.landing :is(#summit,#versions,#snow-detail) a {text-decoration:none!important}
+body.landing #snow-detail .snow-order h2 {font-size:26px!important;line-height:1.2!important;margin:0!important}
+body.landing #versions .snow-head h2 {font-size:clamp(34px,4vw,54px)!important;margin:16px 0 36px!important}
+body.landing #snow-detail {padding-top:84px}
+body.landing #summit h1 {letter-spacing:-.055em!important;font-weight:750!important}
+@media(max-width:820px){body.landing #snow-detail {padding-top:64px}}
+#snow-plans button:disabled {opacity:.55;cursor:not-allowed}
+#snow-plans s {color:#b4aab0;font-weight:400;margin-right:5px;font-size:13px}
+.snow-order .snow-note {font-size:14px;margin:16px 0 6px}
+.snow-order .snow-note:empty {display:none}
+@media(max-width:390px){#snow-plans button {padding:14px 10px;font-size:14px}}
+@media(max-width:350px){#snow-plans s {display:none}}
