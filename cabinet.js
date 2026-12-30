@@ -149,9 +149,6 @@ function renderProfile() {
   const hasSub = Boolean(u.has_subscription);
   document.getElementById('access').classList.toggle('subscribed',hasSub);
   document.getElementById('joined').textContent = u.created_at ? ' · ' + new Date(u.created_at).toLocaleDateString('ru-RU') : '';
-  const subPill = document.getElementById('cabSubPill');
-  subPill.textContent = hasSub ? tt('cabSubActive') : tt('cabSubInactive');
-  subPill.className = 'cab-sub-pill ' + (hasSub ? 'active' : 'inactive');
   document.getElementById('dashSub').textContent = hasSub ? 'Активна' : 'Неактивна';
   document.getElementById('dashExpiry').textContent = hasSub ? '' : 'Minecraft 1.21.11';
 
