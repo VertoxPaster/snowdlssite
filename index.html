@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<link rel="stylesheet" href="/static/mono.css?v=1">
+<link rel="stylesheet" href="/static/mono.css?v=3">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SnowClient — Minecraft 2026</title>
@@ -42,7 +42,6 @@
   <div class="mast">
 
     <ul class="mast-links" id="navCenter">
-      <li><a href="/#interface">Интерфейс</a></li>
       <li><a href="#pricing"  data-i18n="nav3">Тарифы</a></li>
       <li><a href="/documents" data-i18n="nav1">Документы</a></li>
     <li><a href="#start">Как начать</a></li><li><a href="#faq">FAQ</a></li></ul>
@@ -75,7 +74,6 @@
 </nav>
 
 <div class="mobile-menu" id="mobileMenu">
-  <a href="/#interface" onclick="closeMobileMenu()">Интерфейс</a>
   <a href="#pricing"  onclick="closeMobileMenu()" data-mob-i18n="nav3">Тарифы</a>
   <a href="/documents" onclick="closeMobileMenu()" data-mob-i18n="nav1">Документы</a>
 <a href="#start" onclick="closeMobileMenu()">Как начать</a><a href="#faq" onclick="closeMobileMenu()">FAQ</a>  <button class="mobile-auth" id="mobileAuth" type="button" onclick="closeMobileMenu(); onAuthClick()">
@@ -84,6 +82,7 @@
 </div>
 
 
+<canvas id="aurora" aria-hidden="true"></canvas>
 <main>
 <div id="summit">
   <div class="summit-copy">
@@ -91,25 +90,16 @@
     <p>Настрой интерфейс, модули и эффекты под свой стиль игры. Всё в одном клиенте для Minecraft.</p>
     <div class="hero-links">
       <a class="snow-action" href="#pricing">Купить</a>
-      <a href="#interface"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/static/snow-icons.svg#cube"/></svg>Смотреть интерфейс</a>
+      <a href="#start"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/static/snow-icons.svg#down"/></svg>Как начать</a>
     </div>
   </div>
-  <div class="ice-art" aria-hidden="true"></div>
+  <div class="knight-art" aria-hidden="true"></div>
 </div>
-<section id="interface">
- <img src="/static/client-logo.png" alt="" width="32" height="32">
- <h2>Интерфейс в игре</h2>
- <p>Переключайся между версиями и посмотри, как выглядят меню и HUD.</p>
- <div class="demo-frame">
-   <div role="group" aria-label="Скриншоты клиента">
-     <button aria-pressed="true" data-shot="1.21.11clickgui">Меню 1.21.11</button>
-     <button aria-pressed="false" data-shot="1.21.11world">HUD 1.21.11</button>
-     <button aria-pressed="false" data-shot="26.4.1clickgui">Меню 26.4</button>
-     <button aria-pressed="false" data-shot="26.4.1world">HUD 26.4</button>
-   </div>
-   <img id="demo-shot" loading="lazy" src="/static/1.21.11clickgui.png" alt="Меню 1.21.11">
- </div>
-</section>
+<div class="network-strip" aria-label="Статистика SnowClient" role="group">
+  <div><strong>1.21.11</strong><span>Версия игры</span></div>
+  <div><strong id="zUsers">—</strong><span>Аккаунтов</span></div>
+  <div><strong id="zLaunches">—</strong><span>Запусков клиента</span></div>
+</div>
 <div id="versions">
   <div id="pricing"></div>
   <div class="snow-head"><h2>Выбери версию</h2></div>
@@ -149,48 +139,6 @@
   </div>
   <dialog id="snow-view"><button aria-label="Закрыть">×</button><img alt=""></dialog>
 </div>
-<section id="telemetry">
-  <div class="container">
-    <div class="section-header reveal">
-      <div class="section-eyebrow">Статистика</div>
-      <h2 class="section-title">Активность сети</h2>
-      <p class="section-subtitle">Данные из нашей базы.</p>
-    </div>
-
-    <div class="z-stats-top reveal">
-      <div class="z-stat-card glass spot">
-        <div class="z-stat-ico">
-          <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#cube"/></svg>
-        </div>
-        <div>
-          <div class="z-stat-lbl">Версия игры</div>
-          <div class="z-stat-num">1.21.11</div>
-        </div>
-      </div>
-
-      <div class="z-stat-card glass spot">
-        <div class="z-stat-ico">
-          <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#users"/></svg>
-        </div>
-        <div>
-          <div class="z-stat-lbl">Аккаунтов</div>
-          <div class="z-stat-num" id="zUsers">—</div>
-        </div>
-      </div>
-
-      <div class="z-stat-card glass spot">
-        <div class="z-stat-ico">
-          <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#play"/></svg>
-        </div>
-        <div>
-          <div class="z-stat-lbl">Запусков клиента</div>
-          <div class="z-stat-num" id="zLaunches">—</div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
 <section id="start">
  <h2>Как начать</h2>
  <div class="steps">
@@ -230,15 +178,6 @@
 
 
 </main>
-<script>
-  const demo = document.getElementById('demo-shot');
-  const choices = document.querySelectorAll('[data-shot]');
-  choices.forEach(button => button.addEventListener('click', () => {
-    choices.forEach(item => item.setAttribute('aria-pressed', item === button));
-    demo.src = '/static/' + button.dataset.shot + '.png';
-    demo.alt = button.textContent;
-  }));
-</script>
 <footer class="footer footer-ref">
   <div class="footer-ref-inner">
     <div class="footer-big"><img class="snow-brand" src="/static/client-logo.png?v=red2" width="44" height="44" alt="">SnowClient</div>
@@ -375,11 +314,19 @@
 <script src="config.js?v=mono1"></script>
 <script src="/payment-brands.js?v=winter26b"></script>
 
-<script src="script.js?v=mail1"></script>
+<script src="script.js?v=scroll1"></script>
 <script src="client-auth.js"></script>
 
 
 <script src="/static/version-checkout.js?v=plans3"></script>
+<script>
+  if (!document.body.classList.contains('snow-product') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const sceneScript = document.createElement('script');
+    sceneScript.src = '/static/knight.js?v=2';
+    document.head.append(sceneScript);
+  }
+</script>
+<script defer src="/static/aurora.js?v=1"></script>
 <script src="reviews.js"></script>
 <script src="/spring-petals.js?v=spring1" defer></script>
 <script>
