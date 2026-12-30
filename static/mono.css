@@ -34,9 +34,6 @@ img.snow-brand,#navbar .mast .wordmark img{filter:none!important;width:26px!impo
 .hero-links a:last-child{gap:9px!important;color:#bbb!important;font:520 15px Inter!important;letter-spacing:-.02em!important}
 .hero-links a:last-child:hover{color:white!important}
 .hero-links svg{width:18px!important;height:18px!important}
-.knight-art{width:115%!important;aspect-ratio:1!important;align-self:center!important;position:relative!important;left:-4%!important;background:radial-gradient(closest-side at 50% 45%,#353535,transparent)!important;mask-image:linear-gradient(black 76%,transparent 97%)!important}
-.knight-art canvas,.knight-art::before{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important}
-.knight-art:empty::before{content:""!important;background:url(knight.webp) center/contain no-repeat!important}
 #versions,#start,#faq,.community{background:transparent!important;scroll-margin-top:64px!important}
 .auth-mark{box-sizing:content-box!important;padding:16px!important;background:linear-gradient(135deg,#242424,#060606 60%,#171717)!important;border:1px solid #303030!important;border-radius:18px!important;margin:0 auto 22px!important;display:block!important}
 #versions h2,#start h2,#faq h2,#snow-detail h1,.doc-title{font:490 clamp(34px,4vw,56px)/1.12 Inter!important;letter-spacing:-.06em!important;margin:0 0 16px!important;color:#f3f3f3!important}
@@ -116,7 +113,7 @@ body.snow-product main>:not(#snow-detail){display:none!important}
 #dashboard .dash-support a:hover{color:white!important;background:#171717!important}
 #dashboard h1{font-size:32px!important;font-weight:550!important}
 #dashboard .dash-crumb{margin:8px 0 32px!important}
-#dashboard #access.dash-banner{min-height:248px!important;padding:32px!important;gap:12px!important;border:var(--line)!important;border-radius:16px!important;background:linear-gradient(90deg,#0b0b0b 0%,#080808 37%,transparent 72%),url(knight.webp) 94% 50% / 263px auto no-repeat,#000!important}
+#dashboard #access.dash-banner{min-height:248px!important;padding:32px!important;gap:12px!important;border:var(--line)!important;border-radius:16px!important;background:linear-gradient(90deg,#0b0b0b 0%,#080808 37%,transparent 72%),url(silverblade.webp) 94% 50% / 263px auto no-repeat,#000!important}
 #dashboard #access h2{font:520 clamp(27px,2.4vw,36px)/1.15 Inter!important;letter-spacing:-.05em!important}
 #dashboard #access h2 span{color:#999!important}
 #dashboard .platform{color:#aaa!important;font-size:14px!important;margin:-6px 0 12px!important}
@@ -176,7 +173,6 @@ body.snow-product main>:not(#snow-detail){display:none!important}
  #navbar .mast .wordmark img{width:23px!important;height:23px!important}
  #navbar #navAuth:not(.logged){height:34px!important;padding:0 11px!important}
  #summit{grid-template-columns:1fr!important;text-align:center!important;padding:22px 18px 60px!important;min-height:auto!important;gap:6px!important}
- .knight-art{grid-row:1!important;left:0!important;width:min(97vw,400px)!important;justify-self:center!important}
  #summit h1{font-size:clamp(42px,12.8vw,72px)!important;line-height:1.04!important;margin-bottom:16px!important}
  #summit p{margin:0 auto 24px!important;max-width:388px!important}
  .hero-links{justify-content:center!important;gap:18px!important;flex-wrap:wrap!important}
@@ -186,14 +182,13 @@ body.snow-product main>:not(#snow-detail){display:none!important}
  #snow-detail{padding-top:40px!important}
  #dashboard .dash-stats>div{min-height:0!important;padding:16px!important}
  #dashboard .dash-stats strong{font-size:21px!important}
- #dashboard #access.dash-banner{background:linear-gradient(90deg,#0a0a0a 10%,#080808e8 40%,#0001),url(knight.webp) calc(100% + 27px) center / 210px auto no-repeat,#000!important}
+ #dashboard #access.dash-banner{background:linear-gradient(90deg,#0a0a0a 10%,#080808e8 40%,#0001),url(silverblade.webp) calc(100% + 27px) center / 210px auto no-repeat,#000!important}
  #dashboard #access h2{font-size:23px!important}
  #dashboard #access h2 span{display:block!important}
  #dashboard .dash-bottom>div,#dashboard .cab-card,#dashboard #creatorForm{padding:16px!important}
  #modalAuth .ap-wrap{padding-inline:20px!important}
 }
 }
-@media(prefers-reduced-motion:reduce){.knight-art{background:url(knight.webp) center/contain no-repeat,radial-gradient(closest-side at 50% 45%,#353535,transparent)!important}.knight-art::before,.knight-art canvas{display:none!important}}
 
 @layer mono {
   body.landing:not(.snow-product) {background:radial-gradient(ellipse at 80% 6%,#101010,transparent 27%),#000!important}
@@ -220,4 +215,13 @@ body.snow-product main>:not(#snow-detail){display:none!important}
     #summit {padding-bottom:42px!important}
   }
   @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
+}
+
+@layer mono {
+  .blade-art {
+    mask-image:linear-gradient(to right,transparent,#000 6%,#000 92%,transparent),linear-gradient(transparent,#000 5%,#000 95%,transparent);
+    mask-composite:intersect;
+    display:block;width:113%;height:auto;max-width:none;position:relative;left:-5%;mix-blend-mode:screen;pointer-events:none}
+  .snow-product .blade-art {display:none}
+  @media(max-width:700px){.blade-art{grid-row:1;width:min(94vw,400px);left:0;justify-self:center}}
 }
