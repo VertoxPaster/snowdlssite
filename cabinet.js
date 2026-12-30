@@ -235,7 +235,9 @@ function switchCabTab(tab, opts = {}) {
     p.classList.toggle('active', p.id === 'panel-' + tab);
   });
 
-  document.querySelector('.account-switch').open = false;
+  const slot = document.getElementById(tab === 'keys' ? 'keysSlot' : 'overviewSlot');
+  const form = document.getElementById('cabKeyForm');
+  if (form.parentElement !== slot) slot.append(form);
   closeLangDropdown();
   updateCrumb();
   try { sessionStorage.setItem('cab_tab', tab); } catch {}
@@ -303,20 +305,6 @@ function fmtDate(iso) {
 let purchases = [], filteredPurchases = [];
 
 function setupHistory() {
-  const account = document.querySelector('.account-switch');
-  document.addEventListener('click', event => {
-    if (!account.contains(event.target)) account.open = false;
-  });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') account.open = false;
-  });
-  const views = document.querySelectorAll('[data-view]');
-  views.forEach(button => button.onclick = () => {
-    views.forEach(other => {
-      other.setAttribute('aria-pressed', other === button);
-      document.getElementById(other.dataset.view).hidden = other !== button;
-    });
-  });
   const filters = document.querySelectorAll('.history-tools input,.history-tools select');
   filters.forEach(el => el.addEventListener('input',renderHistory));
   document.getElementById('clearFilters').onclick = () => {

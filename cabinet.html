@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<link rel="stylesheet" href="/static/workspace.css?v=1">
-<link rel="stylesheet" href="/static/mono.css?v=4">
+<link rel="stylesheet" href="/static/actions.css?v=1">
+<link rel="stylesheet" href="/static/workspace.css?v=3">
+<link rel="stylesheet" href="/static/mono.css?v=6">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Личный кабинет — SnowClient</title>
@@ -34,19 +35,28 @@
 <div class="bg-grid"></div>
 <div class="cursor-glow" id="cursorGlow"></div>
 
+<header class="account-head">
+  <a href="/" class="account-logo"><img src="/static/client-logo.png" width="28" height="28" alt="">SnowClient</a>
+  <nav><a href="/#pricing">Тарифы</a><a href="/documents">Документы</a></nav>
+  <div class="account-actions"><div class="lang-selector" id="langSelector">
+        <button class="lang-btn" id="langBtn" type="button" onclick="toggleLangDropdown()">
+          
+          <span id="langLabel">RU</span>
+          <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#down"/></svg>
+        </button>
+        <div class="lang-dropdown" id="langDropdown"></div>
+      </div><a class="btn btn-outline cab-nav-link" id="cabAdminBtn" href="/admin" hidden>Админ-панель</a></div>
+</header>
 <main id="dashboard">
+  <h1>Кабинет</h1>
+  <div class="dash-crumb"><span data-i18n="cabTitle">Личный кабинет</span> / <span id="cabCrumbCurrent">Обзор</span></div>
   <div class="dash-grid">
     <aside class="dash-side" aria-label="Навигация кабинета">
-      <details class="account-switch">
-        <summary><span id="cabAvatar" class="cab-avatar">?</span><strong id="cabName">Загрузка…</strong><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#down"/></svg></summary>
-        <div class="account-options">
-          <div class="identity"><span id="cabRole"></span><span class="dash-uid">UID <b id="cabUid"></b></span></div>
-          <button type="button" id="cabAvatarBtn" onclick="pickAvatar()"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#upload"/></svg>Сменить аватар</button>
-          <a class="btn btn-outline cab-nav-link" id="cabAdminBtn" href="/admin" hidden>Админ-панель</a>
-          <div class="mobile-only"><a href="/documents">Документы</a><a href="/#faq">FAQ</a><a href="https://t.me/Snowdls">Telegram</a><a href="https://discord.gg/7pJcgXMPKj">Discord</a></div>
-          <button type="button" onclick="logout()"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#logout"/></svg><span data-i18n="cabLogout">Выйти</span></button>
-        </div>
-      </details>
+      <div class="dash-profile">
+        <button type="button" id="cabAvatarBtn" onclick="pickAvatar()" aria-label="Сменить аватар"><span id="cabAvatar" class="cab-avatar">?</span></button>
+        <strong id="cabName">Загрузка…</strong>
+        <span id="cabRole"></span><span class="dash-uid">UID <b id="cabUid"></b></span>
+      </div>
       <input type="file" id="avatarFile" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
       <div class="dash-tabs" id="dashTabs" role="tablist" aria-orientation="vertical">
           <button class="dash-tab active" type="button" role="tab" id="tab-overview" data-tab="overview" aria-controls="panel-overview" aria-selected="true" tabindex="0" onclick="switchCabTab('overview')">
@@ -73,71 +83,56 @@
           </button>
         </div>
 
-        <nav class="workspace-links">
-        <a href="/#pricing"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#bag"/></svg>Тарифы</a>
-        <a href="/documents"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#file"/></svg>Документы</a>
-        <a href="/#faq"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#help"/></svg>Частые вопросы</a>
-      </nav>
-      <div class="side-tools">
-        <a href="/" title="На главную" aria-label="На главную"><img src="/static/client-logo.png" width="19" height="19" alt=""></a>
-        <div class="lang-selector" id="langSelector">
-        <button class="lang-btn" id="langBtn" type="button" onclick="toggleLangDropdown()">
-          
-          <span id="langLabel">RU</span>
-          <svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#down"/></svg>
-        </button>
-        <div class="lang-dropdown" id="langDropdown"></div>
-      </div>
-      </div>
+        
+      <div class="dash-support"><strong>Поддержка</strong><a href="https://t.me/Snowdls">Telegram</a><a href="https://discord.gg/7pJcgXMPKj">Discord</a></div>
+      <button class="dash-exit" type="button" onclick="logout()"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#logout"/></svg><span data-i18n="cabLogout">Выйти</span></button>
     </aside>
     <div class="cab-main">
-      <header class="workspace-head">
-        <h1 id="cabCrumbCurrent">Обзор</h1>
-        <a href="/#pricing" class="paper-action"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#plus"/></svg>Купить подписку</a>
-      </header>
       <section class="cab-panel active" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="-1">
-        <div class="workspace-row">
-          <div class="view-switch">
-            <button type="button" aria-pressed="true" data-view="library">Покупки</button>
-            <button type="button" aria-pressed="false" data-view="activity">Активность</button>
+        <div class="dash-banner" id="access">
+            <span id="cabSubPill"></span>
+            <h2>SnowClient 1.21.11</h2><p class="platform">Minecraft Java · Fabric</p>
+            <a class="without dash-primary" href="/#pricing">Выбрать тариф</a>
+            <button class="with dash-primary" onclick="downloadClient()"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#download"/></svg> Скачать клиент</button>
           </div>
-          <button class="open-key" type="button" onclick="switchCabTab('keys')"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#key"/></svg>Активировать ключ</button>
-        </div>
-        <div id="library">
-          <div class="history-tools">
+          <div class="dash-stats">
+            <div><span>Подписка</span><strong id="dashSub">—</strong><small id="dashExpiry"></small></div>
+            <div><span data-i18n="cabLaunches">Запуски клиента</span><strong id="cabLaunchCount">—</strong><small id="cabLaunchLast"></small></div>
+          </div>
+        <div class="dash-bottom">
+          <div id="library">
+            <h3>Мои подписки и покупки</h3>
+            <details class="filters"><summary>Фильтры</summary><div class="history-tools">
             <label> <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
             <input id="purchaseSearch" type="search" placeholder="Поиск по покупкам…" aria-label="Поиск по покупкам"></label>
             <select id="purchasePeriod" aria-label="Период"><option value="">За всё время</option><option value="30">За 30 дней</option><option value="90">За 90 дней</option><option value="365">За год</option></select>
             <select id="purchaseStatus" aria-label="Статус"><option value="">Все статусы</option><option value="active">Активные</option><option value="waiting">Ожидают релиза</option><option value="expired">Истекшие</option></select>
             <button type="button" id="exportPurchases" title="Скачать список покупок" aria-label="Скачать список покупок" disabled><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#download"/></svg></button>
           </div>
-          <div class="history-body">
+          </details><div class="history-body">
             <ul id="cabPurchases" aria-live="polite"></ul>
             <div class="blank-state" id="blankState" hidden>
-              <img src="/static/ice-mark.webp" alt="" width="104" height="104">
+              <span class="metal-sign brand-glass" aria-hidden="true"></span>
               <h2>Покупок пока нет</h2>
               <p>Выбери версию SnowClient или активируй ключ, чтобы начать игру.</p>
               <a class="paper-action" href="/#pricing"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#external"/></svg>Выбрать тариф</a>
               <button class="paper-action" type="button" id="clearFilters" hidden>Сбросить фильтры</button>
             </div>
           </div>
-        </div>
-        <div id="activity" hidden>
-          <div class="dash-banner" id="access">
-            <span id="cabSubPill"></span>
-            <h2>SnowClient 1.21.11</h2><p class="platform">Minecraft Java · Fabric</p>
-            <a class="without paper-action" href="/#pricing">Выбрать тариф</a>
-            <button class="with paper-action" onclick="downloadClient()"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#download"/></svg> Скачать клиент</button>
           </div>
-          <div class="dash-stats">
-            <div><span>Подписка</span><strong id="dashSub">—</strong><small id="dashExpiry"></small></div>
-            <div><span data-i18n="cabLaunches">Запуски клиента</span><strong id="cabLaunchCount">—</strong><small id="cabLaunchLast"></small></div>
+          <div id="overviewSlot">
+            <h3 data-i18n="cabKey">Активация ключа</h3>
+            <form class="cab-key" id="cabKeyForm" onsubmit="activateKey(event)">
+              <label for="cabKeyInput">Есть ключ?</label><input type="text" id="cabKeyInput" class="cab-key-input" autocomplete="off" spellcheck="false" placeholder="SNW-XXXX-XXXX-XXXX" />
+              <button class="btn btn-primary" id="cabKeyBtn" type="submit" style="border-radius:99px;">
+                <span class="spinner"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#loading"/></svg></span>
+                <span data-i18n="cabActivate">Активировать</span>
+              </button>
+            </form>
           </div>
         </div>
       </section>
-
-      <!-- ВКЛАДКА 2: СКАЧАТЬ ЛОАДЕР -->
-        <section class="cab-panel" id="panel-client" role="tabpanel" aria-labelledby="tab-client" tabindex="-1">
+<section class="cab-panel" id="panel-client" role="tabpanel" aria-labelledby="tab-client" tabindex="-1">
           <div class="cab-card client-hero-card"><div class="metal-sign"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#cube"/></svg></div>
             <div class="client-badge-row">
               <span class="chip">Windows 10 / 11 (x64)</span>
@@ -199,13 +194,7 @@
           <div class="metal-sign"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#key"/></svg></div>
           <h2 data-i18n="cabKey">Активация ключа</h2>
           <p>Введи лицензионный ключ, чтобы привязать подписку к аккаунту.</p>
-          <form class="cab-key" id="cabKeyForm" onsubmit="activateKey(event)">
-              <label for="cabKeyInput">Есть ключ?</label><input type="text" id="cabKeyInput" class="cab-key-input" autocomplete="off" spellcheck="false" placeholder="SNW-XXXX-XXXX-XXXX" />
-              <button class="btn btn-primary" id="cabKeyBtn" type="submit" style="border-radius:99px;">
-                <span class="spinner"><svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#loading"/></svg></span>
-                <span data-i18n="cabActivate">Активировать</span>
-              </button>
-            </form>
+          <div id="keysSlot"></div>
         </div>
         </section>
 
@@ -287,11 +276,7 @@
       </div>
     </div>
 </main>
-<footer class="workspace-foot">
-  <a href="/"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#home"/></svg>SnowClient</a>
-  <a href="https://t.me/Snowdls">Telegram</a>
-  <a href="https://discord.gg/7pJcgXMPKj"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#chat"/></svg>Discord</a>
-</footer>
+
 
 <!-- Нижняя навигация (мобильные) -->
 <nav class="cab-tabbar" role="tablist" aria-label="Навигация кабинета">
@@ -320,7 +305,7 @@
 
 <script src="config.js?v=mono1"></script>
 <script src="/payment-brands.js?v=winter26b"></script>
-<script src="cabinet.js?v=workspace1"></script>
+<script src="cabinet.js?v=grid2"></script>
 <script src="client-auth.js"></script>
 <script src="/spring-petals.js?v=spring1" defer></script>
 
