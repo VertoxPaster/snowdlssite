@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<link rel="stylesheet" href="/static/mono.css?v=3">
+<link rel="stylesheet" href="/static/mono.css?v=4">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SnowClient — Minecraft 2026</title>
@@ -93,7 +93,7 @@
       <a href="#start"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/static/snow-icons.svg#down"/></svg>Как начать</a>
     </div>
   </div>
-  <div class="knight-art" aria-hidden="true"></div>
+  <img class="blade-art" src="/static/silverblade.webp" width="1254" height="1254" fetchpriority="high" alt="">
 </div>
 <div class="network-strip" aria-label="Статистика SnowClient" role="group">
   <div><strong>1.21.11</strong><span>Версия игры</span></div>
@@ -319,13 +319,7 @@
 
 
 <script src="/static/version-checkout.js?v=plans3"></script>
-<script>
-  if (!document.body.classList.contains('snow-product') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const sceneScript = document.createElement('script');
-    sceneScript.src = '/static/knight.js?v=2';
-    document.head.append(sceneScript);
-  }
-</script>
+
 <script defer src="/static/aurora.js?v=1"></script>
 <script src="reviews.js"></script>
 <script src="/spring-petals.js?v=spring1" defer></script>

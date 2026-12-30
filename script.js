@@ -208,6 +208,47 @@ function setupNavScroll() {
    SMOOTH SCROLL LINKS
 ════════════════════════════════════════ */
 function setupSmoothLinks() {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let frame = 0, targetY = 0, lastTime = 0;
+  function cancel() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+  }
+  function advance(now) {
+    if (reduced.matches || document.body.classList.contains('auth-open')) return cancel();
+    const dt = Math.min(60, Math.max(1, now - lastTime));
+    lastTime = now;
+    const distance = targetY - scrollY;
+    const done = Math.abs(distance) < 1;
+    const step = Math.sign(distance) * Math.max(1, Math.abs(distance) * (1 - Math.exp(-dt / 85)));
+    window.scrollTo({top: done ? targetY : scrollY + step, behavior:'instant'});
+    if (done || Math.abs(targetY - scrollY) >= Math.abs(distance)) return cancel();
+    frame = requestAnimationFrame(advance);
+  }
+  // Leave native touch, precision trackpads, zoom, dialogs and nested scrollers alone.
+  window.addEventListener('wheel', e => {
+    if (e.defaultPrevented || !e.cancelable || e.ctrlKey || e.metaKey || e.shiftKey ||
+        reduced.matches || e.deltaX || !e.deltaY || (!e.deltaMode && Math.abs(e.deltaY)<45) ||
+        e.target.closest('input,textarea,select,dialog,.modal-overlay,.lang-dropdown,.mobile-menu') ||
+        document.body.classList.contains('auth-open')) return cancel();
+    for (let n=e.target; n && n!==document.body && n!==document.documentElement; n=n.parentElement) {
+      if (n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY)) return cancel();
+    }
+    const maxY = document.documentElement.scrollHeight - innerHeight;
+    if (maxY <= 0) return;
+    const delta = e.deltaY * (e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? innerHeight : 1);
+    if (!frame || (targetY-scrollY)*delta < 0) targetY = scrollY;
+    targetY = Math.round(Math.max(0, Math.min(maxY, targetY + delta)));
+    e.preventDefault();
+    if (!frame) {
+      lastTime=performance.now();
+      frame=requestAnimationFrame(advance);
+    }
+  }, {passive:false});
+  for (const event of ['pointerdown','touchstart','keydown','hashchange','resize']) {
+    window.addEventListener(event,cancel,{passive:true});
+  }
+
   document.querySelectorAll('a[href^="#"]').forEach(a => {
     a.addEventListener('click', e => {
       const href = a.getAttribute('href');
@@ -215,7 +256,8 @@ function setupSmoothLinks() {
       const target = document.querySelector(href);
       if (target) {
         e.preventDefault();
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        cancel();
+        target.scrollIntoView({ behavior: reduced.matches ? 'instant' : 'smooth', block: 'start' });
       }
     });
   });

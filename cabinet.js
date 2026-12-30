@@ -72,6 +72,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   setupCabNav();
+  setupHistory();
   setupCreators();
 
   await bootCabinet();
@@ -147,12 +148,6 @@ function renderProfile() {
 
   const hasSub = Boolean(u.has_subscription);
   document.getElementById('access').classList.toggle('subscribed',hasSub);
-  const mastNameEl = document.getElementById('mastName');
-  if (mastNameEl) {
-    mastNameEl.title = uname;
-    mastNameEl.setAttribute('aria-label', uname);
-    renderAvatar(mastNameEl, u);
-  }
   document.getElementById('joined').textContent = u.created_at ? ' · ' + new Date(u.created_at).toLocaleDateString('ru-RU') : '';
   const subPill = document.getElementById('cabSubPill');
   subPill.textContent = hasSub ? tt('cabSubActive') : tt('cabSubInactive');
@@ -240,8 +235,8 @@ function switchCabTab(tab, opts = {}) {
     p.classList.toggle('active', p.id === 'panel-' + tab);
   });
 
-  const form = document.getElementById('cabKeyForm');
-  document.getElementById(tab === 'keys' ? 'keySlot' : 'overviewSlot').append(form);
+  document.querySelector('.account-switch').open = false;
+  closeLangDropdown();
   updateCrumb();
   try { sessionStorage.setItem('cab_tab', tab); } catch {}
 
@@ -305,6 +300,46 @@ function fmtDate(iso) {
   });
 }
 
+let purchases = [], filteredPurchases = [];
+
+function setupHistory() {
+  const account = document.querySelector('.account-switch');
+  document.addEventListener('click', event => {
+    if (!account.contains(event.target)) account.open = false;
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') account.open = false;
+  });
+  const views = document.querySelectorAll('[data-view]');
+  views.forEach(button => button.onclick = () => {
+    views.forEach(other => {
+      other.setAttribute('aria-pressed', other === button);
+      document.getElementById(other.dataset.view).hidden = other !== button;
+    });
+  });
+  const filters = document.querySelectorAll('.history-tools input,.history-tools select');
+  filters.forEach(el => el.addEventListener('input',renderHistory));
+  document.getElementById('clearFilters').onclick = () => {
+    filters.forEach(el => el.value = '');
+    renderHistory();
+  };
+  document.getElementById('exportPurchases').onclick = () => {
+    const rows = filteredPurchases.map(p => ({
+      title:p.title, purchased_at:p.purchased_at, expires_at:p.expires_at, status:purchaseStatus(p)
+    }));
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));
+    link.download = 'snowclient-purchases.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),10000);
+  };
+}
+
+function purchaseStatus(p) {
+  if (p.waiting) return 'waiting';
+  return Date.parse(p.expires_at) < Date.now() ? 'expired' : 'active';
+}
+
 async function loadPurchases() {
   const ul = document.getElementById('cabPurchases');
   if (!ul) return;
@@ -318,8 +353,37 @@ async function loadPurchases() {
       document.getElementById('dashSub').textContent = lifetime ? 'Навсегда' : 'Активна';
       document.getElementById('dashExpiry').textContent = lifetime ? tt('cabForever') : end ? 'До ' + fmtDate(end) : '';
     }
+    purchases = list;
+    renderHistory();
+  } catch (e) {
+    if (e.status === 401) return handleExpired();
+    document.getElementById('blankState').hidden = true;
+    document.getElementById('exportPurchases').disabled = true;
+    ul.innerHTML = `<li class="cab-empty">${esc(e.message)}</li>`;
+  }
+}
+
+function renderHistory() {
+    const ul = document.getElementById('cabPurchases');
+    const term = document.getElementById('purchaseSearch').value.trim().toLowerCase();
+    const days = Number(document.getElementById('purchasePeriod').value);
+    const status = document.getElementById('purchaseStatus').value;
+    const list = purchases.filter(p =>
+      (!term || String(p.title || '#'+p.product_id).toLowerCase().includes(term)) &&
+      (!days || Date.parse(p.purchased_at) >= Date.now()-days*86400000) &&
+      (!status || purchaseStatus(p) === status)
+    );
+    filteredPurchases = list;
+    document.getElementById('exportPurchases').disabled = !list.length;
+    const blank = document.getElementById('blankState');
+    blank.hidden = list.length > 0;
     if (!list.length) {
-      ul.innerHTML = `<li class="cab-empty">${esc(tt('cabNoPurchases'))}</li>`;
+      ul.replaceChildren();
+      const filtered = purchases.length > 0;
+      blank.querySelector('h2').textContent = filtered ? 'Ничего не найдено' : 'Покупок пока нет';
+      blank.querySelector('p').textContent = filtered ? 'Измени запрос или сбрось фильтры.' : 'Выбери версию SnowClient или активируй ключ, чтобы начать игру.';
+      blank.querySelector('a').hidden = filtered;
+      document.getElementById('clearFilters').hidden = !filtered;
       return;
     }
     const now = Date.now();
@@ -354,10 +418,6 @@ async function loadPurchases() {
       } catch (e) { showToast(e.message, 'error'); }
       finally { download.disabled = false; }
     };
-  } catch (e) {
-    if (e.status === 401) return handleExpired();
-    ul.innerHTML = `<li class="cab-empty">${esc(e.message)}</li>`;
-  }
 }
 
 async function downloadClient() {
