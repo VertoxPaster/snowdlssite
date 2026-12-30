@@ -37,7 +37,7 @@
 #dashboard #access.dash-banner {
   display:flex!important;position:relative;flex-direction:column;align-items:flex-start;justify-content:center;
   gap:13px;padding:19px!important;min-height:180px;height:auto;overflow:hidden;
-  background:linear-gradient(90deg,#16171b 5%,#16171bf5 30%,#16171b55 63%,transparent),url(/static/winter-hero.jpg) right 46% / 74% auto no-repeat,#16171b!important;
+  background:linear-gradient(90deg,#16171b 5%,#16171bf5 30%,#16171b55 63%,transparent),url(/static/snow-hero.webp) right 46% / 74% auto no-repeat,#16171b!important;
 }
 #dashboard #access:before,#dashboard #access:after {content:none!important}
 #dashboard #access h2 {font-size:25px!important;font-weight:600;line-height:1.14}
