@@ -16,13 +16,13 @@
 <link rel="stylesheet" href="/december.css?v=red1">
 <link rel="stylesheet" href="/grid.css">
 <link rel="stylesheet" href="/checkout.css?v=red1">
-<link rel="stylesheet" href="/system.css?v=red2">
+<link rel="stylesheet" href="/system.css?v=red3">
 <script src="/theme.config.js?v=spring2"></script>
 <link rel="stylesheet" href="/spring.css?v=spring1">
 <script src="/static/valley.js?v=valley3"></script>
-<link rel="icon" href="/static/client-logo.png?v=red2" type="image/png">
+<link rel="icon" href="/favicon.ico?v=snow-red-1" type="image/x-icon">
 <link rel="stylesheet" href="/static/brand.css?v=red2">
-<link rel="stylesheet" href="/static/dashboard.css?v=2">
+<link rel="stylesheet" href="/static/dashboard.css?v=3">
 </head>
 <body class="ready account">
 
@@ -219,10 +219,10 @@
           </div>
           <div class="creator-platforms">
             <button type="button" data-platform="YouTube" aria-pressed="true"><strong><i></i>YouTube</strong>
-              <span>От 500 подписчиков</span><span>От 1 000 просмотров на роликах</span><span>Обзор, PvP-монтаж или стрим</span><span>Ссылка на сайт в описании</span><span>1–2 видео в месяц</span>
+              <span>От 50 подписчиков (есть исключения)</span><span>От 150 просмотров на видео</span><span>Ссылка на сайт в описании</span><span>1–2 видео в неделю</span>
             </button>
             <button type="button" data-platform="TikTok" aria-pressed="false"><strong><i></i>TikTok</strong>
-              <span>От 1 000 подписчиков</span><span>От 3 000 просмотров на клипах</span><span>Короткие ролики с HUD или эффектами</span><span>Ссылка в профиле или Telegram</span><span>3–4 ролика в месяц</span>
+              <span>От 100 подписчиков (есть исключения)</span><span>От 500 просмотров на видео</span><span>Ссылка в профиле или Telegram</span><span>2–3 видео в неделю</span>
             </button>
           </div>
           <form id="creatorForm">
@@ -315,50 +315,6 @@
 
 <script src="config.js?v=winter26b"></script>
 <script src="/payment-brands.js?v=winter26b"></script>
-<script>
-/* Мелкий снег — тот же, что на главной (static/snow.js), только без привязки к .top-bg */
-(function () {
-  if (window.THEME_CONFIG && window.THEME_CONFIG.isSpringTheme) return;
-  var canvas = document.getElementById('cabSnow');
-  if (!canvas) return;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { canvas.style.display = 'none'; return; }
-  var ctx = canvas.getContext('2d');
-  var W = 0, H = 0, dpr = 1, flakes = [];
-  function make(initial) {
-    var r = 0.5 + Math.random() * 1.4;
-    return { x: Math.random() * W, y: initial ? Math.random() * H : -4, r: r,
-      vy: 14 + r * 14 + Math.random() * 10, sw: 6 + Math.random() * 14,
-      sp: 0.4 + Math.random() * 0.9, ph: Math.random() * 6.28, a: 0.25 + Math.random() * 0.55 };
-  }
-  function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = innerWidth; H = innerHeight;
-    canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var n = Math.round(Math.min(160, Math.max(60, W * H / 11000)));
-    flakes = []; for (var i = 0; i < n; i++) flakes.push(make(true));
-  }
-  addEventListener('resize', resize); resize();
-  var last = performance.now();
-  function frame(now) {
-    var dt = Math.min(0.05, (now - last) / 1000); last = now;
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#fff';
-    for (var i = 0; i < flakes.length; i++) {
-      var f = flakes[i];
-      f.y += f.vy * dt; f.ph += f.sp * dt;
-      var x = f.x + Math.sin(f.ph) * f.sw;
-      if (f.y > H + 4) { flakes[i] = make(false); continue; }
-      ctx.globalAlpha = f.a;
-      ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.2832); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    requestAnimationFrame(frame);
-  }
-  document.addEventListener('visibilitychange', function () { last = performance.now(); });
-  requestAnimationFrame(frame);
-})();
-</script>
 <script src="cabinet.js?v=dashboard2"></script>
 <script src="client-auth.js"></script>
 <script src="/spring-petals.js?v=spring1" defer></script>

@@ -80,13 +80,13 @@ body.account .account-payments {display:grid;grid-template-columns:auto 1fr;padd
 }
 @media(max-width:360px){body.account .account-payments .payment-strip {display:grid;grid-template-columns:repeat(5,24px)}}
 /* Winter illustrations */
-body:is(.landing,.account)::after,.doc-page::before {
+body.landing::after,.doc-page::before {
   content:"";position:fixed;inset:56px 0 0;z-index:2;pointer-events:none;
   background:url(/static/near-snow.svg) repeat,url(/static/flurries.svg) repeat;opacity:.55;
   animation:flurries 104s linear infinite;
 }
 @keyframes flurries {to {background-position:0 1280px,0 640px}}
-@media(prefers-reduced-motion:reduce){body:is(.landing,.account)::after,.doc-page::before{animation:none}}
+@media(prefers-reduced-motion:reduce){body.landing::after,.doc-page::before{animation:none}}
 body.landing main,body.account .cab-page,.doc-wrap {position:relative;z-index:1}
 .landing main #hero {grid-template-columns:1fr 1.08fr;min-height:496px;padding:64px 0 48px;gap:32px}
 .idea-art {width:100%;height:auto;display:block;justify-self:center}
