@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+<link rel="stylesheet" href="/static/winter.css?v=1">
+<script defer src="/static/aurora.js?v=2"></script>
 <link rel="stylesheet" href="/static/actions.css?v=1">
-<link rel="stylesheet" href="/static/mono.css?v=5">
+<link rel="stylesheet" href="/static/mono.css?v=7">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SnowClient — Minecraft 2026</title>
@@ -28,6 +30,7 @@
 <link rel="stylesheet" href="/static/email.css?v=1">
 </head>
 <body class="ready landing">
+<canvas id="aurora" aria-hidden="true"></canvas>
 
 <!-- ═════ BACKGROUND ═════ -->
 <div class="bg-base"></div>
@@ -83,7 +86,7 @@
 </div>
 
 
-<canvas id="aurora" aria-hidden="true"></canvas>
+
 <main>
 <div id="summit">
   <div class="summit-copy">
@@ -94,13 +97,29 @@
       <a href="#start"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/static/snow-icons.svg#down"/></svg>Как начать</a>
     </div>
   </div>
-  <img class="blade-art" src="/static/ronin.webp" width="1254" height="1254" fetchpriority="high" alt="">
+  <img class="blade-art" src="/static/frostblade.webp" width="1254" height="1254" fetchpriority="high" alt="">
 </div>
 <div class="network-strip" aria-label="Статистика SnowClient" role="group">
   <div><strong>1.21.11</strong><span>Версия игры</span></div>
   <div><strong id="zUsers">—</strong><span>Аккаунтов</span></div>
   <div><strong id="zLaunches">—</strong><span>Запусков клиента</span></div>
 </div>
+<section class="realm vault">
+  <img loading="lazy" src="/static/icevault.webp" width="1774" height="887" alt="">
+  <div>
+    <h2>Свет, цвет<br>и движение</h2>
+    <p>Меняй освещение мира, настраивай частицы и выбирай эффекты для персонажей.</p>
+    <a class="snow-action" href="#pricing">Выбрать версию</a>
+  </div>
+</section>
+<section class="realm forge">
+  <img loading="lazy" src="/static/winterforge.webp" width="1774" height="887" alt="">
+  <div>
+    <h2>Интерфейс<br>под твою игру</h2>
+    <p>Расставь элементы HUD по экрану и назначь удобные клавиши для модулей в ClickGUI.</p>
+    <a class="snow-action" href="#pricing">Купить</a>
+  </div>
+</section>
 <div id="versions">
   <div id="pricing"></div>
   <div class="snow-head"><h2>Выбери версию</h2></div>
@@ -321,7 +340,7 @@
 
 <script src="/static/version-checkout.js?v=plans3"></script>
 
-<script defer src="/static/aurora.js?v=1"></script>
+
 <script src="reviews.js"></script>
 <script src="/spring-petals.js?v=spring1" defer></script>
 <script>
