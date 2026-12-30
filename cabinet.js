@@ -6,15 +6,12 @@
 
 let currentLang = localStorage.getItem('snow_lang') || CONFIG.defaultLanguage || 'ru';
 const TOKEN_KEY = CONFIG.auth?.tokenKey || 'vortex_token';
-const CUR = CONFIG.auth?.balanceCurrency || '₽';
 const FUNPAY_URL = CONFIG.payment?.funpayUrl || 'https://funpay.com/lots/offer?id=78533148';
 
 let currentUser = null;
-let userBalance = 0;
 
 const tt = key => (CONFIG.i18n[currentLang] && CONFIG.i18n[currentLang][key]) ?? CONFIG.i18n.ru[key] ?? key;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmtMoney = n => (Number(n) || 0).toFixed(2) + ' ' + CUR;
 
 function getToken() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } }
 function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} }
@@ -75,6 +72,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   setupCabNav();
+  setupCreators();
 
   await bootCabinet();
 });
@@ -109,7 +107,6 @@ async function bootCabinet() {
     currentUser = me.data || me.user;
     if (!currentUser) throw new Error('Unauthorized');
 
-    userBalance = Number(currentUser.balance ?? 0);
     renderProfile();
     await loadPurchases();
   } catch (e) {
@@ -160,10 +157,9 @@ function renderProfile() {
   const subPill = document.getElementById('cabSubPill');
   subPill.textContent = hasSub ? tt('cabSubActive') : tt('cabSubInactive');
   subPill.className = 'cab-sub-pill ' + (hasSub ? 'active' : 'inactive');
-  const subRow = document.getElementById('cabSubRow');
-  if (subRow) subRow.textContent = hasSub ? tt('cabSubActive') : tt('cabSubInactive');
+  document.getElementById('dashSub').textContent = hasSub ? 'Активна' : 'Неактивна';
+  document.getElementById('dashExpiry').textContent = hasSub ? '' : 'Minecraft 1.21.11';
 
-  document.getElementById('cabBalance').textContent = fmtMoney(userBalance);
 
   const adminBtn = document.getElementById('cabAdminBtn');
   if (adminBtn) {
@@ -198,18 +194,18 @@ function renderProfile() {
 function renderAvatar(el, u) {
   if (!el || !u) return;
   const initial = () => { el.textContent = (u.username || '?').charAt(0).toUpperCase(); };
-  if (!u.avatar || !/^\/uploads\/local\/[\w.-]+$/.test(String(u.avatar))) return initial();
+  const custom = /^\/uploads\/local\/[\w.-]+$/.test(String(u.avatar));
   const img = document.createElement('img');
   img.alt = '';
   img.addEventListener('error', initial, {once:true});
-  img.src = u.avatar;
+  img.src = custom ? u.avatar : '/static/ava.png';
   el.textContent = '';
   el.append(img);
 }
 
 /* ── Навигация кабинета ── */
-const CAB_TABS = ['overview', 'client', 'keys', 'settings'];
-const CAB_TAB_KEYS = { overview: 'cabTabOverview', client: 'cabTabClient', keys: 'cabTabKeys', settings: 'cabTabSettings' };
+const CAB_TABS = ['overview', 'client', 'keys', 'media', 'settings'];
+const CAB_TAB_KEYS = { overview: 'cabTabOverview', client: 'cabTabClientShort', keys: 'cabTabKeysShort', media:'Медиапартнёрство', settings: 'cabTabSettings' };
 let cabTab = 'overview';
 
 function readTabFromUrl() {
@@ -288,7 +284,7 @@ function setupCabNav() {
     });
   });
 
-  // Горячие клавиши 1–4
+  // Горячие клавиши 1–5
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target;
@@ -315,6 +311,13 @@ async function loadPurchases() {
   try {
     const r = await api('/api/users/products');
     const list = r.data || [];
+    if (currentUser?.has_subscription) {
+      const subs = list.filter(p => p.source !== 'preorder' && p.product_id !== 5);
+      const lifetime = ['admin','beta_tester','moderator'].includes(currentUser.role) || subs.some(p => !p.expires_at);
+      const end = subs.map(p => p.expires_at).filter(Boolean).sort().pop();
+      document.getElementById('dashSub').textContent = lifetime ? 'Навсегда' : 'Активна';
+      document.getElementById('dashExpiry').textContent = lifetime ? tt('cabForever') : end ? 'До ' + fmtDate(end) : '';
+    }
     if (!list.length) {
       ul.innerHTML = `<li class="cab-empty">${esc(tt('cabNoPurchases'))}</li>`;
       return;
@@ -422,7 +425,6 @@ async function activateKey(e) {
 
     const me = await api('/api/auth/me');
     currentUser = me.data || me.user || currentUser;
-    userBalance = Number(currentUser.balance ?? userBalance);
     renderProfile();
     await loadPurchases();
   } catch (err) {
@@ -675,7 +677,7 @@ function cabConfetti() {
   })(t0);
 }
 (function () {
-  const shell = document.querySelector('.cab-shell');
+  const shell = document.querySelector('#dashboard .cab-main');
   if (!shell) return;
   shell.addEventListener('pointermove', e => {
     const r = shell.getBoundingClientRect();
@@ -683,3 +685,38 @@ function cabConfetti() {
     shell.style.setProperty('--my', (e.clientY - r.top) + 'px');
   });
 })();
+
+function setupCreators() {
+  const panel = document.getElementById('panel-media');
+  const form = document.getElementById('creatorForm');
+  const channel = form.elements.channel;
+  const output = form.querySelector('output');
+  const submit = form.querySelector('[type=submit]');
+  const fields = {YouTube:'', TikTok:''};
+  let platform = 'YouTube';
+  const controls = panel.querySelectorAll('[data-platform]');
+  controls.forEach(btn => btn.onclick = () => {
+    fields[platform] = channel.value;
+    platform = btn.dataset.platform;
+    controls.forEach(item => item.setAttribute('aria-pressed',item.dataset.platform === platform));
+    channel.placeholder = platform === 'YouTube' ? 'youtube.com/@channel' : 'tiktok.com/@channel';
+    channel.value = fields[platform];
+    output.textContent = '';
+  });
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const body = {platform, channel:channel.value.trim(), contact:form.elements.contact.value.trim()};
+    output.textContent = 'Отправляем заявку…';
+    const inputs = panel.querySelectorAll('button,input');
+    inputs.forEach(el => el.disabled = true);
+    try {
+      const result = await api('/api/partnerships',{method:'POST',body});
+      output.textContent = result.message;
+      fields[platform] = '';
+      form.reset();
+    } catch (e) {
+      output.textContent = e.message;
+    } finally { inputs.forEach(el => el.disabled = false); }
+  };
+}

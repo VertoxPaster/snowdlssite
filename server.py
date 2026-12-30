@@ -3016,6 +3016,41 @@ def admin_promos_del(h, body, user):
     return h.json_out({"success": True})
 
 
+@route("POST", "/api/partnerships")
+def submit_partnership(h, body, user):
+    if not user or user.get("_scope") != "web":
+        return h.json_out({"message": "Сначала войдите в аккаунт"}, 401)
+    if limited("creator:%s" % user["id"], 6, 600):
+        return h.json_out({"message": "Слишком много заявок. Попробуйте через 10 минут."}, 429)
+    platform = str(body.get("platform") or "")
+    host = {"YouTube": "youtube.com", "TikTok": "tiktok.com"}.get(platform)
+    channel = str(body.get("channel") or "").strip()
+    contact = str(body.get("contact") or "").strip()
+    if not host or not 1 <= len(channel) <= 300 or not 2 <= len(contact) <= 80:
+        return h.json_out({"message": "Проверьте ссылку и контакт для связи"}, 400)
+    try:
+        url = urlsplit(channel if "://" in channel else "https://" + channel)
+    except ValueError:
+        return h.json_out({"message": "Проверьте ссылку на канал"}, 400)
+    pattern = r"/@[^/\\?#\s]+/?" if platform == "TikTok" else r"/(?:@|channel/|user/|c/)[^/\\?#\s]+/?"
+    if (url.scheme not in ("http", "https") or url.netloc.lower() not in (host, "www."+host, "m."+host)
+            or not re.fullmatch(pattern, url.path)):
+        return h.json_out({"message": "Укажите ссылку на канал " + platform + ", например " + host + "/@channel"}, 400)
+    _run("INSERT INTO partnerships(user_id,platform,channel,contact,submitted_at) VALUES(?,?,?,?,?) "
+         "ON CONFLICT(user_id,platform) DO UPDATE SET channel=EXCLUDED.channel, "
+         "contact=EXCLUDED.contact,submitted_at=EXCLUDED.submitted_at",
+         (user["id"], platform, "https://www."+host+url.path, contact, now_iso()), False)
+    return h.json_out({"success": True, "message": "Заявка на " + platform + " сохранена. Команда свяжется с вами по указанному контакту."})
+
+
+@route("GET", "/api/admin/partnerships")
+def admin_partnerships(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message":"Нет доступа"}, 403)
+    rows = _db("SELECT p.*,u.username FROM partnerships p JOIN users u ON u.id=p.user_id ORDER BY submitted_at DESC")
+    return h.json_out({"success":True,"data":rows})
+
+
 @route("GET", "/api/admin/purchases")
 def admin_purchases(h, body, user):
     if not require_admin(user):
@@ -3340,6 +3375,14 @@ def migrate():
         ALTER TABLE tokens ADD COLUMN IF NOT EXISTS panel_ticket TEXT;
         ALTER TABLE tokens ADD COLUMN IF NOT EXISTS panel_until DOUBLE PRECISION;
         CREATE UNIQUE INDEX IF NOT EXISTS panel_ticket_idx ON tokens(panel_ticket) WHERE panel_ticket IS NOT NULL;
+        CREATE TABLE IF NOT EXISTS partnerships(
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            platform TEXT NOT NULL CHECK(platform IN ('YouTube','TikTok')),
+            channel TEXT NOT NULL,
+            contact TEXT NOT NULL,
+            submitted_at TEXT NOT NULL,
+            PRIMARY KEY(user_id,platform)
+        );
         CREATE TABLE IF NOT EXISTS orders_264(
             user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
             product_id INTEGER NOT NULL CHECK(product_id IN (26401,26402,26403)),

@@ -272,8 +272,6 @@ const CONFIG = {
       cabTabKeysShort:       "Ключи",
       cabNavLocked:          "Нужна подписка",
       cabQuickKey:           "Активировать ключ",
-      cabBalance:            "Баланс",
-      cabBalanceSub:         "Внутренний счёт аккаунта",
       cabRole:               "Роль",
       cabPurchases:          "Мои подписки и покупки",
       cabNoPurchases:        "Покупок пока нет",
@@ -415,8 +413,6 @@ const CONFIG = {
       cabTabKeysShort:       "Keys",
       cabNavLocked:          "Subscription required",
       cabQuickKey:           "Activate a key",
-      cabBalance:            "Balance",
-      cabBalanceSub:         "Account wallet balance",
       cabRole:               "Role",
       cabPurchases:          "Subscriptions & purchases",
       cabNoPurchases:        "No purchases yet",
@@ -558,8 +554,6 @@ const CONFIG = {
       cabTabKeysShort:       "Ключі",
       cabNavLocked:          "Потрібна підписка",
       cabQuickKey:           "Активувати ключ",
-      cabBalance:            "Баланс",
-      cabBalanceSub:         "Внутрішній рахунок акаунта",
       cabRole:               "Роль",
       cabPurchases:          "Мої підписки та покупки",
       cabNoPurchases:        "Покупок поки немає",
@@ -698,8 +692,6 @@ const CONFIG = {
       cabTabKeysShort:       "Klucze",
       cabNavLocked:          "Wymagana subskrypcja",
       cabQuickKey:           "Aktywuj klucz",
-      cabBalance:            "Saldo",
-      cabBalanceSub:         "Środki na koncie",
       cabRole:               "Rola",
       cabPurchases:          "Subskrypcje i zakupy",
       cabNoPurchases:        "Brak zakupów",
@@ -838,8 +830,6 @@ const CONFIG = {
       cabTabKeysShort:       "Anahtarlar",
       cabNavLocked:          "Abonelik gerekli",
       cabQuickKey:           "Anahtarı etkinleştir",
-      cabBalance:            "Bakiye",
-      cabBalanceSub:         "Hesap bakiyesi",
       cabRole:               "Rol",
       cabPurchases:          "Abonelikler ve satın alımlar",
       cabNoPurchases:        "Henüz satın alım yok",
@@ -905,7 +895,6 @@ const CONFIG = {
   // ─── АВТОРИЗАЦИЯ ─────────────────────────────────────────
   auth: {
     tokenKey: "vortex_token",
-    balanceCurrency: "₽",
     adminUrl: "/admin"
   },
 

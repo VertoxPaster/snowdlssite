@@ -10,6 +10,7 @@ const TABS = {
   keys: 'Ключи',
   promos: 'Промокоды',
   purchases: 'Подписки и покупки',
+  partners: 'Медиапартнёрство',
   audit: 'Журнал',
   sec: 'Безопасность'
 };
@@ -220,7 +221,7 @@ function panel() {
   $$('nav [data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; panel(); });
   $('#out').onclick = () => logout();
   startTimers();
-  if (n === navId) ({ stats, users: usersTab, keys: keysTab, promos: promosTab, purchases, audit, sec })[tab]();
+  if (n === navId) ({ stats, users: usersTab, keys: keysTab, promos: promosTab, purchases, partners, audit, sec })[tab]();
 }
 
 async function stats() {
@@ -453,6 +454,19 @@ async function keysTab() {
 }
 
 // ---------- подписки и покупки
+async function partners() {
+  const n = navId, result = await act(() => api('/api/admin/partnerships'));
+  if (!result || n !== navId) return;
+  $('#m').innerHTML = '<h2>Заявки на медиапартнёрство</h2><div id="partners"></div>';
+  grid($('#partners'), [
+    {h:'Дата',v:p=>esc(fmt(p.submitted_at)),s:p=>p.submitted_at},
+    {h:'Аккаунт',v:p=>esc(p.username)+' #'+esc(p.user_id),s:p=>p.username},
+    {h:'Площадка',v:p=>esc(p.platform),s:p=>p.platform},
+    {h:'Канал',v:p=>`<a href="${esc(p.channel)}" target="_blank" rel="noopener noreferrer">${esc(p.channel)}</a>`},
+    {h:'Контакт',v:p=>esc(p.contact)}
+  ]).set(result.data);
+}
+
 async function purchases() {
   const n = navId, result = await act(() => api('/api/admin/purchases'));
   if (!result || n !== navId) return;

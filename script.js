@@ -420,7 +420,7 @@ function watchPayment(orderId) {
       if (r.paid) {
         clearInterval(t);
         try { localStorage.removeItem('snw_order'); } catch {}
-        showToast(orderId.startsWith('BAL-') ? 'Баланс пополнен' : (r.preorder ? 'Предзаказ 26.4 оплачен' : 'Оплата получена! Подписка активирована'), 'success');
+        showToast(orderId.startsWith('BAL-') ? 'Оплата получена' : (r.preorder ? 'Предзаказ 26.4 оплачен' : 'Оплата получена! Подписка активирована'), 'success');
         setTimeout(() => location.reload(), 1200);
       } else if (r.status === 'expired') {
         clearInterval(t);
@@ -602,16 +602,13 @@ function setupCardTilt() {
    AUTH — интеграция с server.py
 ════════════════════════════════════════ */
 const TOKEN_KEY = CONFIG.auth?.tokenKey || 'vortex_token';
-const CUR       = CONFIG.auth?.balanceCurrency || '₽';
 
 let currentUser = null;
-let userBalance = null;
 let authTab     = 'login';
 let authBusy    = false;
 
 const tt  = key => (CONFIG.i18n[currentLang] && CONFIG.i18n[currentLang][key]) ?? CONFIG.i18n.ru[key] ?? key;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-const fmtMoney = n => (Number(n) || 0).toFixed(2) + ' ' + CUR;
 
 function getToken() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } }
 function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} }
@@ -654,7 +651,6 @@ async function loadSession() {
     const r = await api('/api/auth/me');
     currentUser = r.data || r.user || null;
     renderAuthUI();
-    refreshBalance();
   } catch (e) {
     if (e.status === 401) setToken(null);   // токен протух — чистим
     currentUser = null;
@@ -662,20 +658,8 @@ async function loadSession() {
   }
 }
 
-async function refreshBalance() {
-  if (!currentUser) return;
-  try {
-    const r = await api('/api/balance');
-    userBalance = Number((r.data && r.data.balance) ?? r.balance ?? 0);
-    renderAuthUI();
-    if (isModalOpen('cabinet')) renderCabinetBalance();
-  } catch (e) {
-    if (e.status === 401) handleExpired();
-  }
-}
-
 function handleExpired() {
-  setToken(null); currentUser = null; userBalance = null;
+  setToken(null); currentUser = null;
   renderAuthUI();
   closeModal('cabinet');
 }
@@ -702,7 +686,6 @@ function renderAuthUI() {
   window.dispatchEvent(new Event('sessionchange'));
   const btn   = document.getElementById('navAuth');
   const name  = document.getElementById('navAuthName');
-  const bal   = document.getElementById('navAuthBal');
   const av    = document.getElementById('navAuthAvatar');
   const mob   = document.getElementById('mobileAuthLabel');
   if (!btn) return;
@@ -715,9 +698,7 @@ function renderAuthUI() {
     name.removeAttribute('data-i18n');
     name.textContent = uname;
     fillAvatar(av, currentUser.avatar, uname);
-    bal.hidden = userBalance === null;
-    if (userBalance !== null) bal.textContent = fmtMoney(userBalance);
-    if (mob) { mob.removeAttribute('data-i18n'); mob.textContent = `${uname}${userBalance !== null ? ' · ' + fmtMoney(userBalance) : ''}`; }
+    if (mob) { mob.removeAttribute('data-i18n'); mob.textContent = uname; }
   } else {
     btn.classList.remove('logged');
     btn.removeAttribute('title');
@@ -725,7 +706,6 @@ function renderAuthUI() {
     name.setAttribute('data-i18n', 'navLogin');
     name.textContent = tt('navLogin');
     av.innerHTML = '<svg class="line-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/static/snow-icons.svg#person"/></svg>';
-    bal.hidden = true;
     if (mob) { mob.setAttribute('data-i18n', 'navLogin'); mob.textContent = tt('navLogin'); }
   }
 }
@@ -1022,7 +1002,6 @@ async function submitAuth(e) {
 
     setToken(token);
     currentUser = user || null;
-    userBalance = user && typeof user.balance === 'number' ? user.balance : null;
 
     document.getElementById('authPassword').value = '';
     const p2 = document.getElementById('authPassword2'); if (p2) p2.value = '';
@@ -1030,7 +1009,6 @@ async function submitAuth(e) {
     closeModal('auth');
     renderAuthUI();
     showToast((reg ? tt('authRegistered') : tt('authWelcome')) + (currentUser?.username || ''), 'success');
-    refreshBalance();
 
     const nextUrl = sessionStorage.getItem('auth_next');
     if (nextUrl) {
@@ -1051,11 +1029,6 @@ function roleLabel(role) {
   return ({ admin: tt('roleAdmin'), moderator: tt('roleModerator'), beta_tester: tt('roleBeta') })[role] || tt('roleUser');
 }
 
-function renderCabinetBalance() {
-  const el = document.getElementById('cabBalance');
-  if (el && userBalance !== null) el.textContent = fmtMoney(userBalance);
-}
-
 function renderCabinet() {
   const u = currentUser;
   if (!u) return;
@@ -1069,9 +1042,6 @@ function renderCabinet() {
   role.classList.toggle('admin', u.role === 'admin');
   document.getElementById('cabAdminBtn').hidden = u.role !== 'admin';
   document.getElementById('cabAdminBtn').href   = CONFIG.auth?.adminUrl || '/admin';
-  renderCabinetBalance();
-  const bal = document.getElementById('cabBalance');
-  if (bal) bal.textContent = '…';
 }
 
 async function openCabinet() {
@@ -1079,7 +1049,6 @@ async function openCabinet() {
   openModal('cabinet');
   renderCabinet();
   loadPurchases();
-  refreshBalance();
   // подтягиваем свежий профиль (роль могла измениться)
   try {
     const r = await api('/api/auth/me');
@@ -1140,7 +1109,7 @@ async function activateKey(e) {
 async function logout() {
   try { await api('/api/auth/logout', { method: 'POST', body: {} }); } catch {}
   setToken(null);
-  currentUser = null; userBalance = null;
+  currentUser = null;
   closeModal('cabinet');
   renderAuthUI();
   showToast(tt('authLoggedOut'), 'info');
