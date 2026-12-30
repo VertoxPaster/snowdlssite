@@ -55,7 +55,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   buildLangDropdown();
   setLanguage(currentLang);
-  setupSpotlight();
+
 
   document.getElementById('avatarFile')?.addEventListener('change', e => {
     const f = e.target.files && e.target.files[0];
@@ -596,17 +596,6 @@ function setLanguage(lang) {
   }
 }
 
-/* ── Spotlight ── */
-function setupSpotlight() {
-  document.addEventListener('mousemove', e => {
-    const card = e.target.closest?.('.spot');
-    if (!card) return;
-    const r = card.getBoundingClientRect();
-    card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-    card.style.setProperty('--my', (e.clientY - r.top) + 'px');
-  }, { passive: true });
-}
-
 let toastTimer = null;
 function showToast(msg, type = 'success') {
   const toast = document.getElementById('toast');
@@ -676,15 +665,6 @@ function cabConfetti() {
     alive ? requestAnimationFrame(frame) : ctx.clearRect(0, 0, w, h);
   })(t0);
 }
-(function () {
-  const shell = document.querySelector('#dashboard .cab-main');
-  if (!shell) return;
-  shell.addEventListener('pointermove', e => {
-    const r = shell.getBoundingClientRect();
-    shell.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-    shell.style.setProperty('--my', (e.clientY - r.top) + 'px');
-  });
-})();
 
 function setupCreators() {
   const panel = document.getElementById('panel-media');
