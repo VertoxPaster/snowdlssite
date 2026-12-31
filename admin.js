@@ -16,7 +16,11 @@ const TABS = {
 };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = d => d ? String(d).replace('T', ' ').slice(0, 16) : '—';
+const fmt = d => {
+  if (!d) return '—';
+  const date = new Date(d);
+  return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('ru-RU', {dateStyle:'short', timeStyle:'short'}).format(date);
+};
 const money = n => (+n || 0).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₽';
 const debounce = (f, ms = 150) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
 
@@ -27,8 +31,8 @@ const ss = {
 };
 
 let tok = ss.get(TK), me = null, prods = [], users = [], navId = 0, tick = null, last = Date.now();
-let tab = TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'stats';
-let refreshUsers = null, lastKeys = [];
+let tab = Object.hasOwn(TABS, location.hash.slice(1)) ? location.hash.slice(1) : 'stats';
+let refreshUsers = null, lastKeys = [], bootId = 0;
 const sel = new Set();
 
 // ---------- сеть
@@ -56,22 +60,36 @@ function toast(t, bad) {
   setTimeout(() => d.remove(), 4500);
 }
 const act = async (fn, ok, btn) => {
+  const n = navId;
   if (btn) { if (btn.disabled) return; btn.disabled = true; }
   try { const r = await fn(); if (ok) toast(ok); return r; }
   catch (e) {
     toast(e.message, true);
-    if (e.status === 401) forget('Сессия истекла, войдите заново');
-    else if (e.status === 403) boot();
+    if (n === navId && tok && e.status === 401 && me && !$('#f')) forget('Сессия истекла, войдите заново');
+    else if (n === navId && tok && e.status === 403 && $('#m') && e.message === 'Подтвердите вход по коду') boot();
+    else if (n === navId && $('#m') && $('.admin-loading')) showLoadError(e.message);
   } finally { if (btn) btn.disabled = false; }
 };
 const view = h => { $('#app').innerHTML = h; };
+const icon = name => `<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#${name}"/></svg>`;
+const navIcons = {stats:'activity',users:'users',keys:'key',promos:'card',purchases:'bag',partners:'chat',audit:'file',sec:'lock'};
+const brand = (big = false) => `<div class="brand ${big ? 'big' : ''}"><img src="/static/client-logo.png" alt="" width="34" height="34"><span>SnowClient</span></div>`;
+const showLoadError = (msg = 'Не удалось загрузить данные') => {
+  const m = $('#m'); if (!m) return;
+  m.innerHTML = `<div class="box stack admin-error"><h2>Не удалось загрузить раздел</h2><p class="mut">${esc(msg)}</p><button class="g" id="retry-tab">Повторить</button></div>`;
+  $('#retry-tab').onclick = () => panel();
+};
+const loadErrorScreen = msg => {
+  view(`<div class="center"><div class="box">${brand(true)}<h1>Не удалось продолжить</h1><p class="mut">${esc(msg)}</p><button id="retry-boot">Повторить</button><button class="g" id="out">Выйти</button></div></div>`);
+  $('#retry-boot').onclick = boot; $('#out').onclick = () => logout();
+};
 
 // ---------- утилиты
 async function copy(text, msg = 'Скопировано') {
   try { await navigator.clipboard.writeText(text); }
   catch {
     const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0';
-    document.body.append(t); t.select(); try { document.execCommand('copy'); } catch {} t.remove();
+    document.body.append(t); t.select(); let copied = false; try { copied = document.execCommand('copy'); } catch {} t.remove(); if (!copied) return toast('Не удалось скопировать. Выделите текст вручную.', true);
   }
   toast(msg);
 }
@@ -123,7 +141,7 @@ function startTimers() {
   tick = setInterval(check, 15000); check();
 }
 function forget(msg) {
-  clearInterval(tick); ss.del(TK); ss.del(T0); tok = null; me = null; prods = []; users = []; lastKeys = []; sel.clear();
+  ++navId; ++bootId; clearInterval(tick); ss.del(TK); ss.del(T0); tok = null; me = null; prods = []; users = []; lastKeys = []; sel.clear();
   const d = $('#dlg'); if (d?.open) d.close();
   boot().then(() => msg && toast(msg));
 }
@@ -162,7 +180,7 @@ function resetTs() { tsToken = ''; try { if (window.turnstile && tsWidget !== nu
 // ---------- экраны входа
 let fails = 0, lockUntil = 0;
 function loginScreen() {
-  view(`<div class="center"><form class="box" id="f"><div class="brand big">SnowClient</div><p class="mut">Авторизация в панели управления</p><input name="i" placeholder="Email или ник" autocomplete="username" required autofocus><input name="p" type="password" placeholder="Пароль" autocomplete="current-password" required><label class="chk"><input type="checkbox" id="sp"> Показать пароль</label><div id="ts"></div><button id="go">Войти</button></form></div>`);
+  view(`<div class="center"><form class="box" id="f">${brand(true)}<p class="mut">Авторизация в панели управления</p><input aria-label="Email или ник" name="i" placeholder="Email или ник" autocomplete="username" required autofocus><input aria-label="Пароль" name="p" type="password" placeholder="Пароль" autocomplete="current-password" required><label class="chk"><input type="checkbox" id="sp"> Показать пароль</label><div id="ts"></div><button id="go">Войти</button></form></div>`);
   initTs();
   $('#sp').onchange = e => { $('#f').p.type = e.target.checked ? 'text' : 'password'; };
   $('#f').onsubmit = async e => {
@@ -178,7 +196,7 @@ function loginScreen() {
   };
 }
 function mailCodeScreen(step) {
-  view(`<div class="center"><form class="box" id="f"><h1>Подтверждение входа</h1><p class="mut">Отправили 6-значный код на ${esc(step.email || 'вашу почту')}.</p><input name="c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required autofocus><button id="go">Подтвердить</button><button type="button" class="g" id="back">Назад</button></form></div>`);
+  view(`<div class="center"><form class="box" id="f"><h1>Подтверждение входа</h1><p class="mut">Отправили 6-значный код на ${esc(step.email || 'вашу почту')}.</p><input aria-label="Код подтверждения" name="c" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" placeholder="123456" required autofocus><button id="go">Подтвердить</button><button type="button" class="g" id="back">Назад</button></form></div>`);
   $('#back').onclick = () => loginScreen();
   $('#f').onsubmit = async e => {
     e.preventDefault();
@@ -189,7 +207,7 @@ function mailCodeScreen(step) {
   };
 }
 function codeScreen() {
-  view(`<div class="center"><form class="box" id="f"><h1>Подтверждение 2FA</h1><p class="mut">Введите 6-значный код из аутентификатора.</p><input name="c" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" required autofocus><button id="go">Подтвердить</button><button type="button" class="g" id="out">Выйти</button></form></div>`);
+  view(`<div class="center"><form class="box" id="f"><h1>Подтверждение 2FA</h1><p class="mut">Введите 6-значный код из аутентификатора.</p><input aria-label="Код подтверждения" name="c" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" placeholder="123456" required autofocus><button id="go">Подтвердить</button><button type="button" class="g" id="out">Выйти</button></form></div>`);
   $('#out').onclick = () => logout();
   $('#f').onsubmit = async e => {
     e.preventDefault();
@@ -200,10 +218,10 @@ function codeScreen() {
 }
 async function setupScreen(first = true) {
   const r = await act(() => api('/api/admin/mfa/enroll', 'POST'));
-  if (!r) return;
+  if (!r) return loadErrorScreen('Не удалось подключить 2FA. Повторите попытку.');
   view(`<div class="center"><form class="box" id="f"><h1>Включите 2FA</h1><p class="mut">${first ? 'Без 2FA админка закрыта. ' : ''}Добавьте ключ в Google Authenticator / Aegis / 1Password.</p>
   <label>Секретный ключ<span class="mono">${esc(r.secret)}</span></label><div class="row"><button type="button" class="g s" id="cs">Скопировать ключ</button><a href="${esc(r.uri)}" style="align-self:center;font-size:13px">Открыть в приложении</a></div>
-  <input name="c" inputmode="numeric" placeholder="Код из приложения" required autocomplete="off"><button id="go">Включить</button><button type="button" class="g" id="out">Выйти</button></form></div>`);
+  <input aria-label="Код подтверждения" name="c" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="Код из приложения" required autocomplete="off"><button id="go">Включить</button><button type="button" class="g" id="out">Выйти</button></form></div>`);
   $('#cs').onclick = () => copy(r.secret, 'Ключ скопирован');
   $('#out').onclick = () => logout();
   $('#f').onsubmit = async e => {
@@ -221,19 +239,21 @@ function panel() {
   history.replaceState(null, '', '#' + tab);
   view(`<div class="layout">
     <nav>
-      <div class="brand">SnowClient</div>
-      <div class="me">${esc(me.username || me.email || '')} · admin</div>
-      ${Object.entries(TABS).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${v}</button>`).join('')}
+      ${brand()}
+      <div class="me"><span class="admin-avatar">${esc((me.username || 'A').slice(0,1).toUpperCase())}</span><div><b>${esc(me.username || me.email || '')}</b><span>Администратор</span></div></div>
+      <div class="nav-list" aria-label="Разделы панели">
+      ${Object.entries(TABS).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${icon(navIcons[k])}<span>${v}</span></button>`).join('')}
+      </div>
       <div class="spacer"></div>
-      <div id="ses"></div>
-      <button class="g" id="out">Выйти</button>
+      <div class="nav-footer"><div id="ses"></div><a class="admin-home" href="/cabinet">${icon('home')} Личный кабинет</a><button class="g" id="out">${icon('logout')} Выйти</button></div>
     </nav>
-    <main id="m"><p class="mut">Загрузка…</p></main>
+    <section class="admin-workspace"><header class="admin-top"><span>Панель управления <span class="mut">/</span> ${esc(TABS[tab])}</span><a href="/">На сайт ${icon('external')}</a></header><main id="m"><div class="admin-loading box" role="status">Загрузка…</div></main></section>
   </div>`);
   $$('nav [data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; panel(); });
+  const active = $('nav button.on'); if (active && matchMedia('(max-width:760px)').matches) active.scrollIntoView({block:'nearest',inline:'nearest'});
   $('#out').onclick = () => logout();
   startTimers();
-  if (n === navId) ({ stats, users: usersTab, keys: keysTab, promos: promosTab, purchases, partners, audit, sec })[tab]();
+  if (n === navId) Promise.resolve().then(() => n === navId && ({ stats, users: usersTab, keys: keysTab, promos: promosTab, purchases, partners, audit, sec })[tab]()).catch(e => { if (n === navId) showLoadError(e.message); });
 }
 
 async function stats() {
@@ -256,21 +276,22 @@ async function usersTab() {
     { h: 'Ник', v: u => `<a href="#" data-u="${u.id}"><b>${esc(u.username)}</b></a> ${u.banned ? '<span class="tag ban">бан</span>' : ''}`, s: u => String(u.username).toLowerCase() },
     { h: 'Email', v: u => esc(u.email), s: u => String(u.email).toLowerCase() },
     { h: 'Роль', v: u => `<span class="tag ${u.role === 'admin' ? 'admin' : ''}">${esc(u.role)}</span>`, s: u => u.role },
-    { h: 'Подписка', v: u => (u.has_sub || u.purchases > 0) ? `<span class="tag ok">${u.purchases} шт.</span>` : '<span class="mut">нет</span>', s: u => +u.purchases },
+    { h: 'Подписка', v: u => (u.has_sub) ? `<span class="tag ok">активна</span>` : '<span class="mut">нет</span>', s: u => Number(u.has_sub) },
     { h: 'Баланс', v: u => money(u.balance), s: u => +u.balance },
     { h: 'HWID', v: u => u.hwid ? '<span class="tag admin">привязан</span>' : '<span class="mut">—</span>', s: u => u.hwid ? 1 : 0 },
     { h: 'Создан', v: u => fmt(u.created_at), s: u => String(u.created_at) },
     { h: '', v: u => `<button class="s g" data-u="${u.id}">Управлять</button>` }
   ], { sort: 0, dir: -1, after: l => { cur = l; $('#cnt').textContent = `${l.length} из ${users.length}`; } });
   const draw = (keep) => {
+    if (n !== navId) return;
     const q = $('#q').value.trim().toLowerCase(), ro = $('#fr').value, st = $('#fs').value;
     g.set(users.filter(u =>
       (!q || [u.id, u.username, u.email, u.hwid].join(' ').toLowerCase().includes(q)) &&
       (!ro || u.role === ro) &&
-      (!st || (st === 'ban' && !!u.banned) || (st === 'ok' && !u.banned) || (st === 'sub' && (u.has_sub || u.purchases > 0)))
+      (!st || (st === 'ban' && !!u.banned) || (st === 'ok' && !u.banned) || (st === 'sub' && (u.has_sub)))
     ), keep);
   };
-  const load = async () => { const r = await act(() => api('/api/admin/users')); if (!r || n !== navId) return; users = r.data; draw(true); };
+  const load = async () => { if (n !== navId) return; const r = await act(() => api('/api/admin/users'), null, $('#rf')); if (n !== navId) return; if (!r) { if (!users.length) $('#t').innerHTML = '<div class="box mut">Не удалось загрузить пользователей. Нажмите «Обновить».</div>'; return; } users = r.data || []; draw(true); };
   refreshUsers = load;
   $('#q').oninput = debounce(() => draw()); $('#fr').onchange = $('#fs').onchange = () => draw();
   $('#rf').onclick = load;
@@ -281,7 +302,9 @@ async function usersTab() {
 
 async function userDlg(u) {
   if (!u) return;
+  const n = navId;
   if (!prods.length) prods = (await act(() => api('/api/products')))?.data || [];
+  if (n !== navId) return;
   const isA = u.role === 'admin', d = $('#dlg');
   d.onclose = () => { d.innerHTML = ''; };
 
@@ -334,7 +357,7 @@ async function userDlg(u) {
     if (a === 'save') {
       const body = { userId: id }, ch = [];
       const un = val('username').trim(), em = val('email').trim(), ro = val('role'), ba = val('balance'), pw = val('password');
-      if (!un) return bad('Ник не может быть пустым');
+      if (!/^[A-Za-z0-9_]{3,20}$/.test(un)) return bad('Ник: 3–20 символов (латиница, цифры, _)');
       if (un !== u.username) { body.username = un; ch.push(`ник: ${u.username} → ${un}`); }
       if (!/^\S+@\S+\.\S+$/.test(em)) return bad('Некорректный email');
       if (em !== u.email) { body.email = em; ch.push(`email: ${u.email} → ${em}`); }
@@ -368,13 +391,14 @@ async function userDlg(u) {
       const hp = prods.find(p => p.type === 'hwid_reset'); if (!hp) return bad('Товар «Сброс HWID» не найден');
       const j = await act(() => api('/api/admin/keys/generate', 'POST', { productId: hp.id, count: 1 }), null, b);
       const list = j?.keys || [];
-      if (list.length) { lastKeys = list; $('#khout').innerHTML = `<div class="mono">${esc(list[0])}</div><button type="button" class="g s" id="khc" style="margin-top:8px">Копировать ключ</button>`; $('#khc').onclick = () => copy(list[0], 'Ключ скопирован'); toast('Ключ сброса HWID создан'); }
+      if (list.length && n === navId && d.open) { lastKeys = list; $('#khout').innerHTML = `<div class="mono">${esc(list[0])}</div><button type="button" class="g s" id="khc" style="margin-top:8px">Копировать ключ</button>`; $('#khc').onclick = () => copy(list[0], 'Ключ скопирован'); toast('Ключ сброса HWID создан'); }
       return;
     }
     if (a === 'rhwid') { if (!confirm('Сбросить HWID?')) return; r = await act(() => api('/api/admin/users/update', 'POST', { userId: id, reset_hwid: true }), 'HWID сброшен', b); }
     if (a === 'ban') { if (!confirm(`${u.banned ? 'Разбанить' : 'Забанить'} ${u.username}?`)) return; r = await act(() => api('/api/admin/users/ban', 'POST', { userId: id, banned: !u.banned }), 'Готово', b); }
-    if (!r) return;
+    if (!r || n !== navId || !d.open) return;
     await refreshUsers?.();
+    if (n !== navId || !d.open) return;
     const fresh = users.find(x => x.id == id);
     if (stay && fresh) userDlg(fresh); else d.close();
   };
@@ -413,11 +437,12 @@ async function keysTab() {
     { h: '', v: k => k.used_by ? '' : `<button class="s d" data-k="${esc(k.key)}">Удалить</button>` }
   ], { sort: 3, dir: -1, after: l => { cur = l; $('#cnt').textContent = `${l.length} из ${keys.length} · свободно ${keys.filter(k => !k.used_by).length}`; selBar(); } });
   const draw = keep => {
+    if (n !== navId) return;
     const q = $('#q').value.trim().toLowerCase(), p = $('#fp').value, s = $('#fs').value;
     g.set(keys.filter(k => (!q || String(k.key).toLowerCase().includes(q)) && (!p || k.product_title === p) && (!s || (s === 'used') === !!k.used_by)), keep);
   };
   const load = async () => {
-    const r = await act(() => api('/api/admin/keys')); if (!r || n !== navId) return;
+    if (n !== navId) return; const r = await act(() => api('/api/admin/keys'), null, $('#rf')); if (n !== navId) return; if (!r) { if (!keys.length) $('#t').innerHTML = '<div class="box mut">Не удалось загрузить ключи. Нажмите «Обновить».</div>'; return; }
     keys = r.data; const have = new Set(keys.filter(k => !k.used_by).map(k => k.key)); [...sel].forEach(k => have.has(k) || sel.delete(k)); draw(true);
   };
   const showNew = () => {
@@ -438,7 +463,7 @@ async function keysTab() {
     if (t.id === 'sa') { cur.filter(k => !k.used_by).forEach(k => t.checked ? sel.add(k.key) : sel.delete(k.key)); draw(true); }
   });
   $('#selbar').addEventListener('click', async e => {
-    const id = e.target.id;
+    const id = e.target.closest('button')?.id;
     if (id === 'sx') { sel.clear(); draw(true); }
     if (id === 'sc') copy([...sel].join('\n'), `Скопировано ключей: ${sel.size}`);
     if (id === 'sd' && confirm(`Удалить выбранные ключи (${sel.size})?`)) {
@@ -455,12 +480,12 @@ async function keysTab() {
     if (!pid) return toast('Выберите товар', true);
     if (!Number.isInteger(cnt) || cnt < 1 || cnt > 50) return toast('Количество: от 1 до 50', true);
     const j = await act(() => api('/api/admin/keys/generate', 'POST', { productId: pid, count: cnt }), null, e.target);
-    if (j) { lastKeys = j.keys || []; showNew(); toast(`Создано ключей: ${lastKeys.length}`); load(); }
+    if (j && n === navId) { lastKeys = j.keys || []; showNew(); toast(`Создано ключей: ${lastKeys.length}`); load(); }
   };
   $('#kh').onclick = async e => {
     const hp = prods.find(p => p.type === 'hwid_reset'); if (!hp) return toast('Товар «Сброс HWID» не найден', true);
     const j = await act(() => api('/api/admin/keys/generate', 'POST', { productId: hp.id, count: 1 }), null, e.target);
-    if (j) { lastKeys = j.keys || []; showNew(); toast('Ключ сброса HWID создан'); load(); }
+    if (j && n === navId) { lastKeys = j.keys || []; showNew(); toast('Ключ сброса HWID создан'); load(); }
   };
   showNew(); await load();
 }
@@ -501,47 +526,60 @@ async function purchases() {
 
 // ---------- промокоды
 async function promosTab() {
-  const n = navId, r = await act(() => api('/api/admin/promos')); if (!r || n !== navId) return;
-  let all = r.data;
-  $('#m').innerHTML = `<h2>Промокоды</h2>
-  <div class="box stack" style="margin-bottom:16px">
-    <b>Создать промокод</b>
+  const n = navId;
+  $('#m').innerHTML = `<div class="head"><h2>Промокоды</h2><button class="g s" id="rf">${icon('refresh')} Обновить</button></div>
+  <div class="cards promo-stats" id="promo-stats"></div>
+  <form class="box stack promo-form" id="promo-form">
+    <h3>Создать промокод</h3>
     <div class="row">
-      <label>Код<input id="pc" maxlength="24" autocomplete="off"></label>
-      <label>Скидка, %<input id="pd" type="number" min="1" max="99" value="10"></label>
-      <label>Лимит использований (0 = ∞)<input id="pm" type="number" min="0" value="0"></label>
-      <label>Срок, дней (0 = бессрочно)<input id="pe" type="number" min="0" value="0"></label>
+      <label>Код<input id="pc" maxlength="24" pattern="[A-Za-z0-9_-]{2,24}" placeholder="SNOW10" autocomplete="off" required></label>
+      <label>Скидка, %<input id="pd" type="number" min="1" max="99" step="1" value="10" required></label>
+      <label>Лимит использований<input id="pm" type="number" min="0" max="1000000" step="1" value="0" required><small>0 — без ограничения</small></label>
+      <label>Срок, дней<input id="pe" type="number" min="0" max="36500" step="1" value="0" required><small>0 — бессрочно</small></label>
     </div>
-    <div><button id="pg">Создать</button></div>
-  </div>
-  <div class="bar"><input id="q" placeholder="Поиск по коду" autocomplete="off"><button class="g s" id="rf">↻</button></div>
-  <div id="t"></div>`;
-  const now = new Date().toISOString();
-  const state = p => !p.active ? '<span class="tag ban">выключен</span>'
-    : p.expires_at && p.expires_at < now ? '<span class="tag warn">истёк</span>'
-    : p.max_uses && p.uses >= p.max_uses ? '<span class="tag warn">исчерпан</span>'
-    : '<span class="tag ok">активен</span>';
+    <div><button id="pg" type="submit">${icon('plus')} Создать промокод</button></div>
+  </form>
+  <div class="bar"><input id="q" placeholder="Поиск по коду" autocomplete="off"><select id="promo-filter"><option value="">Все статусы</option><option value="active">Активные</option><option value="expired">Истёкшие</option><option value="used">Исчерпанные</option><option value="disabled">Отключённые</option></select></div>
+  <div id="t" aria-live="polite"></div>`;
+  let all = [];
+  const status = p => !p.active ? 'disabled' : p.expires_at && Date.parse(p.expires_at) <= Date.now() ? 'expired' : p.max_uses && p.uses >= p.max_uses ? 'used' : 'active';
+  const state = p => ({disabled:'<span class="tag ban">отключён</span>',expired:'<span class="tag warn">истёк</span>',used:'<span class="tag warn">исчерпан</span>',active:'<span class="tag ok">активен</span>'})[status(p)];
   const g = grid($('#t'), [
-    { h: 'Код', v: p => `<code>${esc(p.code)}</code>`, s: p => p.code },
-    { h: 'Скидка', v: p => '-' + p.discount + '%', s: p => +p.discount },
-    { h: 'Использован', v: p => `<b>${p.uses}</b>${p.max_uses ? ' / ' + p.max_uses : ' / ∞'}`, s: p => +p.uses },
-    { h: 'Статус', v: state },
-    { h: 'Истекает', v: p => p.expires_at ? fmt(p.expires_at) : 'бессрочно', s: p => String(p.expires_at ?? '9999') },
+    { h: 'Код', v: p => `<button class="g s copy-code" data-copy="${esc(p.code)}" title="Копировать код"><code>${esc(p.code)}</code></button>`, s: p => p.code },
+    { h: 'Скидка', v: p => '-' + esc(p.discount) + '%', s: p => +p.discount },
+    { h: 'Использования', v: p => `<b>${esc(p.uses)}</b> / ${p.max_uses ? esc(p.max_uses) : '∞'}`, s: p => +p.uses },
+    { h: 'Статус', v: state, s: status },
+    { h: 'Истекает', v: p => p.expires_at ? fmt(p.expires_at) : 'Бессрочно', s: p => String(p.expires_at ?? '9999') },
     { h: 'Создан', v: p => fmt(p.created_at), s: p => String(p.created_at) },
-    { h: '', v: p => `<button class="d s" data-rm="${esc(p.code)}">Удалить</button>` }
+    { h: '', v: p => p.active ? `<button class="d s" data-rm="${esc(p.code)}">Отключить</button>` : '—' }
   ], { sort: 5, dir: -1 });
-  const draw = () => { const q = $('#q').value.trim().toLowerCase(); g.set(all.filter(p => !q || p.code.toLowerCase().includes(q))); };
-  const load = async () => { const j = await act(() => api('/api/admin/promos')); if (!j || n !== navId) return; all = j.data; draw(); };
-  $('#q').oninput = debounce(draw); $('#rf').onclick = load;
-  $('#pg').onclick = async e => {
-    const j = await act(() => api('/api/admin/promos/create', 'POST', { code: $('#pc').value.trim(), discount: +$('#pd').value, maxUses: +$('#pm').value, days: +$('#pe').value }), null, e.target);
-    if (j) { $('#pc').value = ''; toast('Создан: ' + j.code); copy(j.code, 'Код ' + j.code + ' скопирован'); load(); }
+  const draw = () => {
+    if (n !== navId) return;
+    const q = $('#q').value.trim().toLowerCase(), f = $('#promo-filter').value;
+    g.set(all.filter(p => (!q || p.code.toLowerCase().includes(q)) && (!f || status(p) === f)));
+    $('#promo-stats').innerHTML = [['Всего кодов',all.length],['Активные',all.filter(p => status(p)==='active').length],['Использований',all.reduce((a,p)=>a+Number(p.uses||0),0)]].map(([label,v])=>`<div class="stat"><span class="mut">${label}</span><b>${v}</b></div>`).join('');
+  };
+  const load = async () => {
+    if (n !== navId) return;
+    const j = await act(() => api('/api/admin/promos'), null, $('#rf'));
+    if (n !== navId) return;
+    if (!j) { if (!all.length) $('#t').innerHTML = '<div class="box mut">Не удалось загрузить промокоды. Нажмите «Обновить».</div>'; return; }
+    all = Array.isArray(j.data) ? j.data : []; draw();
+  };
+  $('#q').oninput = draw; $('#promo-filter').onchange = draw; $('#rf').onclick = load;
+  $('#promo-form').onsubmit = async e => {
+    e.preventDefault();
+    $('#pc').value = $('#pc').value.trim().toUpperCase();
+    if (!e.target.reportValidity()) return;
+    const j = await act(() => api('/api/admin/promos/create', 'POST', { code: $('#pc').value, discount: +$('#pd').value, maxUses: +$('#pm').value, days: +$('#pe').value }), null, $('#pg'));
+    if (j && n === navId) { e.target.reset(); toast('Создан: ' + j.code); await load(); }
   };
   $('#t').addEventListener('click', async e => {
+    const cp = e.target.closest('[data-copy]'); if (cp) return copy(cp.dataset.copy, 'Код скопирован');
     const rm = e.target.closest('[data-rm]');
-    if (rm && confirm('Удалить промокод ' + rm.dataset.rm + '?') && await act(() => api('/api/admin/promos', 'DELETE', { code: rm.dataset.rm }), 'Удалён', rm)) load();
+    if (rm && confirm('Отключить промокод ' + rm.dataset.rm + '? История использований сохранится.') && await act(() => api('/api/admin/promos', 'DELETE', { code: rm.dataset.rm }), 'Промокод отключён', rm)) await load();
   });
-  draw();
+  await load();
 }
 
 // ---------- журнал
@@ -556,7 +594,7 @@ async function audit() {
     { h: 'Действие', v: a => `<span class="tag admin">${esc(a.action)}</span>`, s: a => String(a.action) },
     { h: 'Детали', v: a => esc(a.detail), c: 'wrap' }
   ], { sort: 0, dir: -1, size: 50, after: l => { cur = l; $('#cnt').textContent = `${l.length} из ${all.length}`; } });
-  const draw = () => { const q = $('#q').value.trim().toLowerCase(), x = $('#fa').value, m = $('#fm').value; g.set(all.filter(a => (!q || String(a.detail ?? '').toLowerCase().includes(q)) && (!x || a.action === x) && (!m || a.admin === m))); };
+  const draw = () => { if (n !== navId) return; const q = $('#q').value.trim().toLowerCase(), x = $('#fa').value, m = $('#fm').value; g.set(all.filter(a => (!q || String(a.detail ?? '').toLowerCase().includes(q)) && (!x || a.action === x) && (!m || a.admin === m))); };
   $('#q').oninput = debounce(draw); $('#fa').onchange = $('#fm').onchange = draw;
   $('#ex').onclick = () => exportCsv('audit', ['Время', 'Админ', 'Действие', 'Детали'], cur.map(a => [a.ts, a.admin, a.action, a.detail ?? '']));
   draw();
@@ -566,43 +604,25 @@ async function audit() {
 function sec() {
   const t0 = +ss.get(T0) || Date.now(), end = new Date(t0 + SESSION_MS);
   $('#m').innerHTML = `<h2>Безопасность</h2>
-  <div class="box stack" style="max-width:440px;margin-bottom:16px"><b>Активная сессия</b><p class="mut">Вход: ${fmt(new Date(t0 - new Date().getTimezoneOffset() * 6e4).toISOString())} · автовыход: ${fmt(new Date(end - new Date().getTimezoneOffset() * 6e4).toISOString())}<br>Автоблокировка при бездействии через 15 минут.</p><button class="g" id="out_sec">Выйти</button></div>`;
+  <div class="box stack" style="max-width:440px;margin-bottom:16px"><b>Активная сессия</b><p class="mut">Вход: ${fmt(t0)} · автовыход: ${fmt(end)}<br>Автоблокировка при бездействии через 15 минут.</p><button class="g" id="out_sec">Выйти</button></div>`;
   $('#out_sec').onclick = () => logout();
 }
 
 async function boot() {
+  const id = ++bootId; ++navId; clearInterval(tick);
   if (!tok) return loginScreen();
-  try { me = (await api('/api/auth/me')).user; } catch (e) {
+  try { const response = await api('/api/auth/me'); if (id !== bootId) return; me = response.user; } catch (e) {
+    if (id !== bootId) return;
     if (e.status === 401) { ss.del(TK); ss.del(T0); tok = null; return loginScreen(); }
     view('<div class="center"><div class="box"><h1>Нет связи</h1><p class="mut">' + esc(e.message) + '</p><button id="re">Повторить</button></div></div>');
     return $('#re').onclick = () => boot();
   }
-  if (me.role !== 'admin') { view('<div class="center"><div class="box"><h1>Нет доступа</h1><p class="mut">Этот аккаунт не является администратором.</p><button id="out">Выйти</button></div></div>'); return $('#out').onclick = () => logout(); }
-  const s = await act(() => api('/api/admin/mfa/status')); if (!s) return;
+  if (id !== bootId) return;
+  if (me?.role !== 'admin') { view('<div class="center"><div class="box"><h1>Нет доступа</h1><p class="mut">Этот аккаунт не является администратором.</p><button id="out">Выйти</button></div></div>'); return $('#out').onclick = () => logout(); }
+  let s; try { s = await api('/api/admin/mfa/status'); } catch(e) { if (id === bootId) loadErrorScreen(e.message); return; }
+  if (id !== bootId) return;
   if (!s.enrolled) return setupScreen();
   if (!s.verified) return codeScreen();
   panel();
 }
 boot();
-
-// ---------- снег на фоне
-(function snow() {
-  if (window.THEME_CONFIG && window.THEME_CONFIG.isSpringTheme) return;
-  const cv = $('#snow');
-  if (!cv || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const ctx = cv.getContext('2d');
-  let w, h;
-  const size = () => { w = cv.width = innerWidth; h = cv.height = innerHeight; };
-  size(); addEventListener('resize', size);
-  const flakes = Array.from({ length: 70 }, () => ({ x: Math.random() * w, y: Math.random() * h, r: .6 + Math.random() * 1.8, v: .15 + Math.random() * .5, p: Math.random() * 6 }));
-  (function frame() {
-    ctx.clearRect(0, 0, w, h);
-    for (const f of flakes) {
-      f.y += f.v; f.p += .008; f.x += Math.sin(f.p) * .2;
-      if (f.y > h) { f.y = -4; f.x = Math.random() * w; }
-      ctx.fillStyle = `rgba(255,255,255,${.12 + f.r * .12})`;
-      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill();
-    }
-    requestAnimationFrame(frame);
-  })();
-})();

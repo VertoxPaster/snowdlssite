@@ -2957,10 +2957,15 @@ def admin_users(h, body, user):
     rows = _db(
         "SELECT u.*, COALESCE(p.c, 0) AS purchases_cnt, COALESCE(i.c, 0) AS cosmetics_cnt"
         " FROM users u"
-        " LEFT JOIN (SELECT user_id, COUNT(*) c FROM purchases GROUP BY user_id) p ON p.user_id = u.id"
+        " LEFT JOIN (SELECT user_id, COUNT(*) c FROM (SELECT user_id FROM purchases"
+        " UNION ALL SELECT user_id FROM orders_264) all_p GROUP BY user_id) p ON p.user_id = u.id"
         " LEFT JOIN (SELECT user_id, COUNT(*) c FROM inventory GROUP BY user_id) i ON i.user_id = u.id"
         " ORDER BY u.id"
     )
+    subscribed = {r["user_id"] for r in _db(
+        "SELECT DISTINCT user_id FROM purchases WHERE expires_at IS NULL OR expires_at='' OR expires_at>?", (now_iso(),)
+    )}
+    subscribed.update(r["user_id"] for r in _db("SELECT * FROM orders_264") if access_264(r)["active"])
     out = []
     for r in rows:
         out.append({
@@ -2977,6 +2982,7 @@ def admin_users(h, body, user):
             "created_at": r["created_at"],
             "banned": bool(r["banned"]),
             "purchases": r["purchases_cnt"],
+            "has_sub": r["id"] in subscribed or r["role"] in ("admin", "beta_tester", "moderator"),
             "cosmetics": r["cosmetics_cnt"],
         })
     return h.json_out({"success": True, "data": out, "count": len(out)})
@@ -2986,52 +2992,70 @@ def admin_users(h, body, user):
 def admin_update(h, body, user):
     if not require_admin(user):
         return h.json_out({"message": "Доступ только для админа"}, 403)
-    uid = body.get("userId")
+    try:
+        uid = admin_int(body.get("userId"), 1, 2147483647)
+    except (ValueError, TypeError):
+        return h.json_out({"message": "Некорректный ID пользователя"}, 400)
     target = get_user_by_id(uid)
     if not target:
         return h.json_out({"message": "Пользователь не найден"}, 404)
     if target["role"] == "admin" and target["id"] != user["id"]:
         return h.json_out({"message": "Другого админа менять нельзя"}, 403)
-    audit(
-        user, "update_user",
-        "user=%s fields=%s" % (uid, ",".join(k for k in body if k != "password" and k != "userId"))
-        + (",password" if body.get("password") else ""),
-    )
-    if body.get("reset_hwid"):
-        reset_user_hwid(target["id"])
+    changes = {}
     if "role" in body:
-        role = str(body.get("role"))
+        role = str(body["role"])
         if role not in ("user", "beta_tester", "moderator", "admin"):
             return h.json_out({"message": "Неизвестная роль"}, 400)
         if target["id"] == user["id"] and role != "admin":
             return h.json_out({"message": "Нельзя снять админку с самого себя"}, 400)
-        _db("UPDATE users SET role=? WHERE id=?", (role, uid))
+        changes["role"] = role
     if "balance" in body:
         try:
-            val = num(body.get("balance"))
+            val = num(body["balance"])
+            if val < 0:
+                raise ValueError()
         except (TypeError, ValueError):
             return h.json_out({"message": "Некорректный баланс"}, 400)
-        _db("UPDATE users SET balance=? WHERE id=?", (val, uid))
-    if "password" in body and body.get("password"):
-        if len(str(body["password"])) < 8:
-            return h.json_out({"message": "Пароль минимум 8 символов"}, 400)
-        _db("UPDATE users SET pass_hash=? WHERE id=?", (hash_password(str(body["password"])), uid))
-        _db("DELETE FROM tokens WHERE user_id=? AND token<>?", (uid, user.get("_token")))
-        revoke_remember(uid)
-    if "username" in body and body.get("username"):
+        changes["balance"] = val
+    if body.get("password"):
+        if not isinstance(body["password"], str) or not 8 <= len(body["password"]) <= 256:
+            return h.json_out({"message": "Пароль: 8–256 символов"}, 400)
+        changes["pass_hash"] = hash_password(body["password"])
+    if "username" in body:
         val = str(body["username"]).strip()
         if not re.fullmatch(r"[A-Za-z0-9_]{3,20}", val):
             return h.json_out({"message": "Ник: 3-20 символов (латиница, цифры, _)"}, 400)
-        if _db1("SELECT id FROM users WHERE lower(username)=lower(?) AND id<>?", (val, uid)):
-            return h.json_out({"message": "Ник занят"}, 400)
-        _db("UPDATE users SET username=? WHERE id=?", (val, uid))
-    if "email" in body and body.get("email"):
+        changes["username"] = val
+    if "email" in body:
         val = str(body["email"]).strip().lower()
-        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", val):
+        if len(val) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", val):
             return h.json_out({"message": "Некорректный email"}, 400)
-        if _db1("SELECT id FROM users WHERE lower(email)=lower(?) AND id<>?", (val, uid)):
-            return h.json_out({"message": "Email занят"}, 400)
-        _db("UPDATE users SET email=? WHERE id=?", (val, uid))
+        changes["email"] = val
+    if body.get("reset_hwid"):
+        changes.update(hwid="", hwid_bound_at="")
+    if not changes:
+        return h.json_out({"message": "Нет изменений"}, 400)
+
+    def update(cur):
+        for field in ("username", "email"):
+            if field in changes:
+                cur.execute("SELECT id FROM users WHERE lower(" + field + ")=lower(%s) AND id<>%s", (changes[field], uid))
+                if cur.fetchone():
+                    return "Ник занят" if field == "username" else "Email занят"
+        cur.execute("UPDATE users SET " + ",".join(k + "=%s" for k in changes) + " WHERE id=%s", (*changes.values(), uid))
+        if "pass_hash" in changes:
+            cur.execute("DELETE FROM tokens WHERE user_id=%s AND token<>%s", (uid, user["_token"]))
+        if "pass_hash" in changes or "hwid" in changes:
+            cur.execute("DELETE FROM launcher_remember WHERE user_id=%s", (uid,))
+        audit_cur(cur, user, "update_user", "user=%s fields=%s" % (uid, ",".join("password" if k == "pass_hash" else k for k in changes)))
+        return None
+
+    try:
+        error = _tx(update)
+    except psycopg2.IntegrityError:
+        return h.json_out({"message": "Ник или email уже занят"}, 409)
+    if error:
+        return h.json_out({"message": error}, 409)
     u = get_user_by_id(uid)
     return h.json_out({"success": True, "data": user_json(u), "user": user_json(u)})
 
@@ -3040,7 +3064,10 @@ def admin_update(h, body, user):
 def admin_grant(h, body, user):
     if not require_admin(user):
         return h.json_out({"message": "Доступ только для админа"}, 403)
-    uid = body.get("userId")
+    try:
+        uid = admin_int(body.get("userId"), 1, 2147483647)
+    except (ValueError, TypeError):
+        return h.json_out({"message": "Некорректный ID пользователя"}, 400)
     target = get_user_by_id(uid)
     if not target:
         return h.json_out({"message": "Пользователь не найден"}, 404)
@@ -3049,8 +3076,16 @@ def admin_grant(h, body, user):
             amt = num(body.get("amount"))
         except (TypeError, ValueError):
             return h.json_out({"message": "Некорректная сумма"}, 400)
-        audit(user, "grant_balance", "user=%s amount=%s" % (uid, amt))
-        _db("UPDATE users SET balance=balance+?, total_deposits=total_deposits+? WHERE id=?", (amt, amt, uid))
+        if amt == 0:
+            return h.json_out({"message": "Сумма должна отличаться от нуля"}, 400)
+        def grant(cur):
+            cur.execute("UPDATE users SET balance=balance+%s, total_deposits=total_deposits+GREATEST(%s,0) WHERE id=%s AND balance+%s>=0 RETURNING id", (amt, amt, uid, amt))
+            if not cur.fetchone():
+                return False
+            audit_cur(cur, user, "grant_balance", "user=%s amount=%s" % (uid, amt))
+            return True
+        if not _tx(grant):
+            return h.json_out({"message": "Недостаточно средств для списания"}, 400)
         u = get_user_by_id(uid)
         return h.json_out({"success": True, "message": "Начислено %.2f ₽" % amt, "data": user_json(u)})
     if "productId" in body:
@@ -3063,15 +3098,17 @@ def admin_grant(h, body, user):
         return h.json_out({"success": True, "message": msg})
     if "cosmeticId" in body:
         try:
-            cid = int(body.get("cosmeticId"))
+            cid = admin_int(body.get("cosmeticId"), 1, 2147483647)
         except (TypeError, ValueError):
             return h.json_out({"message": "Некорректная косметика"}, 400)
-        audit(user, "grant_cosmetic", "user=%s cosmetic=%s" % (uid, cid))
-        if not _db1("SELECT 1 FROM inventory WHERE user_id=? AND cosmetic_id=?", (uid, cid)):
-            _db(
-                "INSERT INTO inventory(user_id,cosmetic_id,active,granted_at) VALUES(?,?,0,?)",
-                (target["id"], cid, now_iso()),
-            )
+        def grant_cosmetic(cur):
+            cur.execute("INSERT INTO inventory(user_id,cosmetic_id,active,granted_at) VALUES(%s,%s,0,%s) ON CONFLICT(user_id,cosmetic_id) DO NOTHING RETURNING cosmetic_id", (target["id"], cid, now_iso()))
+            if not cur.fetchone():
+                return False
+            audit_cur(cur, user, "grant_cosmetic", "user=%s cosmetic=%s" % (uid, cid))
+            return True
+        if not _tx(grant_cosmetic):
+            return h.json_out({"message": "Косметика уже выдана"}, 409)
         return h.json_out({"success": True, "message": "Косметика #%d выдана" % cid})
     return h.json_out({"message": "Нечего выдавать"}, 400)
 
@@ -3080,7 +3117,10 @@ def admin_grant(h, body, user):
 def admin_ban(h, body, user):
     if not require_admin(user):
         return h.json_out({"message": "Доступ только для админа"}, 403)
-    uid = body.get("userId")
+    try:
+        uid = admin_int(body.get("userId"), 1, 2147483647)
+    except (ValueError, TypeError):
+        return h.json_out({"message": "Некорректный ID пользователя"}, 400)
     target = get_user_by_id(uid)
     if not target:
         return h.json_out({"message": "Пользователь не найден"}, 404)
@@ -3100,7 +3140,7 @@ def admin_keys(h, body, user):
     if not require_admin(user):
         return h.json_out({"message": "Доступ только для админа"}, 403)
     rows = _db(
-        "SELECT k.*, u.username AS used_by_name FROM keys k LEFT JOIN users u ON u.id=k.used_by ORDER BY k.created_at DESC LIMIT 200"
+        "SELECT k.*, u.username AS used_by_name FROM keys k LEFT JOIN users u ON u.id=k.used_by ORDER BY k.created_at DESC"
     )
     cats = {int(p["id"]): p.get("title") for p in fetch_products()}
     out = []
@@ -3109,7 +3149,7 @@ def admin_keys(h, body, user):
             "key": r["key"],
             "product_id": r["product_id"],
             "product_title": cats.get(r["product_id"], "Товар #%s" % r["product_id"]),
-            "used_by": r["used_by_name"],
+            "used_by": (r["used_by_name"] or "#%s" % r["used_by"]) if r["used_by"] is not None else None,
             "used_at": r["used_at"],
             "created_at": r["created_at"],
         })
@@ -3124,21 +3164,21 @@ def admin_keys_gen(h, body, user):
     if not prod:
         return h.json_out({"message": "Товар не найден"}, 400)
     try:
-        cnt = int(body.get("count") or 1)
+        cnt = admin_int(body.get("count", 1), 1, 50)
     except (TypeError, ValueError):
-        cnt = 1
-    cnt = max(1, min(cnt, 50))
+        return h.json_out({"message": "Количество: от 1 до 50"}, 400)
     prefix = re.sub(r"[^A-Z0-9]", "", str(body.get("prefix") or "SNOW").upper())[:8] or "SNOW"
-    created = []
-    for _ in range(cnt):
-        parts = [secrets.token_hex(2).upper() for _ in range(4)]
-        k = prefix + "-" + "-".join(parts)
-        _db(
-            "INSERT INTO keys(key,product_id,created_by,created_at) VALUES(?,?,?,?)",
-            (k, int(prod["id"]), user["id"], now_iso()),
-        )
-        created.append(k)
-    audit(user, "generate_keys", "product=%s count=%d" % (prod["id"], len(created)))
+    def generate(cur):
+        created = []
+        while len(created) < cnt:
+            k = prefix + "-" + "-".join(secrets.token_hex(2).upper() for _ in range(4))
+            cur.execute("INSERT INTO keys(key,product_id,created_by,created_at) VALUES(%s,%s,%s,%s) ON CONFLICT(key) DO NOTHING RETURNING key",
+                        (k, int(prod["id"]), user["id"], now_iso()))
+            if cur.fetchone():
+                created.append(k)
+        audit_cur(cur, user, "generate_keys", "product=%s count=%d" % (prod["id"], len(created)))
+        return created
+    created = _tx(generate)
     return h.json_out({"success": True, "keys": created, "data": created})
 
 
@@ -3149,8 +3189,14 @@ def admin_keys_del(h, body, user):
     k = str(body.get("key") or "").strip().upper()
     if not k:
         return h.json_out({"message": "Ключ не указан"}, 400)
-    audit(user, "delete_key", k)
-    _db("DELETE FROM keys WHERE upper(key)=? AND used_by IS NULL", (k,))
+    def delete(cur):
+        cur.execute("DELETE FROM keys WHERE upper(key)=%s AND used_by IS NULL RETURNING key", (k,))
+        if not cur.fetchone():
+            return False
+        audit_cur(cur, user, "delete_key", k)
+        return True
+    if not _tx(delete):
+        return h.json_out({"message": "Ключ уже использован или не найден"}, 409)
     return h.json_out({"success": True})
 
 
@@ -3158,7 +3204,7 @@ def admin_keys_del(h, body, user):
 def admin_promos(h, body, user):
     if not require_admin(user):
         return h.json_out({"message": "Доступ только для админа"}, 403)
-    rows = _db("SELECT * FROM promocodes WHERE active=1 ORDER BY created_at DESC LIMIT 200")
+    rows = _db("SELECT * FROM promocodes ORDER BY created_at DESC")
     out = [
         {
             "code": r["code"],
@@ -3174,40 +3220,44 @@ def admin_promos(h, body, user):
     return h.json_out({"success": True, "data": out})
 
 
+def admin_int(value, minimum, maximum):
+    """Accept an integer or integer string, never silently truncate a value."""
+    if isinstance(value, bool) or not re.fullmatch(r"[0-9]+", str(value)):
+        raise ValueError("invalid integer")
+    result = int(value)
+    if not minimum <= result <= maximum:
+        raise ValueError("out of range")
+    return result
+
+
 @route("POST", "/api/admin/promos/create")
 def admin_promos_create(h, body, user):
     if not require_admin(user):
         return h.json_out({"message": "Доступ только для админа"}, 403)
-    code = re.sub(r"[^A-Z0-9_-]", "", str(body.get("code") or "").strip().upper())[:24]
-    if len(code) < 2:
+    code = str(body.get("code") or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9_-]{2,24}", code):
         return h.json_out({"message": "Код: 2-24 символа (латиница, цифры, - _)"}, 400)
     try:
-        discount = int(body.get("discount") or 0)
-    except (TypeError, ValueError):
-        discount = 0
-    if discount < 1 or discount > 99:
-        return h.json_out({"message": "Скидка: от 1% до 99%"}, 400)
-    try:
-        max_uses = int(body.get("maxUses") or 0)
-    except (TypeError, ValueError):
-        max_uses = 0
-    max_uses = max(0, min(max_uses, 1000000))
-    try:
-        days = int(body.get("days") or 0)
-    except (TypeError, ValueError):
-        days = 0
-    expires = (
-        time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() + days * 86400)) + ".000Z"
-        if days > 0
-        else None
-    )
-    if _db1("SELECT 1 FROM promocodes WHERE code=?", (code,)):
-        return h.json_out({"message": "Такой промокод уже есть"}, 400)
-    _db(
-        "INSERT INTO promocodes(code,discount,max_uses,expires_at,created_by,created_at) VALUES(?,?,?,?,?,?)",
-        (code, discount, max_uses, expires, user["id"], now_iso()),
-    )
-    audit(user, "create_promo", "%s -%d%%" % (code, discount))
+        discount = admin_int(body.get("discount"), 1, 99)
+        max_uses = admin_int(body.get("maxUses", 0), 0, 1000000)
+        days = admin_int(body.get("days", 0), 0, 36500)
+    except (ValueError, TypeError):
+        return h.json_out({"message": "Скидка: 1–99%, лимит: 0–1000000, срок: 0–36500 дней. Только целые числа."}, 400)
+    expires = iso_at(time.time() + days * 86400) if days else None
+
+    def create(cur):
+        cur.execute(
+            "INSERT INTO promocodes(code,discount,max_uses,uses,expires_at,created_by,created_at,active)"
+            " VALUES(%s,%s,%s,0,%s,%s,%s,1) ON CONFLICT(code) DO NOTHING RETURNING code",
+            (code, discount, max_uses, expires, user["id"], now_iso()),
+        )
+        if not cur.fetchone():
+            return False
+        audit_cur(cur, user, "create_promo", "%s -%d%%" % (code, discount))
+        return True
+
+    if not _tx(create):
+        return h.json_out({"message": "Такой промокод уже существует (в том числе отключённый)"}, 409)
     return h.json_out({"success": True, "code": code})
 
 
@@ -3216,10 +3266,18 @@ def admin_promos_del(h, body, user):
     if not require_admin(user):
         return h.json_out({"message": "Доступ только для админа"}, 403)
     code = str(body.get("code") or "").strip().upper()
-    if not code:
-        return h.json_out({"message": "Код не указан"}, 400)
-    audit(user, "delete_promo", code)
-    _db("UPDATE promocodes SET active=0 WHERE code=?", (code,))
+    if not re.fullmatch(r"[A-Z0-9_-]{2,24}", code):
+        return h.json_out({"message": "Некорректный код"}, 400)
+
+    def deactivate(cur):
+        cur.execute("UPDATE promocodes SET active=0 WHERE code=%s AND active=1 RETURNING code", (code,))
+        if not cur.fetchone():
+            return False
+        audit_cur(cur, user, "delete_promo", code)
+        return True
+
+    if not _tx(deactivate):
+        return h.json_out({"message": "Промокод уже отключён или не найден"}, 404)
     return h.json_out({"success": True})
 
 
@@ -3379,6 +3437,13 @@ def admin_mfa_verify(h, body, user):
     _db("DELETE FROM rate_limits WHERE bucket_key=?", ("verify:"+k,))
     _db("UPDATE tokens SET mfa_at=? WHERE token=?", (time.time(), user["_token"]))
     return h.json_out({"success": True})
+
+
+def audit_cur(cur, user, action, detail=""):
+    cur.execute(
+        "INSERT INTO audit(ts,admin_id,admin_name,action,detail) VALUES(%s,%s,%s,%s,%s)",
+        (now_iso(), user["id"], user["username"], action, str(detail)[:500]),
+    )
 
 
 def audit(user, action, detail=""):
@@ -3583,6 +3648,9 @@ def migrate():
     _exec_script(_EXTRA_TABLES)
     _run("DELETE FROM rate_limits WHERE bucket_key LIKE ?", ("launch_cd:%",), False)
     _exec_script("""
+        ALTER TABLE promocodes ADD COLUMN IF NOT EXISTS created_by INTEGER;
+        ALTER TABLE audit ADD COLUMN IF NOT EXISTS admin_id INTEGER;
+        ALTER TABLE audit ADD COLUMN IF NOT EXISTS admin_name TEXT;
         ALTER TABLE payments ADD COLUMN IF NOT EXISTS payment_method TEXT;
         ALTER TABLE payments ADD COLUMN IF NOT EXISTS pay_url TEXT;
         CREATE INDEX IF NOT EXISTS active_payments_by_user ON payments(user_id,status);
@@ -3718,7 +3786,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if clean_path in ("/admin", "/admin/", "/admin.html"):
             self.send_header(
                 "Content-Security-Policy",
-                "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+                "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; "
+                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
+                "img-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; "
+                "frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; object-src 'none'; "
+                "base-uri 'none'; form-action 'self'",
             )
         super().end_headers()
 

@@ -11,7 +11,7 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <title>SnowClient — Панель управления</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Caveat:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
 :root{
   --primary:#E6E7EA;--primary-light:#fff;--bg:#050505;
@@ -152,14 +152,15 @@ div.mono{padding:12px;line-height:1.9;max-height:220px;overflow:auto}
 <link rel="stylesheet" href="/system.css?v=red2">
 <script src="/theme.config.js?v=spring2"></script>
 <link rel="stylesheet" href="/spring.css?v=spring1">
+<link rel="stylesheet" href="/admin.css?v=2">
 </head>
-<body>
+<body class="admin-page">
 <canvas id="aurora" aria-hidden="true"></canvas>
 <noscript>Для работы админки нужен JavaScript.</noscript>
 <div class="bg" aria-hidden="true"><i></i><i></i><i></i></div><canvas id="snow" aria-hidden="true"></canvas>
 <div id="app"></div><div id="toast" role="status" aria-live="polite"></div><dialog id="dlg"></dialog>
 <script src="/config.js"></script>
-<script src="/admin.js"></script>
+<script src="/admin.js?v=2"></script>
 <script src="/spring-petals.js?v=spring1" defer></script>
 </body>
 </html>
