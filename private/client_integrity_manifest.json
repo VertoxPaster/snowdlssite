@@ -2,10 +2,10 @@
   "javaw_sha256": "263a1907273232d32b085d8c93a885dbc8a3616d39b79eb29f10fe0ce7975e9e",
   "jvm_sha256": "d7111507268cba181af4d25565a664d54c5b53cff47f73e483744f706d9505ee",
   "dll_sha256": "5937a51c839167aa600db49b81a1bb5a3b551dba1b1ee37af7f7a6f5c70ca21e",
-  "stub_sha256": "10dbb147b1706567199b943db7d06705c5c3faccf2ee50be37fb04c4e26eee42",
+  "stub_sha256": "52ec20ad3acded90a785777d477b6ee2fad8a3687e4421b2ce7782d98e45adf4",
   "fabric_jar_sha256": "1473c9489ac50fda3c435049a76a70d61a10b8610db27f5ba9d8756b686cd3bd",
   "stub_init_class_sha256": "e9cec3f8c5f7a8f2f5c05be0e3050423846c0c8278d18a05316bef045e3f4b29",
-  "native_bridge_class_sha256": "0806bf543c0ab09856b6401341bfaebc8f26dbde77cadd8b1c425a33f38c0a94",
+  "native_bridge_class_sha256": "c32ecd733c89066040279f71f483d4a5037fc188d34b749e5eb7f54bb6d70392",
   "libraries": {
     "at/yawk/lz4/lz4-java/1.8.1/lz4-java-1.8.1.jar": "1de8ff91b90fba9d4896b8617ed3594c2e4390d321d5a92c34f80e62e406c1b0",
     "com/azure/azure-json/1.4.0/azure-json-1.4.0.jar": "c50bc998cd1a6c689f8644b51c206217bf2da09d5b949e777490a60290cc3a0d",
@@ -96,7 +96,7 @@
   "allowed_mods": {
     "fabric-api-0.141.3%2b1.21.11.jar": "86c453a86139662e775697d03b0ca7867f547374868c0cb3e3dc06f98dbfeef5"
   },
-  "pak_sha256": "0c3b7ce4ca153ed0450834b160366bcde5426f020d1e9d44a0d9f3cf6b87900b",
+  "pak_sha256": "216cbc56a484928e077c0544e5e67a9737091f08791a89261d92b1e02c340aaf",
   "urls": {
     "archive": "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/snowclient.zip",
     "stub": "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/SnowBeta_1.21.11.jar",
