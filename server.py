@@ -243,6 +243,7 @@ def _load_integrity_manifest(version: str = "1.21.11") -> dict:
         "jvm_sha256": pick_hash("JVM_DLL_SHA256", "jvm_sha256"),
         "dll_sha256": pick_hash("DLL_SHA256", "dll_sha256", fallback_env="DLL_SHA256" if is_264 else ""),
         "stub_sha256": pick_hash("STUB_SHA256", "stub_sha256"),
+        "pak_sha256": pick_hash("PAK_SHA256", "pak_sha256"),
         "fabric_jar_sha256": pick_hash("FABRIC_JAR_SHA256", "fabric_jar_sha256"),
         "stub_init_class_sha256": pick_hash("STUB_INIT_CLASS_SHA256", "stub_init_class_sha256"),
         "native_bridge_class_sha256": pick_hash("NATIVE_BRIDGE_CLASS_SHA256", "native_bridge_class_sha256"),
@@ -291,6 +292,7 @@ def _validate_crypto_env():
 
 _SESSION_PAK_VERSIONS: dict[str, tuple[str, float]] = {}
 _BASE_PAK_CACHE_MAP: dict[str, dict[str, str]] = {}
+_LOCAL_PAK_KEYS = {}
 
 
 def _store_session_pak(pak_token: str, session_key: bytes, hwid: str, version: str = "1.21.11") -> None:
@@ -303,9 +305,9 @@ def _store_session_pak(pak_token: str, session_key: bytes, hwid: str, version: s
         _SESSION_PAK_VERSIONS[pak_token] = (ver, now)
     _db("DELETE FROM session_paks WHERE created_at < ?", (now - _SESSION_PAK_TTL,))
     _db(
-        "INSERT INTO session_paks(token, session_key, hwid, created_at) VALUES(?, ?, ?, ?)"
-        " ON CONFLICT (token) DO UPDATE SET session_key=EXCLUDED.session_key, hwid=EXCLUDED.hwid, created_at=EXCLUDED.created_at",
-        (pak_token, session_key.hex(), hwid, now),
+        "INSERT INTO session_paks(token, session_key, hwid, created_at, version) VALUES(?, ?, ?, ?, ?)"
+        " ON CONFLICT (token) DO UPDATE SET session_key=EXCLUDED.session_key, hwid=EXCLUDED.hwid, created_at=EXCLUDED.created_at, version=EXCLUDED.version",
+        (pak_token, session_key.hex(), hwid, now, ver),
     )
 
 
@@ -314,16 +316,18 @@ def _pop_session_pak(pak_token: str) -> dict | None:
     with _BASE_PAK_CACHE_LOCK:
         ver_entry = _SESSION_PAK_VERSIONS.pop(pak_token, None)
     row = _db1(
-        "DELETE FROM session_paks WHERE token=? RETURNING session_key, hwid, created_at",
+        "DELETE FROM session_paks WHERE token=? RETURNING session_key, hwid, created_at, version",
         (pak_token,),
     )
     if not row or (now - float(row["created_at"]) > _SESSION_PAK_TTL):
         return None
+    db_ver = str(row.get("version") or "").strip()
+    ver = db_ver if db_ver else (ver_entry[0] if ver_entry else "1.21.11")
     return {
         "key": bytes.fromhex(row["session_key"]),
         "hwid": row["hwid"],
         "ts": float(row["created_at"]),
-        "version": ver_entry[0] if ver_entry else "1.21.11",
+        "version": "26.4.1" if ver.startswith("26.4") else "1.21.11",
     }
 
 
@@ -331,10 +335,24 @@ def _ensure_base_pak_file(version: str = "1.21.11") -> str:
     is_264 = str(version or "").strip().startswith("26.4")
     local_env = "BASE_PAK_PATH_264" if is_264 else "BASE_PAK_PATH"
     local_path = os.environ.get(local_env, "").strip()
+    im = _load_integrity_manifest(version="26.4.1" if is_264 else "1.21.11")
+    expected_sha = im["pak_sha256"]
+    if expected_sha and not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
+        raise ValueError(f"Invalid base pak SHA256 for {version}")
     if local_path and os.path.isfile(local_path):
+        if expected_sha:
+            with _BASE_PAK_CACHE_LOCK, open(local_path, "rb") as stream:
+                stat = os.fstat(stream.fileno())
+                key = (local_path, stat.st_mtime_ns, stat.st_size, stat.st_ino, expected_sha)
+                if _LOCAL_PAK_KEYS.get(is_264) != key:
+                    digest = hashlib.sha256()
+                    for block in iter(lambda: stream.read(1024 * 1024), b""):
+                        digest.update(block)
+                    if digest.hexdigest() != expected_sha:
+                        raise ValueError(f"Local base pak SHA256 mismatch for {version}")
+                    _LOCAL_PAK_KEYS[is_264] = key
         return local_path
 
-    im = _load_integrity_manifest(version="26.4.1" if is_264 else "1.21.11")
     mu = im.get("urls") or {}
     pak_url = os.environ.get("PAK_URL_264" if is_264 else "PAK_URL", "").strip() or mu.get("pak", "")
     if not pak_url and not is_264:
@@ -342,7 +360,6 @@ def _ensure_base_pak_file(version: str = "1.21.11") -> str:
     if not pak_url:
         raise ValueError("PAK URL for 26.4.1 is not configured (set urls.pak in client_integrity_manifest_264.json or PAK_URL_264)")
 
-    expected_sha = os.environ.get("PAK_SHA256_264" if is_264 else "PAK_SHA256", "").strip().lower()
     cache_id = "264" if is_264 else "12111"
     cache_file = (_BASE_PAK_FILE + ".264") if is_264 else _BASE_PAK_FILE
     cache_key = expected_sha if expected_sha else hashlib.sha256(pak_url.encode("utf-8")).hexdigest()[:16]
@@ -986,18 +1003,18 @@ def _resolve_base_url(h=None) -> str:
 def _client_manifest(use_session_pak: bool = True, base_url: str = "", version: str = "1.21.11") -> dict:
     is_264 = str(version or "").strip().startswith("26.4")
     resolved_base = (base_url or SITE_URL or f"http://127.0.0.1:{PORT}").rstrip("/")
+    im = _load_integrity_manifest(version="26.4.1" if is_264 else "1.21.11")
+    mu = im.get("urls") or {}
     pak_url = (
         f"{resolved_base}/api/launcher/pak"
         if use_session_pak
-        else (os.environ.get("PAK_URL_264" if is_264 else "PAK_URL", "").strip() or DEFAULT_PAK_URL)
+        else (os.environ.get("PAK_URL_264" if is_264 else "PAK_URL", "").strip()
+              or mu.get("pak", "") or ("" if is_264 else DEFAULT_PAK_URL))
     )
-    im = _load_integrity_manifest(version="26.4.1" if is_264 else "1.21.11")
-    mu = im.get("urls") or {}
-    pak_sha_env = "PAK_SHA256_264" if is_264 else "PAK_SHA256"
     return {
         "version": "26.4.1" if is_264 else "1.21.11",
         "stub_sha256": im["stub_sha256"],
-        "pak_sha256": "" if use_session_pak else os.environ.get(pak_sha_env, "").strip().lower(),
+        "pak_sha256": "" if use_session_pak else im["pak_sha256"],
         "dll_sha256": im["dll_sha256"],
         "javaw_sha256": im["javaw_sha256"],
         "jvm_sha256": im["jvm_sha256"],
@@ -1521,31 +1538,30 @@ def launcher_auth(h, body, user):
             403,
         )
 
+    req_version = str(body.get("version") or "1.21.11").strip()
+    is_264_req = req_version.startswith("26.4")
+    if is_264_req and not has_264_role(u):
+        return h.json_out({"status": "error", "message": "Версия 26.4.1 доступна только администраторам и медиабете"}, 403)
+    target_ver = "26.4.1" if is_264_req else "1.21.11"
+
     pak_token_raw = os.urandom(32)
     pak_token = pak_token_raw.hex()
-    req_ver_env = "26.4.1" if str(body.get("version") or "1.21.11").strip().startswith("26.4") else "1.21.11"
     try:
-        envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub, pak_token_raw, version=req_ver_env)
+        envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub, pak_token_raw, version=target_ver)
     except ValueError:
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
     note_fail("launch_cd:%s" % u["id"], 30)
 
-    req_ver_early = "26.4.1" if str(body.get("version") or "1.21.11").strip().startswith("26.4") else "1.21.11"
-    _store_session_pak(pak_token, session_vault_key, hwid, version=req_ver_early)
+    _store_session_pak(pak_token, session_vault_key, hwid, version=target_ver)
 
     remember_token = ""
     if body.get("remember"):
         revoke_remember(u["id"])
         remember_token = issue_remember(u, hwid)
 
-    req_version = str(body.get("version") or "1.21.11").strip()
-    is_264_req = req_version.startswith("26.4")
-    if is_264_req and not has_264_role(u):
-        return h.json_out({"status": "error", "message": "Версия 26.4.1 доступна только администраторам и медиабете"}, 403)
-
     note_launch(u["id"])
-    manifest = _client_manifest(True, _resolve_base_url(h), version="26.4.1" if is_264_req else "1.21.11")
+    manifest = _client_manifest(True, _resolve_base_url(h), version=target_ver)
     return h.json_out({
         "status": "ok",
         "username": u["username"],
@@ -1618,18 +1634,22 @@ def launcher_web_session(h, body, user):
         )
         return h.json_out({"status": "error", "message": "Аккаунт привязан к другому ПК (HWID mismatch)"}, 403)
 
+    req_version = str(body.get("version") or "1.21.11").strip()
+    is_264_req = req_version.startswith("26.4")
+    if is_264_req and not has_264_role(u):
+        return h.json_out({"status": "error", "message": "Версия 26.4.1 доступна только администраторам и медиабете"}, 403)
+    target_ver = "26.4.1" if is_264_req else "1.21.11"
+
     pak_token_raw = os.urandom(32)
     pak_token = pak_token_raw.hex()
-    req_ver_env = "26.4.1" if str(body.get("version") or "1.21.11").strip().startswith("26.4") else "1.21.11"
     try:
-        envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub, pak_token_raw, version=req_ver_env)
+        envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub, pak_token_raw, version=target_ver)
     except ValueError:
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
     note_fail("launch_cd:%s" % u["id"], 30)
 
-    req_ver_early = "26.4.1" if str(body.get("version") or "1.21.11").strip().startswith("26.4") else "1.21.11"
-    _store_session_pak(pak_token, session_vault_key, hwid, version=req_ver_early)
+    _store_session_pak(pak_token, session_vault_key, hwid, version=target_ver)
 
     remember_token = ""
     if u["_scope"] == "remember":
@@ -1638,13 +1658,8 @@ def launcher_web_session(h, body, user):
             return h.json_out({"status": "error", "message": "Войдите заново"}, 401)
         remember_token = issue_remember(u, hwid, u["_expires"])
 
-    req_version = str(body.get("version") or "1.21.11").strip()
-    is_264_req = req_version.startswith("26.4")
-    if is_264_req and not has_264_role(u):
-        return h.json_out({"status": "error", "message": "Версия 26.4.1 доступна только администраторам и медиабете"}, 403)
-
     note_launch(u["id"])
-    manifest = _client_manifest(True, _resolve_base_url(h), version="26.4.1" if is_264_req else "1.21.11")
+    manifest = _client_manifest(True, _resolve_base_url(h), version=target_ver)
     return h.json_out({
         "status": "ok",
         "username": u["username"],
@@ -3704,7 +3719,8 @@ CREATE TABLE IF NOT EXISTS session_paks(
     token TEXT PRIMARY KEY,
     session_key TEXT NOT NULL,
     hwid TEXT NOT NULL,
-    created_at DOUBLE PRECISION NOT NULL
+    created_at DOUBLE PRECISION NOT NULL,
+    version TEXT NOT NULL DEFAULT '1.21.11'
 );
 CREATE TABLE IF NOT EXISTS rate_limits(
     bucket_key TEXT PRIMARY KEY,
@@ -3736,7 +3752,7 @@ def _ensure_ephemeral_table_schema(table_name: str, required_cols: set):
 def migrate():
     _ensure_ephemeral_table_schema("rate_limits", {"bucket_key", "hits", "reset_at"})
     _ensure_ephemeral_table_schema("used_nonces", {"nonce", "expires_at"})
-    _ensure_ephemeral_table_schema("session_paks", {"token", "session_key", "hwid", "created_at"})
+    _ensure_ephemeral_table_schema("session_paks", {"token", "session_key", "hwid", "created_at", "version"})
     _exec_script(_EXTRA_TABLES)
     _run("DELETE FROM rate_limits WHERE bucket_key LIKE ?", ("launch_cd:%",), False)
     _exec_script("""
