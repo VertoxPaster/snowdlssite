@@ -41,7 +41,7 @@ MAX_UPLOAD = 3 * 1024 * 1024
 UPLOAD_PATHS = ("/api/profile/me/avatar", "/api/profile/me/cover")
 MIN_PW, MAX_PW = 8, 128
 LOADER_TTL = 300
-TERMS_VERSION = "2026-11-24"
+TERMS_VERSION = "2026-12-31"
 LOADER_ALLOWED = {
     ("GET", "/api/loader/download"),
 }
@@ -3941,7 +3941,8 @@ PAGES = {
 
     "/terms": "terms.html",
     "/privacy": "privacy.html",
-    "/oferta": "oferta.html",
+    "/rules": "rules.html",
+    "/oferta": "terms.html",
 }
 
 TEXT_EXT = {".html", ".css", ".js", ".json", ".svg", ".txt"}
