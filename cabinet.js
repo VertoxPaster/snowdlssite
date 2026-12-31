@@ -4,7 +4,7 @@
 
 'use strict';
 
-let currentLang = localStorage.getItem('snow_lang') || CONFIG.defaultLanguage || 'ru';
+let currentLang = SnowI18n.read();
 const TOKEN_KEY = CONFIG.auth?.tokenKey || 'vortex_token';
 const FUNPAY_URL = CONFIG.payment?.funpayUrl || 'https://funpay.com/lots/offer?id=78533148';
 
@@ -666,6 +666,7 @@ function closeLangDropdown() {
 }
 
 function setLanguage(lang) {
+  lang = SnowI18n.normalize(lang);
   currentLang = lang;
   try { localStorage.setItem('snow_lang', lang); } catch {}
   const found = CONFIG.languages.find(l => l.code === lang);
@@ -691,6 +692,7 @@ function setLanguage(lang) {
   if (keyInput) keyInput.placeholder = tt('cabKeyPh');
 
   document.documentElement.lang = lang;
+  SnowI18n.apply(lang);
   closeLangDropdown();
   if (currentUser) {
     renderProfile();

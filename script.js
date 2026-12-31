@@ -4,7 +4,7 @@
 
 'use strict';
 
-let currentLang = localStorage.getItem('snow_lang') || CONFIG.defaultLanguage;
+let currentLang = SnowI18n.read();
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TOUCH   = window.matchMedia('(hover: none)').matches;
 
@@ -344,6 +344,7 @@ function closeLangDropdown() {
 }
 
 function setLanguage(lang) {
+  lang = SnowI18n.normalize(lang);
   currentLang = lang;
   try { localStorage.setItem('snow_lang', lang); } catch {}
 
@@ -401,6 +402,7 @@ function setLanguage(lang) {
   if (vpt) vpt.textContent = CONFIG.video.placeholder[lang] ?? CONFIG.video.placeholder.ru;
 
   document.documentElement.lang = lang;
+  SnowI18n.apply(lang);
 
   closeLangDropdown();
 
