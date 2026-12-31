@@ -271,7 +271,7 @@ def _validate_crypto_env():
     if not allowed_loaders and not dev_mode:
         raise RuntimeError("LOADER_SHA256 must contain at least one valid 64-hex SHA-256 in production")
 
-    im = _load_integrity_manifest(version=version)
+    im = _load_integrity_manifest()
     required_hashes = (
         ("STUB_SHA256", im["stub_sha256"]),
         ("DLL_SHA256", im["dll_sha256"]),
