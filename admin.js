@@ -71,7 +71,7 @@ const act = async (fn, ok, btn) => {
   } finally { if (btn) btn.disabled = false; }
 };
 const view = h => { $('#app').innerHTML = h; };
-const icon = name => `<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/snow-icons.svg#${name}"/></svg>`;
+const icon = name => `<svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="flex:0 0 auto;vertical-align:middle"><use href="/static/snow-icons.svg#${name}"/></svg>`;
 const navIcons = {stats:'activity',users:'users',keys:'key',promos:'card',purchases:'bag',partners:'chat',audit:'file',sec:'lock'};
 const brand = (big = false) => `<div class="brand ${big ? 'big' : ''}"><img src="/static/client-logo.png" alt="" width="34" height="34"><span>SnowClient</span></div>`;
 const showLoadError = (msg = 'Не удалось загрузить данные') => {
