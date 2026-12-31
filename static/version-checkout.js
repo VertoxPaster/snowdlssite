@@ -1,7 +1,7 @@
 (() => {
   const version = new URLSearchParams(location.search).get('version');
-  if (!['1.21.11','26.4'].includes(version)) return;
-  const preorder = version === '26.4';
+  if (!['1.21.11','26.4','26.4.1'].includes(version)) return;
+  const preorder = version === '26.4' || version === '26.4.1';
   const root = document.querySelector('#snow-detail');
   root.hidden = false;
   document.body.classList.add('snow-product');
@@ -70,6 +70,15 @@
           intro.textContent = '';
           order.innerHTML = '<h2>Заказ оформлен</h2><p></p><a class="snow-action" href="/cabinet">Перейти в кабинет</a>';
           order.querySelector('p').textContent = data.plans.find(p => p.id === data.owned)?.title;
+          return;
+        }
+        if (data.allowed === false) {
+          list.replaceChildren();
+          intro.textContent = 'Закрытый ранний доступ · SnowClient 26.4';
+          order.innerHTML = '<h2>Доступ ограничен</h2><p>Версия 26.4 сейчас доступна только администраторам и пользователям с ролью <b>mediabeta</b>.</p>'
+            + (currentUser ? '<a class="snow-action" href="/cabinet">Перейти в кабинет</a>' : '<button class="snow-action" type="button" id="eaLoginBtn">Войти</button>');
+          const loginBtn = order.querySelector('#eaLoginBtn');
+          if (loginBtn) loginBtn.onclick = () => openAuth('login');
           return;
         }
         sale = data.sale;
