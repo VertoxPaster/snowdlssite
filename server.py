@@ -117,7 +117,7 @@ _BASE_PAK_FILE = os.path.join(tempfile.gettempdir(), "snow_base_pak.bin")
 _BASE_PAK_META = {"key": None, "path": None}
 
 _SIGN_KEY_CACHE = {"key": None}
-_MANIFEST_CACHE = {"mtime": -1.0, "data": {}}
+_MANIFEST_CACHE = {}
 _MANIFEST_LOCK = threading.Lock()
 
 
@@ -177,27 +177,38 @@ def _compute_libs_manifest_sha256(libraries: dict, allowed_mods: dict) -> str:
     return h.hexdigest()
 
 
-def _load_integrity_manifest() -> dict:
-    manifest_file = os.environ.get("CLIENT_MANIFEST_PATH") or os.path.join(ROOT, "private", "client_integrity_manifest.json")
+def _load_integrity_manifest(version: str = "1.21.11") -> dict:
+    is_264 = str(version or "").strip().startswith("26.4")
+    if is_264:
+        manifest_file = os.environ.get("CLIENT_MANIFEST_PATH_264") or os.path.join(ROOT, "private", "client_integrity_manifest_264.json")
+        cache_key = "264"
+    else:
+        manifest_file = os.environ.get("CLIENT_MANIFEST_PATH") or os.path.join(ROOT, "private", "client_integrity_manifest.json")
+        cache_key = "12111"
     raw_data = {}
     with _MANIFEST_LOCK:
         try:
             st = os.stat(manifest_file)
-            if st.st_mtime != _MANIFEST_CACHE["mtime"]:
+            cached = _MANIFEST_CACHE.get(cache_key) or {"mtime": None, "data": {}}
+            if st.st_mtime != cached["mtime"]:
                 with open(manifest_file, "r", encoding="utf-8") as mf:
                     loaded = json.load(mf)
                     if isinstance(loaded, dict):
-                        _MANIFEST_CACHE["data"] = loaded
-                        _MANIFEST_CACHE["mtime"] = st.st_mtime
-            raw_data = dict(_MANIFEST_CACHE["data"])
+                        cached = {"mtime": st.st_mtime, "data": loaded}
+                        _MANIFEST_CACHE[cache_key] = cached
+            raw_data = dict(cached["data"])
         except FileNotFoundError:
             raw_data = {}
         except Exception as exc:
             logger.error("Failed to parse %s: %s", manifest_file, exc)
-            raw_data = dict(_MANIFEST_CACHE["data"])
+            cached = _MANIFEST_CACHE.get(cache_key) or {"data": {}}
+            raw_data = dict(cached["data"])
 
-    def pick_hash(env_name: str, json_key: str) -> str:
-        v = os.environ.get(env_name, "").strip().lower()
+    def pick_hash(env_name: str, json_key: str, fallback_env: str = "") -> str:
+        target_env = f"{env_name}_264" if is_264 else env_name
+        v = os.environ.get(target_env, "").strip().lower()
+        if not v and is_264 and fallback_env:
+            v = os.environ.get(fallback_env, "").strip().lower()
         if not v:
             v = str(raw_data.get(json_key) or "").strip().lower()
         return v
@@ -212,20 +223,25 @@ def _load_integrity_manifest() -> dict:
 
     raw_mods = raw_data.get("allowed_mods") if isinstance(raw_data.get("allowed_mods"), dict) else {}
     allowed_mods = {}
+    stub_ignore = "snowbeta_26.4.1.jar" if is_264 else "snowbeta_1.21.11.jar"
     for k, v in raw_mods.items():
         nk = os.path.basename(str(k)).strip().lower()
         nv = str(v).strip().lower()
-        if nk and nk != "snowbeta_1.21.11.jar" and re.fullmatch(r"[0-9a-f]{64}", nv):
+        if nk and nk != stub_ignore and re.fullmatch(r"[0-9a-f]{64}", nv):
             allowed_mods[nk] = nv
 
-    libs_manifest_sha = os.environ.get("LIBS_MANIFEST_SHA256", "").strip().lower()
+    libs_env_key = "LIBS_MANIFEST_SHA256_264" if is_264 else "LIBS_MANIFEST_SHA256"
+    libs_manifest_sha = os.environ.get(libs_env_key, "").strip().lower()
     if not libs_manifest_sha and (libraries or allowed_mods):
         libs_manifest_sha = _compute_libs_manifest_sha256(libraries, allowed_mods)
+
+    raw_urls = raw_data.get("urls") if isinstance(raw_data.get("urls"), dict) else {}
+    urls = {str(k).strip().lower(): str(v).strip() for k, v in raw_urls.items() if str(v).strip()}
 
     return {
         "javaw_sha256": pick_hash("JAVA_EXE_SHA256", "javaw_sha256"),
         "jvm_sha256": pick_hash("JVM_DLL_SHA256", "jvm_sha256"),
-        "dll_sha256": pick_hash("DLL_SHA256", "dll_sha256"),
+        "dll_sha256": pick_hash("DLL_SHA256", "dll_sha256", fallback_env="DLL_SHA256" if is_264 else ""),
         "stub_sha256": pick_hash("STUB_SHA256", "stub_sha256"),
         "fabric_jar_sha256": pick_hash("FABRIC_JAR_SHA256", "fabric_jar_sha256"),
         "stub_init_class_sha256": pick_hash("STUB_INIT_CLASS_SHA256", "stub_init_class_sha256"),
@@ -233,6 +249,7 @@ def _load_integrity_manifest() -> dict:
         "libs_manifest_sha256": libs_manifest_sha,
         "libraries": libraries,
         "allowed_mods": allowed_mods,
+        "urls": urls,
     }
 
 
@@ -272,8 +289,18 @@ def _validate_crypto_env():
             logger.warning("Integrity SHA-256 %s is not set (SNOW_DEV_MODE=1)", label)
 
 
-def _store_session_pak(pak_token: str, session_key: bytes, hwid: str) -> None:
+_SESSION_PAK_VERSIONS: dict[str, tuple[str, float]] = {}
+_BASE_PAK_CACHE_MAP: dict[str, dict[str, str]] = {}
+
+
+def _store_session_pak(pak_token: str, session_key: bytes, hwid: str, version: str = "1.21.11") -> None:
     now = time.time()
+    ver = "26.4.1" if str(version or "").strip().startswith("26.4") else "1.21.11"
+    with _BASE_PAK_CACHE_LOCK:
+        expired = [k for k, (_, ts) in _SESSION_PAK_VERSIONS.items() if now - ts > _SESSION_PAK_TTL]
+        for k in expired:
+            _SESSION_PAK_VERSIONS.pop(k, None)
+        _SESSION_PAK_VERSIONS[pak_token] = (ver, now)
     _db("DELETE FROM session_paks WHERE created_at < ?", (now - _SESSION_PAK_TTL,))
     _db(
         "INSERT INTO session_paks(token, session_key, hwid, created_at) VALUES(?, ?, ?, ?)"
@@ -284,6 +311,8 @@ def _store_session_pak(pak_token: str, session_key: bytes, hwid: str) -> None:
 
 def _pop_session_pak(pak_token: str) -> dict | None:
     now = time.time()
+    with _BASE_PAK_CACHE_LOCK:
+        ver_entry = _SESSION_PAK_VERSIONS.pop(pak_token, None)
     row = _db1(
         "DELETE FROM session_paks WHERE token=? RETURNING session_key, hwid, created_at",
         (pak_token,),
@@ -294,34 +323,43 @@ def _pop_session_pak(pak_token: str) -> dict | None:
         "key": bytes.fromhex(row["session_key"]),
         "hwid": row["hwid"],
         "ts": float(row["created_at"]),
+        "version": ver_entry[0] if ver_entry else "1.21.11",
     }
 
 
-def _ensure_base_pak_file() -> str:
-    local_path = os.environ.get("BASE_PAK_PATH", "").strip()
+def _ensure_base_pak_file(version: str = "1.21.11") -> str:
+    is_264 = str(version or "").strip().startswith("26.4")
+    local_env = "BASE_PAK_PATH_264" if is_264 else "BASE_PAK_PATH"
+    local_path = os.environ.get(local_env, "").strip()
     if local_path and os.path.isfile(local_path):
         return local_path
 
-    pak_url = os.environ.get("PAK_URL", "").strip() or DEFAULT_PAK_URL
-    expected_sha = os.environ.get("PAK_SHA256", "").strip().lower()
+    im = _load_integrity_manifest(version="26.4.1" if is_264 else "1.21.11")
+    mu = im.get("urls") or {}
+    pak_url = os.environ.get("PAK_URL_264" if is_264 else "PAK_URL", "").strip() or mu.get("pak", "")
+    if not pak_url and not is_264:
+        pak_url = DEFAULT_PAK_URL
+    if not pak_url:
+        raise ValueError("PAK URL for 26.4.1 is not configured (set urls.pak in client_integrity_manifest_264.json or PAK_URL_264)")
+
+    expected_sha = os.environ.get("PAK_SHA256_264" if is_264 else "PAK_SHA256", "").strip().lower()
+    cache_id = "264" if is_264 else "12111"
+    cache_file = (_BASE_PAK_FILE + ".264") if is_264 else _BASE_PAK_FILE
     cache_key = expected_sha if expected_sha else hashlib.sha256(pak_url.encode("utf-8")).hexdigest()[:16]
 
     with _BASE_PAK_CACHE_LOCK:
-        if (
-            _BASE_PAK_META["key"] == cache_key
-            and _BASE_PAK_META["path"]
-            and os.path.isfile(_BASE_PAK_META["path"])
-        ):
-            return _BASE_PAK_META["path"]
+        meta = _BASE_PAK_CACHE_MAP.get(cache_id) or {}
+        if meta.get("key") == cache_key and meta.get("path") and os.path.isfile(meta["path"]):
+            return meta["path"]
 
-        logger.info("Downloading base pak to disk: url=%s", pak_url)
+        logger.info("Downloading base pak (%s) to disk: url=%s", cache_id, pak_url)
         headers = {"User-Agent": "Mozilla/5.0 SnowClient-Server/2.0"}
         gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
         if gh_token and "github.com" in pak_url:
             headers["Authorization"] = f"Bearer {gh_token}"
 
         req = urllib.request.Request(pak_url, headers=headers)
-        tmp_path = _BASE_PAK_FILE + ".tmp"
+        tmp_path = cache_file + ".tmp"
         h = hashlib.sha256() if expected_sha else None
         total = 0
         head = b""
@@ -349,7 +387,7 @@ def _ensure_base_pak_file() -> str:
                     f"Base pak SHA256 mismatch: expected {expected_sha}, got {h.hexdigest()}"
                 )
 
-            os.replace(tmp_path, _BASE_PAK_FILE)
+            os.replace(tmp_path, cache_file)
         except Exception:
             if os.path.exists(tmp_path):
                 try:
@@ -358,10 +396,9 @@ def _ensure_base_pak_file() -> str:
                     pass
             raise
 
-        _BASE_PAK_META["key"] = cache_key
-        _BASE_PAK_META["path"] = _BASE_PAK_FILE
-        logger.info("Cached base pak on disk (%d bytes)", total)
-        return _BASE_PAK_FILE
+        _BASE_PAK_CACHE_MAP[cache_id] = {"key": cache_key, "path": cache_file}
+        logger.info("Cached base pak (%s) on disk (%d bytes)", cache_id, total)
+        return cache_file
 
 
 def _consume_nonce(nonce_hex: str) -> bool:
@@ -571,10 +608,18 @@ def now_iso():
     return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + ".000Z"
 
 
+PRIVILEGED_SUB_ROLES = ("admin", "beta_tester", "moderator", "mediabeta")
+PRIVILEGED_264_ROLES = ("admin", "mediabeta")
+
+
+def has_264_role(u):
+    return bool(u and u.get("role") in PRIVILEGED_264_ROLES)
+
+
 def has_active_subscription(u):
     if not u:
         return False
-    if u.get("role") in ("admin", "beta_tester", "moderator"):
+    if u.get("role") in PRIVILEGED_SUB_ROLES:
         return True
     row = _db1(
         "SELECT id FROM purchases WHERE user_id=? AND (expires_at IS NULL OR expires_at='') LIMIT 1",
@@ -591,7 +636,7 @@ def has_active_subscription(u):
 
 def subscription_info(u) -> dict:
     lifetime = {"sub_lifetime": True, "sub_left": 0, "sub_total": 0}
-    if u.get("role") in ("admin", "beta_tester", "moderator"):
+    if u.get("role") in PRIVILEGED_SUB_ROLES:
         return lifetime
     if _db1("SELECT id FROM purchases WHERE user_id=? AND (expires_at IS NULL OR expires_at='') LIMIT 1", (u["id"],)):
         return lifetime
@@ -759,21 +804,32 @@ def iso_at(ts):
 
 # 12 January 2027, 00:00 Moscow (UTC+3).
 PRICE_SWITCH_264 = calendar.timegm((2027, 1, 11, 21, 0, 0))
+LOADER_EXE = os.path.join(ROOT, "private", "SnowClient.exe")
 BUILD_264 = os.path.join(ROOT, "private", "SnowClient-26.4.exe")
 RELEASE_264 = int(os.environ.get("SNOW_264_RELEASE_UNIX") or 0)
 
 
+def _resolve_loader_264():
+    if os.path.isfile(BUILD_264) and os.path.getsize(BUILD_264) > 0:
+        return BUILD_264
+    if os.path.isfile(LOADER_EXE) and os.path.getsize(LOADER_EXE) > 0:
+        return LOADER_EXE
+    return ""
+
+
 def build_ready_264():
-    return os.path.isfile(BUILD_264) and os.path.getsize(BUILD_264) > 0
+    return bool(_resolve_loader_264())
 
 
-def plans_264():
+def plans_264(user=None):
+    allowed = has_264_role(user) if user is not None else False
+    early_ok = build_ready_264() and allowed
     return [
-        {"id": 26401, "slug": "264-month", "title": "SnowClient 26.4 — 30 дней", "price": 199},
+        {"id": 26401, "slug": "264-month", "title": "SnowClient 26.4 — 30 дней", "price": 199, "disabled": not allowed},
         {"id": 26402, "slug": "264-life", "title": "SnowClient 26.4 — Навсегда",
-         "price": 699 if time.time() < PRICE_SWITCH_264 else 799},
+         "price": 699 if time.time() < PRICE_SWITCH_264 else 799, "disabled": not allowed},
         {"id": 26403, "slug": "264-early", "title": "SnowClient 26.4 — Ранний доступ навсегда",
-         "price": 909, "disabled": not build_ready_264()},
+         "price": 909, "disabled": not early_ok},
     ]
 
 
@@ -877,7 +933,7 @@ def grant_product(user_id, product, source, payment_method=None):
         (user_id, int((product or {}).get("id") or 0), title, price, source, now_iso(), expires, payment_method),
     )
     role = (product or {}).get("grant_role")
-    if role in ("beta_tester", "moderator"):
+    if role in ("beta_tester", "moderator", "mediabeta"):
         _db("UPDATE users SET role=? WHERE id=?", (role, user_id))
 
 
@@ -927,17 +983,21 @@ def _resolve_base_url(h=None) -> str:
     return f"http://127.0.0.1:{PORT}"
 
 
-def _client_manifest(use_session_pak: bool = True, base_url: str = "") -> dict:
+def _client_manifest(use_session_pak: bool = True, base_url: str = "", version: str = "1.21.11") -> dict:
+    is_264 = str(version or "").strip().startswith("26.4")
     resolved_base = (base_url or SITE_URL or f"http://127.0.0.1:{PORT}").rstrip("/")
     pak_url = (
         f"{resolved_base}/api/launcher/pak"
         if use_session_pak
-        else (os.environ.get("PAK_URL", "").strip() or DEFAULT_PAK_URL)
+        else (os.environ.get("PAK_URL_264" if is_264 else "PAK_URL", "").strip() or DEFAULT_PAK_URL)
     )
-    im = _load_integrity_manifest()
+    im = _load_integrity_manifest(version="26.4.1" if is_264 else "1.21.11")
+    mu = im.get("urls") or {}
+    pak_sha_env = "PAK_SHA256_264" if is_264 else "PAK_SHA256"
     return {
+        "version": "26.4.1" if is_264 else "1.21.11",
         "stub_sha256": im["stub_sha256"],
-        "pak_sha256": "" if use_session_pak else os.environ.get("PAK_SHA256", "").strip().lower(),
+        "pak_sha256": "" if use_session_pak else os.environ.get(pak_sha_env, "").strip().lower(),
         "dll_sha256": im["dll_sha256"],
         "javaw_sha256": im["javaw_sha256"],
         "jvm_sha256": im["jvm_sha256"],
@@ -946,12 +1006,12 @@ def _client_manifest(use_session_pak: bool = True, base_url: str = "") -> dict:
         "libraries_sha256": im["libraries"],
         "allowed_mods_sha256": im["allowed_mods"],
         "urls": {
-            "archive": os.environ.get("ARCHIVE_URL", "").strip(),
-            "stub": os.environ.get("STUB_URL", "").strip(),
+            "archive": os.environ.get("ARCHIVE_URL_264" if is_264 else "ARCHIVE_URL", "").strip() or mu.get("archive", ""),
+            "stub": os.environ.get("STUB_URL_264" if is_264 else "STUB_URL", "").strip() or mu.get("stub", ""),
             "pak": pak_url,
-            "guard": os.environ.get("GUARD_URL", "").strip(),
-            "java": os.environ.get("JAVA_URL", "").strip(),
-            "java_fallback": os.environ.get("JAVA_FALLBACK_URL", "").strip(),
+            "guard": (os.environ.get("GUARD_URL_264", "").strip() or mu.get("guard", "") or os.environ.get("GUARD_URL", "").strip()) if is_264 else (os.environ.get("GUARD_URL", "").strip() or mu.get("guard", "")),
+            "java": os.environ.get("JAVA_URL_264" if is_264 else "JAVA_URL", "").strip() or mu.get("java", ""),
+            "java_fallback": os.environ.get("JAVA_FALLBACK_URL_264" if is_264 else "JAVA_FALLBACK_URL", "").strip() or mu.get("java_fallback", ""),
             "update": os.environ.get("UPDATE_URL", "").strip(),
             "discord": os.environ.get("DISCORD_URL", "").strip(),
             "telegram": os.environ.get("TELEGRAM_URL", "").strip(),
@@ -1316,13 +1376,6 @@ def launcher_session_pak(h, body, user):
         note_fail(k_ip, 300)
         return h.json_out({"status": "error", "message": "Некорректный запрос пакета"}, 400)
 
-    try:
-        storage_key = _get_env_hex32("MOD_MASTER_KEY")
-        pak_path = _ensure_base_pak_file()
-    except Exception as e:
-        logger.exception("Failed to prepare base pak: %s", e)
-        return h.json_out({"status": "error", "message": "Ошибка подготовки пакета"}, 500)
-
     sess = _pop_session_pak(pak_token)
     if not sess:
         note_fail(k_ip, 300)
@@ -1331,6 +1384,13 @@ def launcher_session_pak(h, body, user):
     if not secrets.compare_digest(str(sess.get("hwid") or ""), req_hwid):
         note_fail(k_ip, 300)
         return h.json_out({"status": "error", "message": "Несовпадение устройства сессии"}, 403)
+
+    try:
+        storage_key = _get_env_hex32("MOD_MASTER_KEY")
+        pak_path = _ensure_base_pak_file(str(sess.get("version") or "1.21.11"))
+    except Exception as e:
+        logger.exception("Failed to prepare base pak: %s", e)
+        return h.json_out({"status": "error", "message": "Ошибка подготовки пакета"}, 500)
 
     try:
         file_size = os.path.getsize(pak_path)
@@ -1470,15 +1530,21 @@ def launcher_auth(h, body, user):
 
     note_fail("launch_cd:%s" % u["id"], 30)
 
-    _store_session_pak(pak_token, session_vault_key, hwid)
+    req_ver_early = "26.4.1" if str(body.get("version") or "1.21.11").strip().startswith("26.4") else "1.21.11"
+    _store_session_pak(pak_token, session_vault_key, hwid, version=req_ver_early)
 
     remember_token = ""
     if body.get("remember"):
         revoke_remember(u["id"])
         remember_token = issue_remember(u, hwid)
 
+    req_version = str(body.get("version") or "1.21.11").strip()
+    is_264_req = req_version.startswith("26.4")
+    if is_264_req and not has_264_role(u):
+        return h.json_out({"status": "error", "message": "Версия 26.4.1 доступна только администраторам и медиабете"}, 403)
+
     note_launch(u["id"])
-    manifest = _client_manifest(True, _resolve_base_url(h))
+    manifest = _client_manifest(True, _resolve_base_url(h), version="26.4.1" if is_264_req else "1.21.11")
     return h.json_out({
         "status": "ok",
         "username": u["username"],
@@ -1560,7 +1626,8 @@ def launcher_web_session(h, body, user):
 
     note_fail("launch_cd:%s" % u["id"], 30)
 
-    _store_session_pak(pak_token, session_vault_key, hwid)
+    req_ver_early = "26.4.1" if str(body.get("version") or "1.21.11").strip().startswith("26.4") else "1.21.11"
+    _store_session_pak(pak_token, session_vault_key, hwid, version=req_ver_early)
 
     remember_token = ""
     if u["_scope"] == "remember":
@@ -1569,8 +1636,13 @@ def launcher_web_session(h, body, user):
             return h.json_out({"status": "error", "message": "Войдите заново"}, 401)
         remember_token = issue_remember(u, hwid, u["_expires"])
 
+    req_version = str(body.get("version") or "1.21.11").strip()
+    is_264_req = req_version.startswith("26.4")
+    if is_264_req and not has_264_role(u):
+        return h.json_out({"status": "error", "message": "Версия 26.4.1 доступна только администраторам и медиабете"}, 403)
+
     note_launch(u["id"])
-    manifest = _client_manifest(True, _resolve_base_url(h))
+    manifest = _client_manifest(True, _resolve_base_url(h), version="26.4.1" if is_264_req else "1.21.11")
     return h.json_out({
         "status": "ok",
         "username": u["username"],
@@ -2077,7 +2149,7 @@ def _grant_product_cur(cur, user_id, product, source, payment_method=None):
         (user_id, int((product or {}).get("id") or 0), title, price, source, now_s, expires, payment_method),
     )
     role = (product or {}).get("grant_role")
-    if role in ("beta_tester", "moderator"):
+    if role in ("beta_tester", "moderator", "mediabeta"):
         cur.execute("UPDATE users SET role=%s WHERE id=%s", (role, user_id))
 
 
@@ -2652,6 +2724,10 @@ def reconcile_orders():
 
 def purchase_block(cur, uid, pid):
     if pid in (26401, 26402, 26403):
+        cur.execute("SELECT role FROM users WHERE id=%s", (uid,))
+        u_row = cur.fetchone()
+        if not u_row or u_row.get("role") not in PRIVILEGED_264_ROLES:
+            return "Версия 26.4 сейчас доступна только администраторам и медиабете."
         cur.execute("SELECT 1 FROM orders_264 WHERE user_id=%s", (uid,))
         if cur.fetchone():
             return "Версия 26.4 уже куплена. Проверьте личный кабинет."
@@ -2835,7 +2911,9 @@ def check_promo(h, body, user):
 @route("GET", "/api/preorders/26.4")
 def preorder_status(h, body, user):
     row = _db1("SELECT * FROM orders_264 WHERE user_id=?", (user["id"],)) if user else None
-    return h.json_out({"success": True, "plans": plans_264(), "owned": row["product_id"] if row else None,
+    allowed = has_264_role(user)
+    return h.json_out({"success": True, "plans": plans_264(user), "owned": row["product_id"] if row else None,
+                       "allowed": allowed,
                        "sale": time.time() < PRICE_SWITCH_264, "switchAt": PRICE_SWITCH_264})
 
 
@@ -2843,16 +2921,16 @@ def preorder_status(h, body, user):
 def download_264(h, body, user):
     if not user:
         return h.json_out({"message": "Войдите в аккаунт"}, 401)
-    row = _db1("SELECT * FROM orders_264 WHERE user_id=?", (user["id"],))
-    if not row or not access_264(row)["active"]:
-        return h.json_out({"message": "Нет доступа к версии 26.4"}, 403)
-    if not build_ready_264():
+    if not has_264_role(user):
+        return h.json_out({"message": "Версия 26.4 доступна только администраторам и медиабете"}, 403)
+    exe_path = _resolve_loader_264()
+    if not exe_path:
         return h.json_out({"message": "Сборка пока недоступна"}, 503)
-    with open(BUILD_264, "rb") as f:
+    with open(exe_path, "rb") as f:
         h.send_response(200)
         h.send_header("Content-Type", "application/octet-stream")
         h.send_header("Cache-Control", "private, no-store")
-        h.send_header("Content-Disposition", 'attachment; filename="SnowClient-26.4.exe"')
+        h.send_header("Content-Disposition", 'attachment; filename="SnowClient.exe"')
         h.send_header("Content-Length", str(os.fstat(f.fileno()).st_size))
         h.end_headers()
         while chunk := f.read(65536):
@@ -2879,7 +2957,19 @@ def users_products(h, body, user):
     ]
     order = _db1("SELECT * FROM orders_264 WHERE user_id=?", (user["id"],))
     if order:
-        out.insert(0, {**order, **access_264(order), "price": order["amount"], "source": "preorder"})
+        out.insert(0, {**order, **access_264(order), "active": has_264_role(user), "price": order["amount"], "source": "preorder"})
+    elif has_264_role(user) and build_ready_264():
+        out.insert(0, {
+            "id": 0,
+            "product_id": 26403,
+            "title": "SnowClient 26.4 — Доступ по роли",
+            "price": 0,
+            "source": "preorder",
+            "active": True,
+            "waiting": False,
+            "purchased_at": user.get("created_at") or now_iso(),
+            "expires_at": None,
+        })
     return h.json_out({"success": True, "data": out, "count": len(out)})
 
 
@@ -2982,7 +3072,7 @@ def admin_users(h, body, user):
             "created_at": r["created_at"],
             "banned": bool(r["banned"]),
             "purchases": r["purchases_cnt"],
-            "has_sub": r["id"] in subscribed or r["role"] in ("admin", "beta_tester", "moderator"),
+            "has_sub": r["id"] in subscribed or r["role"] in PRIVILEGED_SUB_ROLES,
             "cosmetics": r["cosmetics_cnt"],
         })
     return h.json_out({"success": True, "data": out, "count": len(out)})
@@ -3004,7 +3094,7 @@ def admin_update(h, body, user):
     changes = {}
     if "role" in body:
         role = str(body["role"])
-        if role not in ("user", "beta_tester", "moderator", "admin"):
+        if role not in ("user", "beta_tester", "moderator", "mediabeta", "admin"):
             return h.json_out({"message": "Неизвестная роль"}, 400)
         if target["id"] == user["id"] and role != "admin":
             return h.json_out({"message": "Нельзя снять админку с самого себя"}, 400)

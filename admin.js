@@ -3,7 +3,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const TK = 'vortex_token', T0 = 'vortex_t0';
 const IDLE_MS = 15 * 60e3, SESSION_MS = 8 * 3600e3;
-const ROLES = ['user', 'beta_tester', 'moderator', 'admin'];
+const ROLES = ['user', 'beta_tester', 'moderator', 'mediabeta', 'admin'];
 const TABS = {
   stats: 'Обзор',
   users: 'Пользователи',

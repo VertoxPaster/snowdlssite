@@ -403,7 +403,7 @@ function renderHistory() {
         if (!response.ok) throw new Error((await response.json()).message);
         const link = document.createElement('a');
         link.href = URL.createObjectURL(await response.blob());
-        link.download = 'SnowClient-26.4.exe';
+        link.download = 'SnowClient.exe';
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
       } catch (e) { showToast(e.message, 'error'); }
