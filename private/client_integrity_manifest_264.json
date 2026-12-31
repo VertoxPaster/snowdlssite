@@ -93,7 +93,8 @@
     "ru/tln4/empty/0.1/empty-0.1.jar": "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85"
   },
   "allowed_mods": {
-    "fabric-api-0.170.1+26.4.1.jar": "f12968c58ba86ada3840f3cab59db7e695974498b7aa85f7b8c759201a1f977b"
+    "fabric-api-0.170.1+26.4.1.jar": "f12968c58ba86ada3840f3cab59db7e695974498b7aa85f7b8c759201a1f977b",
+    "viafabricplus-5.2.2.jar": "2b31db83c5768d4ece66dd920d00e7c127ca1d1bb3a7d3ffe729def3b7647d7b"
   },
   "urls": {
     "archive": "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/snowclient-26.4.1.zip",
@@ -103,5 +104,8 @@
     "java": "https://api.adoptium.net/v3/binary/latest/25/ga/windows/x64/jdk/hotspot/normal/eclipse",
     "java_fallback": ""
   },
-  "pak_sha256": "a526f97513ec890189f4f949c1a2a803b2e8d3404856c2092fa53f815764c6b5"
+  "pak_sha256": "a526f97513ec890189f4f949c1a2a803b2e8d3404856c2092fa53f815764c6b5",
+  "mod_downloads": {
+    "viafabricplus-5.2.2.jar": "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/ViaFabricPlus-5.2.2.jar"
+  }
 }
