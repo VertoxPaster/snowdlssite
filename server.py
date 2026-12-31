@@ -271,7 +271,7 @@ def _validate_crypto_env():
     if not allowed_loaders and not dev_mode:
         raise RuntimeError("LOADER_SHA256 must contain at least one valid 64-hex SHA-256 in production")
 
-    im = _load_integrity_manifest()
+    im = _load_integrity_manifest(version=version)
     required_hashes = (
         ("STUB_SHA256", im["stub_sha256"]),
         ("DLL_SHA256", im["dll_sha256"]),
@@ -1233,7 +1233,7 @@ def _hex64_to_bytes32(hex_str: str) -> bytes:
     return b"\x00" * 32
 
 
-def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str, pak_token_raw: bytes) -> tuple[str, str, bytes, str]:
+def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str, pak_token_raw: bytes, version: str = "1.21.11") -> tuple[str, str, bytes, str]:
     """
     Формирует асимметрично подписанный ECDSA P-256 крипто-конверт для jvm_ext.dll
     и зашифрованный блок динамической ВМ для лаунчера (без открытого expected_magic).
@@ -1246,7 +1246,7 @@ def make_key_envelope(hwid: str, nonce_hex: str, client_pub_b64: str, pak_token_
     hb_pepper = _get_env_hex32("SERVER_HB_PEPPER")
     mod_master_key = _get_env_hex32("MOD_MASTER_KEY")
     obf_seed_32 = hmac.new(mod_master_key, b"snow-obf-key-v1", hashlib.sha256).digest()
-    im = _load_integrity_manifest()
+    im = _load_integrity_manifest(version=version)
 
     server_hb_secret = hmac.new(
         hb_pepper,
@@ -1523,8 +1523,9 @@ def launcher_auth(h, body, user):
 
     pak_token_raw = os.urandom(32)
     pak_token = pak_token_raw.hex()
+    req_ver_env = "26.4.1" if str(body.get("version") or "1.21.11").strip().startswith("26.4") else "1.21.11"
     try:
-        envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub, pak_token_raw)
+        envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub, pak_token_raw, version=req_ver_env)
     except ValueError:
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
@@ -1619,8 +1620,9 @@ def launcher_web_session(h, body, user):
 
     pak_token_raw = os.urandom(32)
     pak_token = pak_token_raw.hex()
+    req_ver_env = "26.4.1" if str(body.get("version") or "1.21.11").strip().startswith("26.4") else "1.21.11"
     try:
-        envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub, pak_token_raw)
+        envelope_b64, session_verifier, session_vault_key, vm_payload_b64 = make_key_envelope(hwid, nonce, client_pub, pak_token_raw, version=req_ver_env)
     except ValueError:
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
