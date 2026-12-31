@@ -92,7 +92,9 @@
     "org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar": "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439",
     "ru/tln4/empty/0.1/empty-0.1.jar": "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85"
   },
-  "allowed_mods": {},
+  "allowed_mods": {
+    "fabric-api-0.170.1+26.4.1.jar": "f12968c58ba86ada3840f3cab59db7e695974498b7aa85f7b8c759201a1f977b"
+  },
   "urls": {
     "archive": "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/snowclient-26.4.1.zip",
     "stub": "https://github.com/VertoxPaster/gfdsgfdgfdgffdg/releases/download/snowclient/SnowBeta_26.4.1.jar",
