@@ -1,0 +1,8 @@
+﻿.snow-locale{position:relative;display:inline-flex;align-items:center;z-index:110;flex:0 0 auto;}
+.snow-locale-fixed{position:fixed!important;top:15px;right:18px;}
+.legal-card>.snow-locale{float:right;margin-left:12px;}
+#snowLocaleButton{display:flex;align-items:center;justify-content:center;gap:7px;min-height:33px;padding:6px 12px;border:1px solid #ffffff26;border-radius:22px;background:linear-gradient(145deg,#2c2c2c,#151515);color:#e2e2e2;font:600 12px Inter,sans-serif;cursor:pointer;}
+#snowLocaleMenu{position:absolute;top:calc(100% + 7px);right:0;width:150px;padding:5px;border:1px solid #ffffff2a;border-radius:13px;background:#161616f5;box-shadow:0 12px 30px #0009;backdrop-filter:blur(16px);}
+#snowLocaleMenu[hidden]{display:none!important;}
+#snowLocaleMenu button{display:block;width:100%;text-align:left;min-height:30px;padding:7px 10px;border:0;border-radius:7px;background:none;color:#ccc;font:500 13px Inter,sans-serif;cursor:pointer;}
+#snowLocaleMenu button[aria-current=true],#snowLocaleMenu button:hover{background:#ffffff16;color:white;}
