@@ -3,7 +3,7 @@
   "jvm_sha256": "426be937dcb20ae9f6d4803a20a2579a87a17d4efb4f6599fe27fc982011b0dd",
   "dll_sha256": "3b67f21c7f17656efeaa634113d2c3ca0628497f0a763aab4de2be9fae0e4568",
   "stub_sha256": "701df0b04b1b198c632527e39f7acb34a2ee1862009a8a20982ce1d9ab49fa99",
-  "fabric_jar_sha256": "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad",
+  "fabric_jar_sha256": "32a48281531d930e37901a7dda4bfa945f4ad92cbd3bd00308bfcc63a52809a1",
   "stub_init_class_sha256": "f2fd276cb3e9786e913943d2192e132876b267cebbcc08c68bb9ec05a3ce5844",
   "native_bridge_class_sha256": "2f2bb67c30ed09e3fe1e035ba2926be9382630caf42c06bc474c29b9eb7c9d85",
   "libraries": {
