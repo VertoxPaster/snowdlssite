@@ -741,6 +741,20 @@ def public_user_json(u):
     return d
 
 
+def _active_admin_account(user):
+    return bool(user and user.get("role") == "admin" and not user.get("banned"))
+
+
+def _login_attempt_key(namespace, ident, ip, account):
+    # Do not let an unauthenticated party lock an administrator account globally.
+    # Source-IP limits and a per-source identifier limit still protect password checks.
+    identity = ident.lower()
+    if _active_admin_account(account):
+        namespace = "admin_" + namespace
+        identity = _th(ip + "\0" + identity)
+    return namespace + ":" + identity
+
+
 def get_user_by_id(uid):
     return _db1("SELECT * FROM users WHERE id=?", (uid,))
 
@@ -1522,8 +1536,9 @@ def launcher_auth(h, body, user):
     if len(password) > MAX_PW or len(ident) > 254:
         return h.json_out({"status": "error", "message": "Неверный логин или пароль"}, 401)
 
-    k_ip = "lnc_ip:" + h.client_ip()
-    k_id = "lnc_id:" + ident.lower()
+    u = _db1("SELECT * FROM users WHERE lower(username)=lower(?) OR lower(email)=lower(?)", (ident, ident))
+    k_ip = ("admin_lnc_ip:" if _active_admin_account(u) else "lnc_ip:") + h.client_ip()
+    k_id = _login_attempt_key("lnc_id", ident, h.client_ip(), u)
     if throttled(k_ip, 20, 900) or throttled(k_id, 8, 900):
         return h.json_out({"status": "error", "message": "Слишком много попыток. Подождите 15 минут"}, 429)
 
@@ -1540,10 +1555,6 @@ def launcher_auth(h, body, user):
         note_fail(k_ip)
         return h.json_out({"status": "error", "message": "Сессия устарела, повторите вход"}, 401)
 
-    u = _db1(
-        "SELECT * FROM users WHERE lower(username)=lower(?) OR lower(email)=lower(?)",
-        (ident, ident),
-    )
     pw_ok = check_password(password, u["pass_hash"] if u else _dummy_hash())
     if not u or not pw_ok:
         note_fail(k_ip)
@@ -1556,7 +1567,7 @@ def launcher_auth(h, body, user):
     if not has_active_subscription(u):
         return h.json_out({"status": "error", "message": "Нет активной подписки. Оформите на сайте"}, 403)
 
-    if throttled("launch_cd:%s" % u["id"], 3, 30):
+    if not _active_admin_account(u) and throttled("launch_cd:%s" % u["id"], 3, 30):
         return h.json_out({"status": "error", "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
 
     if not _bind_or_verify_hwid(u["id"], hwid):
@@ -1581,7 +1592,8 @@ def launcher_auth(h, body, user):
     except ValueError:
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
-    note_fail("launch_cd:%s" % u["id"], 30)
+    if not _active_admin_account(u):
+        note_fail("launch_cd:%s" % u["id"], 30)
 
     _store_session_pak(pak_token, session_vault_key, hwid, version=target_ver, user_id=u["id"])
 
@@ -1617,9 +1629,6 @@ def launcher_web_session(h, body, user):
         return
 
     k_ip = "lnc_ws:" + h.client_ip()
-    if throttled(k_ip, 20, 900):
-        return h.json_out({"status": "error", "message": "Слишком много попыток. Подождите 15 минут"}, 429)
-
     token = str(body.get("token") or "").strip()
     hwid = str(body.get("hwid") or "").strip()
     nonce = str(body.get("nonce") or "").strip().lower()
@@ -1628,6 +1637,9 @@ def launcher_web_session(h, body, user):
     u = get_user_by_token(token)
     if u and u.get("_scope") != "loader":
         u = None
+    # Do not consume a one-time remember token if its request would be throttled.
+    if not _active_admin_account(u) and throttled(k_ip, 20, 900):
+        return h.json_out({"status": "error", "message": "Слишком много попыток. Подождите 15 минут"}, 429)
     if not u:
         u = get_user_by_remember(token, hwid)
     if not u:
@@ -1655,7 +1667,7 @@ def launcher_web_session(h, body, user):
         if not burned:
             return h.json_out({"status": "error", "message": "Токен уже использован"}, 401)
 
-    if throttled("launch_cd:%s" % u["id"], 3, 30):
+    if not _active_admin_account(u) and throttled("launch_cd:%s" % u["id"], 3, 30):
         return h.json_out({"status": "error", "message": "Слишком частые запуски. Подождите 30 секунд"}, 429)
 
     if not _bind_or_verify_hwid(u["id"], hwid):
@@ -1677,7 +1689,8 @@ def launcher_web_session(h, body, user):
     except ValueError:
         return h.json_out({"status": "error", "message": "Некорректный крипто-ключ клиента"}, 400)
 
-    note_fail("launch_cd:%s" % u["id"], 30)
+    if not _active_admin_account(u):
+        note_fail("launch_cd:%s" % u["id"], 30)
 
     _store_session_pak(pak_token, session_vault_key, hwid, version=target_ver, user_id=u["id"])
 
@@ -1866,15 +1879,42 @@ def _mail_digest(challenge, code):
     return hmac.new(challenge.encode(), code.encode(), hashlib.sha256).hexdigest()
 
 
-def _issue_mail(h, purpose, email, username="", password_hash="", previous=None, user_id=None, extra=None):
+def _admin_mail_challenge(email, uid, issued):
+    context = json.dumps(["admin-email-login-v1", email, int(uid), float(issued).hex()], separators=(",", ":")).encode()
+    raw = hmac.new(_get_env_hex32("SERVER_HB_PEPPER"), context, hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def _resume_admin_mail(h, email, uid, extra, previous, now):
+    row = _db1("SELECT challenge,issued,attempts FROM email_codes WHERE email=? AND purpose='login' AND user_id=? AND issued>?", (email, uid, now-60))
+    if not row:
+        return None
+    if previous is not None and not hmac.compare_digest(previous, row["challenge"]):
+        return None
+    challenge = _admin_mail_challenge(email, uid, row["issued"])
+    if int(row["attempts"]) >= 5 or not hmac.compare_digest(_th(challenge), row["challenge"]):
+        return None
+    age = max(0, now - float(row["issued"]))
+    result = {"success": True, "challenge": challenge, "resendAfter": max(1, math.ceil(60-age)),
+              "expiresIn": max(1, math.ceil(MAIL_TTL-age))}
+    result.update(extra or {})
+    return result
+
+
+def _issue_mail(h, purpose, email, username="", password_hash="", previous=None, user_id=None, extra=None, verified_admin_login=False):
     if not RESEND_API_KEY:
         return h.json_out({"message":"Отправка писем временно недоступна. Попробуйте позже."}, 503)
-    if (limited("mail-ip:"+h.client_ip(), 15, 3600) or
+    admin_login = bool(verified_admin_login and purpose == "login" and user_id is not None)
+    now = time.time()
+    if admin_login:
+        resumed = _resume_admin_mail(h, email, user_id, extra, previous, now)
+        if resumed is not None:
+            return h.json_out(resumed)
+    elif (limited("mail-ip:"+h.client_ip(), 15, 3600) or
             limited("mail-hour:"+_th(email), 6, 3600)):
         return h.json_out({"message":"Слишком много запросов. Попробуйте позже."}, 429)
-    challenge = secrets.token_urlsafe(32)
+    challenge = _admin_mail_challenge(email, user_id, now) if admin_login else secrets.token_urlsafe(32)
     code = f"{secrets.randbelow(1000000):06d}"
-    now = time.time()
     target = None
     if purpose == "reset":
         target = _db1("SELECT id,pass_hash FROM users WHERE lower(email)=? AND banned=0", (email,))
@@ -1890,6 +1930,10 @@ def _issue_mail(h, purpose, email, username="", password_hash="", previous=None,
         RETURNING issued""", (email,purpose,_th(challenge),_mail_digest(challenge,code),username,
                               password_hash,uid_val,now,now-60,previous,previous))
     if not row:
+        if admin_login:
+            resumed = _resume_admin_mail(h, email, user_id, extra, previous, time.time())
+            if resumed is not None:
+                return h.json_out(resumed)
         return h.json_out({"message":"Новый код можно запросить через минуту после предыдущего."}, 429)
     if purpose == "reset":
         # Identical HTTP responses and no provider latency for unknown and existing addresses.
@@ -1911,7 +1955,8 @@ def resend_code(h, body, user):
     if not row:
         return h.json_out({"message":"Срок запроса истёк. Начните заново."}, 400)
     extra = {"email": _mask_email(row["email"])} if row["purpose"] == "login" else None
-    return _issue_mail(h,row["purpose"],row["email"],row["username"],row["credential"],previous,user_id=row["user_id"],extra=extra)
+    admin_login = row["purpose"] == "login" and row.get("user_id") is not None and _active_admin_account(get_user_by_id(row["user_id"]))
+    return _issue_mail(h,row["purpose"],row["email"],row["username"],row["credential"],previous,user_id=row["user_id"],extra=extra,verified_admin_login=admin_login)
 
 
 @route("POST", "/api/auth/verify-code")
@@ -1920,7 +1965,12 @@ def verify_code(h, body, user):
     code = str(body.get("code") or "").strip()
     purpose = body.get("purpose")
     password = str(body.get("password") or "")
-    if limited("mail-check:"+h.client_ip(), 40, 900):
+    # Possession of an unguessable, unexpired admin login challenge isolates
+    # verification from unrelated IP traffic; the atomic 5-attempt cap below stays mandatory.
+    admin_challenge = False
+    if purpose == "login" and re.fullmatch(r"[A-Za-z0-9_-]{43}", challenge):
+        admin_challenge = bool(_db1("SELECT 1 FROM email_codes e JOIN users u ON u.id=e.user_id WHERE e.challenge=? AND e.purpose='login' AND e.issued>? AND u.role='admin' AND u.banned=0", (_th(challenge), time.time()-MAIL_TTL)))
+    if not admin_challenge and limited("mail-check:"+h.client_ip(), 40, 900):
         return h.json_out({"message":"Слишком много попыток. Попробуйте позже."}, 429)
     if purpose not in ("register","login","reset") or not re.fullmatch(r"[0-9]{6}",code):
         return h.json_out({"message":"Введите 6 цифр из письма."}, 400)
@@ -2018,7 +2068,8 @@ def auth_login(h, body, user):
     if len(password) > MAX_PW or len(ident) > 254:
         return h.json_out({"message": "Неверный email или пароль"}, 401)
     u = _db1("SELECT * FROM users WHERE lower(email)=lower(?) OR lower(username)=lower(?)", (ident, ident))
-    k1, k2 = "ip:" + h.client_ip(), "id:" + ident.lower()
+    k1 = ("admin_login_ip:" if _active_admin_account(u) else "ip:") + h.client_ip()
+    k2 = _login_attempt_key("id", ident, h.client_ip(), u)
     if throttled(k1, 20) or throttled(k2, 5):
         return h.json_out({"message": "Слишком много попыток. Подождите 15 минут"}, 429)
     pw_ok = check_password(password, u["pass_hash"] if u else _dummy_hash())
@@ -2033,7 +2084,7 @@ def auth_login(h, body, user):
     email = str(u["email"] or "").strip().lower()
     if not _valid_mail(email):
         return h.json_out({"message": "К аккаунту не привязана корректная почта"}, 400)
-    return _issue_mail(h, "login", email, u["username"], "", user_id=u["id"], extra={"email": _mask_email(email)})
+    return _issue_mail(h, "login", email, u["username"], "", user_id=u["id"], extra={"email": _mask_email(email)}, verified_admin_login=_active_admin_account(u))
 
 
 @route("GET", "/api/auth/me")
@@ -2055,9 +2106,10 @@ def auth_logout(h, body, user):
 def loader_token(h, body, user):
     if not require(user) or user.get("_scope") != "web":
         return h.json_out({"message": "Не авторизован"}, 401)
-    if throttled("ltok:%s" % user["id"], 20, 3600):
-        return h.json_out({"message": "Слишком много запросов"}, 429)
-    note_fail("ltok:%s" % user["id"])
+    if not is_admin_role(user):
+        if throttled("ltok:%s" % user["id"], 20, 3600):
+            return h.json_out({"message": "Слишком много запросов"}, 429)
+        note_fail("ltok:%s" % user["id"])
     token = secrets.token_hex(32)
     _db("DELETE FROM tokens WHERE user_id=? AND scope='loader'", (user["id"],))
     _db("INSERT INTO tokens(token,user_id,created_at,scope) VALUES(?,?,?,'loader')", (_th(token), user["id"], now_iso()))
@@ -3629,7 +3681,7 @@ def admin_audit(h, body, user):
 _ATTEMPTS_BY_NS = {}
 _ATTEMPTS_LOCK = threading.Lock()
 _ATTEMPTS_PER_NS_MAX = 4096
-_DB_PERSISTED_RL_NS = frozenset({"mfa", "id", "lnc_id", "pw", "key_u", "launch_cd"})
+_DB_PERSISTED_RL_NS = frozenset({"mfa", "id", "lnc_id", "admin_id", "admin_lnc_id", "pw", "key_u", "launch_cd"})
 _RL_LAST_DB_SWEEP = 0.0
 
 
