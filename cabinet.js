@@ -338,8 +338,8 @@ async function loadPurchases() {
     const r = await api('/api/users/products');
     const list = r.data || [];
     if (currentUser?.has_subscription) {
-      const subs = list.filter(p => p.source !== 'preorder' && p.product_id !== 5);
-      const lifetime = ['admin','beta_tester','moderator'].includes(currentUser.role) || subs.some(p => !p.expires_at);
+      const subs = list.filter(p => p.product_id !== 5 && !p.waiting && (!p.expires_at || Date.parse(p.expires_at) > Date.now()));
+      const lifetime = subs.some(p => !p.expires_at);
       const end = subs.map(p => p.expires_at).filter(Boolean).sort().pop();
       document.getElementById('dashSub').textContent = lifetime ? 'Навсегда' : 'Активна';
       document.getElementById('dashExpiry').textContent = lifetime ? tt('cabForever') : end ? 'До ' + fmtDate(end) : '';
@@ -392,11 +392,10 @@ function renderHistory() {
             <div class="cab-purchase-meta">${PaymentBrands.history(p)}<span>${esc(fmtDate(p.purchased_at))}</span></div>
           </div>
           <span class="cab-purchase-badge ${isExpired ? 'expired' : ''}">${esc(badgeText)}</span>
-          ${p.source === 'preorder' && p.active ? '<button class="btn btn-primary" type="button" id="download264">Скачать 26.4</button>' : ''}
+          ${[26401,26402,26403].includes(p.product_id) && p.active ? '<button class="btn btn-primary download264" type="button">Скачать 26.4</button>' : ''}
         </li>`;
     }).join('');
-    const download = ul.querySelector('#download264');
-    if (download) download.onclick = async () => {
+    for (const download of ul.querySelectorAll('.download264')) download.onclick = async () => {
       download.disabled = true;
       try {
         const response = await fetch('/api/loader/download-264', {headers:{Authorization:'Bearer '+getToken()}});

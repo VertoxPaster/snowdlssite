@@ -230,6 +230,16 @@ def _load_integrity_manifest(version: str = "1.21.11") -> dict:
         if nk and nk != stub_ignore and re.fullmatch(r"[0-9a-f]{64}", nv):
             allowed_mods[nk] = nv
 
+    # Downloadable add-ons must also be present in the version's integrity allowlist.
+    raw_downloads = raw_data.get("mod_downloads") if is_264 and isinstance(raw_data.get("mod_downloads"), dict) else {}
+    mod_downloads = {}
+    for k, v in raw_downloads.items():
+        name = str(k).strip().lower()
+        url = str(v).strip()
+        if (name in allowed_mods and re.fullmatch(r"[a-z0-9][a-z0-9._+-]*\.jar", name)
+                and url.startswith("https://")):
+            mod_downloads[name] = url
+
     libs_env_key = "LIBS_MANIFEST_SHA256_264" if is_264 else "LIBS_MANIFEST_SHA256"
     libs_manifest_sha = os.environ.get(libs_env_key, "").strip().lower()
     if not libs_manifest_sha and (libraries or allowed_mods):
@@ -250,6 +260,7 @@ def _load_integrity_manifest(version: str = "1.21.11") -> dict:
         "libs_manifest_sha256": libs_manifest_sha,
         "libraries": libraries,
         "allowed_mods": allowed_mods,
+        "mod_downloads": mod_downloads,
         "urls": urls,
     }
 
@@ -295,7 +306,7 @@ _BASE_PAK_CACHE_MAP: dict[str, dict[str, str]] = {}
 _LOCAL_PAK_KEYS = {}
 
 
-def _store_session_pak(pak_token: str, session_key: bytes, hwid: str, version: str = "1.21.11") -> None:
+def _store_session_pak(pak_token: str, session_key: bytes, hwid: str, version: str, user_id: int) -> None:
     now = time.time()
     ver = "26.4.1" if str(version or "").strip().startswith("26.4") else "1.21.11"
     with _BASE_PAK_CACHE_LOCK:
@@ -305,9 +316,9 @@ def _store_session_pak(pak_token: str, session_key: bytes, hwid: str, version: s
         _SESSION_PAK_VERSIONS[pak_token] = (ver, now)
     _db("DELETE FROM session_paks WHERE created_at < ?", (now - _SESSION_PAK_TTL,))
     _db(
-        "INSERT INTO session_paks(token, session_key, hwid, created_at, version) VALUES(?, ?, ?, ?, ?)"
-        " ON CONFLICT (token) DO UPDATE SET session_key=EXCLUDED.session_key, hwid=EXCLUDED.hwid, created_at=EXCLUDED.created_at, version=EXCLUDED.version",
-        (pak_token, session_key.hex(), hwid, now, ver),
+        "INSERT INTO session_paks(token, session_key, hwid, created_at, version, user_id) VALUES(?, ?, ?, ?, ?, ?)"
+        " ON CONFLICT (token) DO UPDATE SET session_key=EXCLUDED.session_key, hwid=EXCLUDED.hwid, created_at=EXCLUDED.created_at, version=EXCLUDED.version, user_id=EXCLUDED.user_id",
+        (pak_token, session_key.hex(), hwid, now, ver, user_id),
     )
 
 
@@ -316,7 +327,7 @@ def _pop_session_pak(pak_token: str) -> dict | None:
     with _BASE_PAK_CACHE_LOCK:
         ver_entry = _SESSION_PAK_VERSIONS.pop(pak_token, None)
     row = _db1(
-        "DELETE FROM session_paks WHERE token=? RETURNING session_key, hwid, created_at, version",
+        "DELETE FROM session_paks WHERE token=? RETURNING session_key, hwid, created_at, version, user_id",
         (pak_token,),
     )
     if not row or (now - float(row["created_at"]) > _SESSION_PAK_TTL):
@@ -325,6 +336,7 @@ def _pop_session_pak(pak_token: str) -> dict | None:
     ver = db_ver if db_ver else (ver_entry[0] if ver_entry else "1.21.11")
     return {
         "key": bytes.fromhex(row["session_key"]),
+        "user_id": row.get("user_id"),
         "hwid": row["hwid"],
         "ts": float(row["created_at"]),
         "version": "26.4.1" if ver.startswith("26.4") else "1.21.11",
@@ -625,52 +637,64 @@ def now_iso():
     return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + ".000Z"
 
 
-PRIVILEGED_SUB_ROLES = ("admin", "beta_tester", "moderator", "mediabeta")
-PRIVILEGED_264_ROLES = ("admin", "mediabeta")
+STABLE_PRODUCTS = (1, 2, 3, 4)
+BETA_PRODUCTS = (26401, 26402, 26403)
 
 
-def has_264_role(u):
-    return bool(u and u.get("role") in PRIVILEGED_264_ROLES)
+def _active_purchase_rows(u, version):
+    if not u or u.get("banned") or version not in ("1.21.11", "26.4.1"):
+        return []
+    ids = "26401,26402,26403" if version == "26.4.1" else "1,2,3,4"
+    return _db("SELECT * FROM purchases WHERE user_id=? AND product_id IN (" + ids + ")"
+               " AND (expires_at IS NULL OR expires_at='' OR expires_at>?)", (u["id"], now_iso()))
+
+
+def _version_rows(u, version):
+    rows = _active_purchase_rows(u, version)
+    if u and not u.get("banned") and version == "26.4.1":
+        order = _db1("SELECT * FROM orders_264 WHERE user_id=?", (u["id"],))
+        if order:
+            state = access_264(order)
+            if state["active"]:
+                rows.append({**order, **state})
+    return rows
+
+
+def has_version_subscription(u, version):
+    return bool(_version_rows(u, version))
+
+
+def client_access(u):
+    return {v: has_version_subscription(u, v) for v in ("1.21.11", "26.4.1")}
 
 
 def has_active_subscription(u):
-    if not u:
-        return False
-    if u.get("role") in PRIVILEGED_SUB_ROLES:
-        return True
-    row = _db1(
-        "SELECT id FROM purchases WHERE user_id=? AND (expires_at IS NULL OR expires_at='') LIMIT 1",
-        (u["id"],),
-    )
-    if row:
-        return True
-    row_exp = _db1(
-        "SELECT id FROM purchases WHERE user_id=? AND expires_at > ? LIMIT 1",
-        (u["id"], now_iso()),
-    )
-    return bool(row_exp)
+    return any(client_access(u).values())
 
 
-def subscription_info(u) -> dict:
-    lifetime = {"sub_lifetime": True, "sub_left": 0, "sub_total": 0}
-    if u.get("role") in PRIVILEGED_SUB_ROLES:
-        return lifetime
-    if _db1("SELECT id FROM purchases WHERE user_id=? AND (expires_at IS NULL OR expires_at='') LIMIT 1", (u["id"],)):
-        return lifetime
-    now = now_iso()
-    last = _db1("SELECT expires_at FROM purchases WHERE user_id=? AND expires_at > ? ORDER BY expires_at DESC LIMIT 1", (u["id"], now))
-    first = _db1("SELECT purchased_at FROM purchases WHERE user_id=? AND expires_at > ? ORDER BY purchased_at ASC LIMIT 1", (u["id"], now))
-    none = {"sub_lifetime": False, "sub_left": -1, "sub_total": 0}
-    if not last or not first:
-        return none
+def choose_session_version(access, requested):
+    requested = "26.4.1" if str(requested).startswith("26.4") else "1.21.11"
+    if access.get(requested):
+        return requested
+    return next((v for v in ("1.21.11", "26.4.1") if access.get(v)), None)
+
+
+def subscription_info(u, version=None):
+    if version is None:
+        version = choose_session_version(client_access(u), "1.21.11")
+    rows = _version_rows(u, version) if version else []
+    if any(not row["expires_at"] for row in rows):
+        return {"sub_lifetime": True, "sub_left": 0, "sub_total": 0}
+    if not rows:
+        return {"sub_lifetime": False, "sub_left": -1, "sub_total": 0}
     try:
-        ts = lambda s: calendar.timegm(time.strptime(s[:19], "%Y-%m-%dT%H:%M:%S"))
-        end, start = ts(last["expires_at"]), ts(first["purchased_at"])
+        ts = lambda v: calendar.timegm(time.strptime(v[:19], "%Y-%m-%dT%H:%M:%S"))
+        end = max(ts(row["expires_at"]) for row in rows)
+        start = min(ts(row.get("starts_at") or row["purchased_at"]) for row in rows)
     except (ValueError, TypeError):
-        return none
+        return {"sub_lifetime": False, "sub_left": -1, "sub_total": 0}
     left = max(0, -int(-(end - time.time()) // 86400))
-    total = max(left, int(round((end - start) / 86400)))
-    return {"sub_lifetime": False, "sub_left": left, "sub_total": total}
+    return {"sub_lifetime": False, "sub_left": left, "sub_total": max(left, int(round((end-start)/86400)))}
 
 
 def user_json(u):
@@ -694,6 +718,7 @@ def user_json(u):
         "hwid": hwid_val,
         "hwid_bound_at": u.get("hwid_bound_at") or "",
         "has_subscription": has_active_subscription(u),
+        "client_access": client_access(u),
         "launch_count": int(u.get("launch_count") or 0),
         "last_launch_at": u.get("last_launch_at") or "",
         "is_blocked": False,
@@ -804,10 +829,11 @@ def get_user_by_remember(raw: str, hwid: str):
     return u
 
 
-def issue_check_token(user_id) -> str:
+def issue_check_token(user_id, version) -> str:
     raw = secrets.token_hex(32)
     _db("DELETE FROM tokens WHERE user_id=? AND scope='launcher'", (user_id,))
-    _db("INSERT INTO tokens(token,user_id,created_at,scope) VALUES(?,?,?,'launcher')", (_th(raw), user_id, now_iso()))
+    _db("INSERT INTO tokens(token,user_id,created_at,scope,client_version) VALUES(?,?,?,'launcher',?)",
+        (_th(raw), user_id, now_iso(), version))
     return raw
 
 
@@ -827,8 +853,6 @@ RELEASE_264 = int(os.environ.get("SNOW_264_RELEASE_UNIX") or 0)
 
 
 def _resolve_loader_264():
-    if os.path.isfile(BUILD_264) and os.path.getsize(BUILD_264) > 0:
-        return BUILD_264
     if os.path.isfile(LOADER_EXE) and os.path.getsize(LOADER_EXE) > 0:
         return LOADER_EXE
     return ""
@@ -839,12 +863,11 @@ def build_ready_264():
 
 
 def plans_264(user=None):
-    allowed = has_264_role(user) if user is not None else False
-    early_ok = build_ready_264() and allowed
+    early_ok = build_ready_264()
     return [
-        {"id": 26401, "slug": "264-month", "title": "SnowClient 26.4 — 30 дней", "price": 199, "disabled": not allowed},
+        {"id": 26401, "slug": "264-month", "title": "SnowClient 26.4 — 30 дней", "price": 199, "disabled": False},
         {"id": 26402, "slug": "264-life", "title": "SnowClient 26.4 — Навсегда",
-         "price": 699 if time.time() < PRICE_SWITCH_264 else 799, "disabled": not allowed},
+         "price": 699 if time.time() < PRICE_SWITCH_264 else 799, "disabled": False},
         {"id": 26403, "slug": "264-early", "title": "SnowClient 26.4 — Ранний доступ навсегда",
          "price": 909, "disabled": not early_ok},
     ]
@@ -860,6 +883,7 @@ def access_264(row):
     expires = start + 30*86400 if RELEASE_264 and row["product_id"] == 26401 else None
     active = early or bool(RELEASE_264 and time.time() >= start and (not expires or time.time() < expires))
     return {"active": active, "expires_at": iso_at(expires) if expires else None,
+            "starts_at": row["purchased_at"] if early else iso_at(start),
             "waiting": not early and (not RELEASE_264 or time.time() < start)}
 
 
@@ -931,7 +955,9 @@ def grant_product(user_id, product, source, payment_method=None):
     if duration:
         base_ts = time.time()
         active_row = _db1(
-            "SELECT expires_at FROM purchases WHERE user_id=? AND expires_at > ? ORDER BY expires_at DESC LIMIT 1",
+            "SELECT expires_at FROM purchases WHERE user_id=? AND product_id IN (" +
+            ("26401,26402,26403" if product.get("id") in BETA_PRODUCTS else "1,2,3,4") +
+            ") AND expires_at > ? ORDER BY expires_at DESC LIMIT 1",
             (user_id, now_iso()),
         )
         if active_row and active_row.get("expires_at"):
@@ -1022,6 +1048,7 @@ def _client_manifest(use_session_pak: bool = True, base_url: str = "", version: 
         "libs_manifest_sha256": im["libs_manifest_sha256"],
         "libraries_sha256": im["libraries"],
         "allowed_mods_sha256": im["allowed_mods"],
+        "mod_downloads": im["mod_downloads"],
         "urls": {
             "archive": os.environ.get("ARCHIVE_URL_264" if is_264 else "ARCHIVE_URL", "").strip() or mu.get("archive", ""),
             "stub": os.environ.get("STUB_URL_264" if is_264 else "STUB_URL", "").strip() or mu.get("stub", ""),
@@ -1402,9 +1429,13 @@ def launcher_session_pak(h, body, user):
         note_fail(k_ip, 300)
         return h.json_out({"status": "error", "message": "Несовпадение устройства сессии"}, 403)
 
+    owner = get_user_by_id(sess["user_id"]) if sess.get("user_id") else None
+    if not owner or owner.get("hwid") != req_hwid or not has_version_subscription(owner, sess["version"]):
+        return h.json_out({"status": "error", "message": "Нет доступа к этой версии"}, 403)
+
     try:
         storage_key = _get_env_hex32("MOD_MASTER_KEY")
-        pak_path = _ensure_base_pak_file(str(sess.get("version") or "1.21.11"))
+        pak_path = _ensure_base_pak_file(sess["version"])
     except Exception as e:
         logger.exception("Failed to prepare base pak: %s", e)
         return h.json_out({"status": "error", "message": "Ошибка подготовки пакета"}, 500)
@@ -1538,11 +1569,10 @@ def launcher_auth(h, body, user):
             403,
         )
 
-    req_version = str(body.get("version") or "1.21.11").strip()
-    is_264_req = req_version.startswith("26.4")
-    if is_264_req and not has_264_role(u):
-        return h.json_out({"status": "error", "message": "Версия 26.4.1 доступна только администраторам и медиабете"}, 403)
-    target_ver = "26.4.1" if is_264_req else "1.21.11"
+    access = client_access(u)
+    target_ver = choose_session_version(access, body.get("version", "1.21.11"))
+    if not target_ver:
+        return h.json_out({"status": "error", "message": "Нет активной подписки"}, 403)
 
     pak_token_raw = os.urandom(32)
     pak_token = pak_token_raw.hex()
@@ -1553,7 +1583,7 @@ def launcher_auth(h, body, user):
 
     note_fail("launch_cd:%s" % u["id"], 30)
 
-    _store_session_pak(pak_token, session_vault_key, hwid, version=target_ver)
+    _store_session_pak(pak_token, session_vault_key, hwid, version=target_ver, user_id=u["id"])
 
     remember_token = ""
     if body.get("remember"):
@@ -1569,11 +1599,12 @@ def launcher_auth(h, body, user):
         "role": u["role"],
         "avatar": launcher_avatar(u),
         "remember_token": remember_token,
-        "check_token": issue_check_token(u["id"]),
+        "check_token": issue_check_token(u["id"], target_ver),
+        "client_access": access,
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
         "vm_payload": vm_payload_b64,
-        **subscription_info(u),
+        **subscription_info(u, target_ver),
         **manifest,
     })
 
@@ -1634,11 +1665,10 @@ def launcher_web_session(h, body, user):
         )
         return h.json_out({"status": "error", "message": "Аккаунт привязан к другому ПК (HWID mismatch)"}, 403)
 
-    req_version = str(body.get("version") or "1.21.11").strip()
-    is_264_req = req_version.startswith("26.4")
-    if is_264_req and not has_264_role(u):
-        return h.json_out({"status": "error", "message": "Версия 26.4.1 доступна только администраторам и медиабете"}, 403)
-    target_ver = "26.4.1" if is_264_req else "1.21.11"
+    access = client_access(u)
+    target_ver = choose_session_version(access, body.get("version", "1.21.11"))
+    if not target_ver:
+        return h.json_out({"status": "error", "message": "Нет активной подписки"}, 403)
 
     pak_token_raw = os.urandom(32)
     pak_token = pak_token_raw.hex()
@@ -1649,7 +1679,7 @@ def launcher_web_session(h, body, user):
 
     note_fail("launch_cd:%s" % u["id"], 30)
 
-    _store_session_pak(pak_token, session_vault_key, hwid, version=target_ver)
+    _store_session_pak(pak_token, session_vault_key, hwid, version=target_ver, user_id=u["id"])
 
     remember_token = ""
     if u["_scope"] == "remember":
@@ -1667,11 +1697,12 @@ def launcher_web_session(h, body, user):
         "role": u["role"],
         "avatar": launcher_avatar(u),
         "remember_token": remember_token,
-        "check_token": issue_check_token(u["id"]),
+        "check_token": issue_check_token(u["id"], target_ver),
+        "client_access": access,
         "key_envelope": envelope_b64,
         "session_verifier": session_verifier,
         "vm_payload": vm_payload_b64,
-        **subscription_info(u),
+        **subscription_info(u, target_ver),
         **manifest,
     })
 
@@ -1681,9 +1712,9 @@ def launcher_check(h, body, user):
     raw = str(body.get("token") or "").strip() if isinstance(body, dict) else ""
     row = None
     if raw and len(raw) <= 128:
-        row = _db1("SELECT user_id FROM tokens WHERE token=? AND scope='launcher'", (_th(raw),))
+        row = _db1("SELECT user_id, client_version FROM tokens WHERE token=? AND scope='launcher'", (_th(raw),))
     u = get_user_by_id(row["user_id"]) if row else None
-    if not u or u["banned"] or not has_active_subscription(u):
+    if not u or u["banned"] or row.get("client_version") not in ("1.21.11", "26.4.1") or not has_version_subscription(u, row["client_version"]):
         return h.json_out({"status": "revoked"}, 401)
     return h.json_out({"status": "ok"})
 
@@ -2146,7 +2177,9 @@ def _grant_product_cur(cur, user_id, product, source, payment_method=None):
     if duration:
         base_ts = time.time()
         cur.execute(
-            "SELECT expires_at FROM purchases WHERE user_id=%s AND expires_at > %s ORDER BY expires_at DESC LIMIT 1",
+            "SELECT expires_at FROM purchases WHERE user_id=%s AND product_id IN (" +
+            ("26401,26402,26403" if product.get("id") in BETA_PRODUCTS else "1,2,3,4") +
+            ") AND expires_at > %s ORDER BY expires_at DESC LIMIT 1",
             (user_id, now_s),
         )
         active_row = cur.fetchone()
@@ -2673,7 +2706,9 @@ def settle_payment(order_id):
                 raise ValueError("Missing promo reservation")
         if prod["id"] in (26401, 26402, 26403):
             cur.execute("INSERT INTO orders_264(user_id, product_id, order_id, title, amount, purchased_at, payment_method) "
-                        "VALUES(%s,%s,%s,%s,%s,%s,%s)",
+                        "VALUES(%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(user_id) DO UPDATE SET "
+                        "product_id=EXCLUDED.product_id, order_id=EXCLUDED.order_id, title=EXCLUDED.title,"
+                        "amount=EXCLUDED.amount,purchased_at=EXCLUDED.purchased_at,payment_method=EXCLUDED.payment_method",
                         (row["user_id"], prod["id"], order_id, prod["title"], row["amount"],
                          row["paid_at"], row["payment_method"]))
         else:
@@ -2741,19 +2776,24 @@ def reconcile_orders():
 
 def purchase_block(cur, uid, pid):
     if pid in (26401, 26402, 26403):
-        cur.execute("SELECT role FROM users WHERE id=%s", (uid,))
-        u_row = cur.fetchone()
-        if not u_row or u_row.get("role") not in PRIVILEGED_264_ROLES:
-            return "Версия 26.4 сейчас доступна только администраторам и медиабете."
-        cur.execute("SELECT 1 FROM orders_264 WHERE user_id=%s", (uid,))
+        if pid == 26403 and not build_ready_264():
+            return "Сборка раннего доступа пока недоступна."
+        cur.execute("SELECT * FROM orders_264 WHERE user_id=%s", (uid,))
+        order = cur.fetchone()
+        if order:
+            state = access_264(order)
+            if state["active"] or state["waiting"]:
+                return "Версия 26.4 уже куплена. Проверьте личный кабинет."
+        cur.execute("SELECT 1 FROM purchases WHERE user_id=%s AND product_id IN (26401,26402,26403)"
+                    " AND (expires_at IS NULL OR expires_at='' OR expires_at>%s) LIMIT 1", (uid, now_iso()))
         if cur.fetchone():
-            return "Версия 26.4 уже куплена. Проверьте личный кабинет."
+            return "У вас уже есть активный доступ к 26.4."
     elif pid == 5:
         cur.execute("SELECT hwid FROM users WHERE id=%s", (uid,))
         if not (cur.fetchone()["hwid"] or "").strip():
             return "HWID не привязан"
     else:
-        cur.execute("SELECT 1 FROM purchases WHERE user_id=%s AND (expires_at IS NULL OR expires_at='' "
+        cur.execute("SELECT 1 FROM purchases WHERE user_id=%s AND product_id IN (1,2,3,4) AND (expires_at IS NULL OR expires_at='' "
                     "OR expires_at>%s) LIMIT 1", (uid, now_iso()))
         if cur.fetchone():
             return "У вас уже есть активная подписка. Повторная покупка недоступна."
@@ -2928,9 +2968,12 @@ def check_promo(h, body, user):
 @route("GET", "/api/preorders/26.4")
 def preorder_status(h, body, user):
     row = _db1("SELECT * FROM orders_264 WHERE user_id=?", (user["id"],)) if user else None
-    allowed = has_264_role(user)
-    return h.json_out({"success": True, "plans": plans_264(user), "owned": row["product_id"] if row else None,
-                       "allowed": allowed,
+    owned = row["product_id"] if row and (access_264(row)["active"] or access_264(row)["waiting"]) else None
+    grants = _active_purchase_rows(user, "26.4.1")
+    if grants and not owned:
+        owned = grants[0]["product_id"]
+    return h.json_out({"success": True, "plans": plans_264(user), "owned": owned,
+                       "allowed": True,
                        "sale": time.time() < PRICE_SWITCH_264, "switchAt": PRICE_SWITCH_264})
 
 
@@ -2938,8 +2981,8 @@ def preorder_status(h, body, user):
 def download_264(h, body, user):
     if not user:
         return h.json_out({"message": "Войдите в аккаунт"}, 401)
-    if not has_264_role(user):
-        return h.json_out({"message": "Версия 26.4 доступна только администраторам и медиабете"}, 403)
+    if not has_version_subscription(user, "26.4.1"):
+        return h.json_out({"message": "Для скачивания нужна активная подписка 26.4"}, 403)
     exe_path = _resolve_loader_264()
     if not exe_path:
         return h.json_out({"message": "Сборка пока недоступна"}, 503)
@@ -2973,20 +3016,12 @@ def users_products(h, body, user):
         for r in rows
     ]
     order = _db1("SELECT * FROM orders_264 WHERE user_id=?", (user["id"],))
+    for item in out:
+        if item["product_id"] in BETA_PRODUCTS:
+            item["active"] = not item["expires_at"] or item["expires_at"] > now_iso()
+            item["waiting"] = False
     if order:
-        out.insert(0, {**order, **access_264(order), "active": has_264_role(user), "price": order["amount"], "source": "preorder"})
-    elif has_264_role(user) and build_ready_264():
-        out.insert(0, {
-            "id": 0,
-            "product_id": 26403,
-            "title": "SnowClient 26.4 — Доступ по роли",
-            "price": 0,
-            "source": "preorder",
-            "active": True,
-            "waiting": False,
-            "purchased_at": user.get("created_at") or now_iso(),
-            "expires_at": None,
-        })
+        out.insert(0, {**order, **access_264(order), "price": order["amount"], "source": "preorder"})
     return h.json_out({"success": True, "data": out, "count": len(out)})
 
 
@@ -3089,7 +3124,8 @@ def admin_users(h, body, user):
             "created_at": r["created_at"],
             "banned": bool(r["banned"]),
             "purchases": r["purchases_cnt"],
-            "has_sub": r["id"] in subscribed or r["role"] in PRIVILEGED_SUB_ROLES,
+            "has_sub": r["id"] in subscribed,
+            "client_access": client_access(r),
             "cosmetics": r["cosmetics_cnt"],
         })
     return h.json_out({"success": True, "data": out, "count": len(out)})
@@ -3167,6 +3203,14 @@ def admin_update(h, body, user):
     return h.json_out({"success": True, "data": user_json(u), "user": user_json(u)})
 
 
+@route("GET", "/api/admin/grant-products")
+def admin_grant_products(h, body, user):
+    if not require_admin(user):
+        return h.json_out({"message": "Доступ только для админа"}, 403)
+    beta = [dict(p, duration=30 if p["id"] == 26401 else None) for p in plans_264()]
+    return h.json_out({"success": True, "data": [dict(p, title=p["title"].replace("SnowClient —", "SnowClient 1.21.11 —")) for p in fetch_products()] + beta})
+
+
 @route("POST", "/api/admin/users/grant")
 def admin_grant(h, body, user):
     if not require_admin(user):
@@ -3198,9 +3242,19 @@ def admin_grant(h, body, user):
     if "productId" in body:
         prod = find_product(body.get("productId"))
         if not prod:
+            prod = next((dict(p, duration=30 if p["id"] == 26401 else None, price=0)
+                         for p in plans_264() if str(p["id"]) == str(body.get("productId"))), None)
+        if not prod:
             return h.json_out({"message": "Товар не найден"}, 400)
-        audit(user, "grant_product", "user=%s product=%s" % (uid, prod.get("id")))
-        grant_product(target["id"], prod, "admin")
+        def grant_subscription(cur):
+            cur.execute("SELECT id FROM users WHERE id=%s FOR UPDATE", (uid,))
+            if not cur.fetchone():
+                return False
+            _grant_product_cur(cur, uid, dict(prod, price=0), "admin")
+            audit_cur(cur, user, "grant_product", "user=%s product=%s" % (uid, prod.get("id")))
+            return True
+        if not _tx(grant_subscription):
+            return h.json_out({"message": "Пользователь не найден"}, 404)
         msg = "HWID сброшен" if is_hwid_reset(prod) else "Выдан: %s" % prod.get("title")
         return h.json_out({"success": True, "message": msg})
     if "cosmeticId" in body:
@@ -3720,7 +3774,8 @@ CREATE TABLE IF NOT EXISTS session_paks(
     session_key TEXT NOT NULL,
     hwid TEXT NOT NULL,
     created_at DOUBLE PRECISION NOT NULL,
-    version TEXT NOT NULL DEFAULT '1.21.11'
+    version TEXT NOT NULL DEFAULT '1.21.11',
+    user_id INTEGER
 );
 CREATE TABLE IF NOT EXISTS rate_limits(
     bucket_key TEXT PRIMARY KEY,
@@ -3794,6 +3849,8 @@ def migrate():
         ALTER TABLE users ADD COLUMN IF NOT EXISTS last_launch_at TEXT DEFAULT '';
         ALTER TABLE tokens ADD COLUMN IF NOT EXISTS mfa_at DOUBLE PRECISION NOT NULL DEFAULT 0;
         ALTER TABLE tokens ADD COLUMN IF NOT EXISTS scope TEXT NOT NULL DEFAULT 'web';
+        ALTER TABLE tokens ADD COLUMN IF NOT EXISTS client_version TEXT NOT NULL DEFAULT '';
+        ALTER TABLE session_paks ADD COLUMN IF NOT EXISTS user_id INTEGER;
         ALTER TABLE launcher_remember ADD COLUMN IF NOT EXISTS used INTEGER NOT NULL DEFAULT 0;
     """)
 

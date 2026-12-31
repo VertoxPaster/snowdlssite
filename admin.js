@@ -276,7 +276,8 @@ async function usersTab() {
     { h: 'Ник', v: u => `<a href="#" data-u="${u.id}"><b>${esc(u.username)}</b></a> ${u.banned ? '<span class="tag ban">бан</span>' : ''}`, s: u => String(u.username).toLowerCase() },
     { h: 'Email', v: u => esc(u.email), s: u => String(u.email).toLowerCase() },
     { h: 'Роль', v: u => `<span class="tag ${u.role === 'admin' ? 'admin' : ''}">${esc(u.role)}</span>`, s: u => u.role },
-    { h: 'Подписка', v: u => (u.has_sub) ? `<span class="tag ok">активна</span>` : '<span class="mut">нет</span>', s: u => Number(u.has_sub) },
+    { h: '1.21.11', v: u => u.client_access?.['1.21.11'] ? '<span class="tag ok">активна</span>' : '<span class="mut">нет</span>', s: u => Number(!!u.client_access?.['1.21.11']) },
+    { h: '26.4.1', v: u => u.client_access?.['26.4.1'] ? '<span class="tag ok">активна</span>' : '<span class="mut">нет</span>', s: u => Number(!!u.client_access?.['26.4.1']) },
     { h: 'Баланс', v: u => money(u.balance), s: u => +u.balance },
     { h: 'HWID', v: u => u.hwid ? '<span class="tag admin">привязан</span>' : '<span class="mut">—</span>', s: u => u.hwid ? 1 : 0 },
     { h: 'Создан', v: u => fmt(u.created_at), s: u => String(u.created_at) },
@@ -303,6 +304,7 @@ async function usersTab() {
 async function userDlg(u) {
   if (!u) return;
   const n = navId;
+  const grants = (await act(() => api('/api/admin/grant-products')))?.data || [];
   if (!prods.length) prods = (await act(() => api('/api/products')))?.data || [];
   if (n !== navId) return;
   const isA = u.role === 'admin', d = $('#dlg');
@@ -321,8 +323,8 @@ async function userDlg(u) {
 
   <b>Выдать подписку / товар</b>
   <div class="row">
-    <label>Товар<select id="prod">${prods.map(p => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</select></label>
-    <button type="button" data-a="gprod" style="align-self:end" ${prods.length ? '' : 'disabled'}>Выдать подписку</button>
+    <label>Товар<select id="prod">${grants.map(p => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</select></label>
+    <button type="button" data-a="gprod" style="align-self:end" ${grants.length ? '' : 'disabled'}>Выдать подписку</button>
   </div><hr>
 
   ${isA ? '<p class="mut">Это администратор — редактирование профиля заблокировано.</p>' : `
