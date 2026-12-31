@@ -2,10 +2,10 @@
     "javaw_sha256":  "46ecfc0323959da245a11807dc18ce27c5488172340e457ce0208561805c557d",
     "jvm_sha256":  "426be937dcb20ae9f6d4803a20a2579a87a17d4efb4f6599fe27fc982011b0dd",
     "dll_sha256":  "5937a51c839167aa600db49b81a1bb5a3b551dba1b1ee37af7f7a6f5c70ca21e",
-    "stub_sha256":  "264942f7198e772708cbae357544284be62c3e35162501a3b0340c64e82c1999",
+    "stub_sha256":  "2908ab8bebbfec7cfb7820a1692dab34f9ac1ef7a1dfcfdf469aba0e12b97fac",
     "fabric_jar_sha256":  "32a48281531d930e37901a7dda4bfa945f4ad92cbd3bd00308bfcc63a52809a1",
     "stub_init_class_sha256":  "f2fd276cb3e9786e913943d2192e132876b267cebbcc08c68bb9ec05a3ce5844",
-    "native_bridge_class_sha256":  "839990bc25bcd5b2340327531f45060a132353b82b3069567ef0a396c008fcd8",
+    "native_bridge_class_sha256":  "12526cb43b8eca41573a94b80e3d0694a096383cd15e1c6d890992935c0b6dde",
     "libraries":  {
                       "at/yawk/lz4/lz4-java/1.12.1-mojang/lz4-java-1.12.1-mojang.jar":  "a810a2a0c9f06dfb0a654fdc95d4c065336e71118bc794c7f04b3f4f39e72a3e",
                       "by/ely/authlib/13.0.85-ely.1/authlib-13.0.85-ely.1.jar":  "7bed409f7cf2f706c7f25c42a242a6ff08865647967c065fc68bdcc9942b4b0e",
